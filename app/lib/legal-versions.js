@@ -29,6 +29,7 @@ export function legalUpdatedLabel(version = LEGAL_DOCS_VERSION) {
 export const LEGAL_DOC_PATHS = {
   terminos: "/legal/terminos",
   privacidad: "/legal/privacidad",
+  cancelaciones: "/legal/cancelaciones",
 };
 
 /**

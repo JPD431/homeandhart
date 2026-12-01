@@ -22,6 +22,7 @@ const STATIC_PAGES = [
   { path: "/legal/privacidad", lastModified: LEGAL_LASTMOD, changeFrequency: "yearly", priority: 0.3 },
   { path: "/legal/cookies", lastModified: LEGAL_LASTMOD, changeFrequency: "yearly", priority: 0.3 },
   { path: "/legal/aviso", lastModified: LEGAL_LASTMOD, changeFrequency: "yearly", priority: 0.3 },
+  { path: "/legal/cancelaciones", lastModified: LEGAL_LASTMOD, changeFrequency: "yearly", priority: 0.3 },
 ];
 
 const LANDING_LASTMOD = "2026-10-16";
@@ -46,7 +47,10 @@ export default async function sitemap() {
   // Blog: solo con artículos publicados. Legales de relleno: fuera hasta LEGAL_FINAL.
   let hasPosts = false;
   const isLegalPlaceholder = (path) =>
-    !LEGAL_FINAL && ["/legal/terminos", "/legal/privacidad", "/legal/aviso"].includes(path);
+    !LEGAL_FINAL &&
+    ["/legal/terminos", "/legal/privacidad", "/legal/aviso", "/legal/cancelaciones"].includes(
+      path,
+    );
 
   const landingEntries = CIUDADES_INDEXABLES.flatMap((ciudad) =>
     VERTICALES_LANDING.flatMap((vertical) =>
