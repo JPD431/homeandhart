@@ -256,10 +256,22 @@ export const PAGE_COPY = {
       description: "Legal notice and identification details of Home&Heart (provisional text pending legal review).",
     },
   },
+  cancelaciones: {
+    es: {
+      title: "Cancelaciones, reembolsos e incidencias",
+      description:
+        "Política de cancelaciones, reembolsos e incidencias de Home&Heart (texto en revisión).",
+    },
+    en: {
+      title: "Cancellations, refunds and incidents",
+      description:
+        "Home&Heart cancellation, refunds and incidents policy (text under review).",
+    },
+  },
 };
 
 /** Metadatos de una página estática a partir de PAGE_COPY. */
-const LEGAL_PLACEHOLDER_KEYS = ["terminos", "privacidad", "aviso"];
+const LEGAL_PLACEHOLDER_KEYS = ["terminos", "privacidad", "aviso", "cancelaciones"];
 
 export function staticPageMetadata(key, path, lang, options = {}) {
   const copy = PAGE_COPY[key][lang] ?? PAGE_COPY[key].es;

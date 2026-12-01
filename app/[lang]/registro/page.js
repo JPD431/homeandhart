@@ -11,17 +11,14 @@ import {
   resolveAuthRedirect,
 } from "@/app/lib/auth-redirect";
 import { supabase } from "@/app/lib/supabase";
-import {
-  LEGAL_DOC_PATHS,
-  PRIVACY_VERSION,
-  TERMS_VERSION,
-} from "@/app/lib/legal-versions";
+import { LEGAL_DOC_PATHS } from "@/app/lib/legal-versions";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 import { AuthError, AuthStatus } from "@/app/components/AuthShell";
 import { authErrorMessage } from "@/app/lib/auth-errors";
 import { trackEvent } from "@/app/lib/analytics";
 import { MIN_PASSWORD_LENGTH } from "@/app/lib/password-policy";
+import { validateRequiredRegistrationConsents } from "@/app/lib/registration-consents";
 
 const PRIMARY = "#1d4f91";
 const DARK = "#163a6b";
@@ -236,6 +233,38 @@ function AuthShell({ children }) {
   );
 }
 
+function ConsentCheckbox({
+  id,
+  checked,
+  onChange,
+  children,
+  required = false,
+  errorField = "",
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className="flex min-h-[44px] cursor-pointer items-start gap-3"
+    >
+      <input
+        type="checkbox"
+        id={id}
+        aria-required={required ? "true" : undefined}
+        aria-describedby={
+          required && errorField === "terminos" ? "registro-error" : undefined
+        }
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-1 h-5 w-5 shrink-0 cursor-pointer"
+        required={required}
+      />
+      <span style={{ fontSize: 11, color: "#666", lineHeight: 1.6 }}>
+        {children}
+      </span>
+    </label>
+  );
+}
+
 function RegistroForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -255,8 +284,12 @@ function RegistroForm() {
   const [error, setError] = useState("");
   const [errorField, setErrorField] = useState("");
   const [loading, setLoading] = useState(false);
-  const [aceptaTerminos, setAceptaTerminos] = useState(false);
-  const [aceptaPrivacidad, setAceptaPrivacidad] = useState(false);
+  const [mayorEdad, setMayorEdad] = useState(false);
+  const [terminosCancelaciones, setTerminosCancelaciones] = useState(false);
+  const [privacidad, setPrivacidad] = useState(false);
+  const [intermediacion, setIntermediacion] = useState(false);
+  const [marketingEmail, setMarketingEmail] = useState(false);
+  const [autorizacionPublicidad, setAutorizacionPublicidad] = useState(false);
   const [mensajeVerificacion, setMensajeVerificacion] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [resendMessage, setResendMessage] = useState("");
@@ -311,7 +344,16 @@ function RegistroForm() {
       return;
     }
 
-    if (!aceptaTerminos || !aceptaPrivacidad) {
+    const consents = {
+      mayor_edad: mayorEdad,
+      terminos_cancelaciones: terminosCancelaciones,
+      privacidad,
+      intermediacion,
+      marketing_email: marketingEmail,
+      autorizacion_publicidad: autorizacionPublicidad,
+    };
+    const consentCheck = validateRequiredRegistrationConsents(consents);
+    if (!consentCheck.ok) {
       setError(t.registro.errorTerminos);
       setErrorField("terminos");
       return;
@@ -339,65 +381,75 @@ function RegistroForm() {
     const intended = getRedirectFromSearchParams(searchParams);
     if (intended) persistAuthRedirect(intended);
 
-    console.log("Datos registro:", { nombre, apellido, role, email });
-
     // Con plantilla token_hash el enlace va en Supabase; emailRedirectTo
     // sigue útil si la plantilla usa {{ .ConfirmationURL }} (fallback).
     const emailRedirectTo = `${(process.env.NEXT_PUBLIC_URL || window.location.origin).replace(/\/$/, "")}/api/auth/callback`;
 
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
+    // Registro vía API: valida casillas obligatorias e inyecta IP de servidor.
+    const registerRes = await fetch("/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email,
+        password,
+        nombre,
+        apellido,
+        role,
+        codigo_referido: codigoTrim || null,
         emailRedirectTo,
-        data: {
-          nombre,
-          apellido,
-          role,
-          codigo_referido: codigoTrim || null,
-          acepto_terminos: true,
-          acepto_privacidad: true,
-          terminos_version: TERMS_VERSION,
-          privacidad_version: PRIVACY_VERSION,
-        },
-      },
+        ...consents,
+      }),
     });
 
-    if (signUpError) {
+    const registerData = await registerRes.json().catch(() => ({}));
+
+    if (!registerRes.ok) {
       setLoading(false);
-      setError(authErrorMessage(signUpError, t));
+      setError(
+        authErrorMessage(
+          {
+            message: registerData.error,
+            code: registerData.code,
+            status: registerRes.status,
+          },
+          t,
+        ) ||
+          registerData.error ||
+          t.registro.errorTerminos,
+      );
+      if (registerRes.status === 400 && registerData.missing) {
+        setErrorField("terminos");
+      }
       return;
     }
 
-    if (data.user) {
+    if (registerData.user) {
       trackEvent("sign_up", { method: "email" });
     }
 
-    // Si hay sesión (email confirmado / auto-confirm), refuerza el registro en BD
-    if (data.session) {
+    // Si el servidor devolvió sesión (auto-confirm), sincronizar cliente Supabase.
+    if (registerData.session?.access_token && registerData.session?.refresh_token) {
       try {
-        await fetch("/api/auth/accept-legal", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            acepto_terminos: true,
-            acepto_privacidad: true,
-            source: "registro",
-          }),
+        await supabase.auth.setSession({
+          access_token: registerData.session.access_token,
+          refresh_token: registerData.session.refresh_token,
         });
       } catch {
-        /* el trigger / ConsentGate cubren el fallo */
+        /* ConsentGate / callback cubren el fallo */
       }
     }
 
     setLoading(false);
 
-    if (data.user && !data.user.email_confirmed_at) {
+    if (
+      registerData.needs_email_confirmation ||
+      (registerData.user && !registerData.user.email_confirmed_at && !registerData.session)
+    ) {
       setMensajeVerificacion(true);
       return;
     }
 
-    if (data.user) {
+    if (registerData.user) {
       const redirectTo = await resolveAuthRedirect(
         searchParams,
         fetchPostLoginRedirect,
@@ -747,58 +799,87 @@ function RegistroForm() {
           )}
         </div>
 
-        <label
-          htmlFor="terminos"
-          className="mb-3 flex min-h-[44px] cursor-pointer items-start gap-3"
-        >
-          <input
-            type="checkbox"
-            id="terminos"
-            aria-required="true"
-            aria-describedby={errorField === "terminos" ? "registro-error" : undefined}
-            checked={aceptaTerminos}
-            onChange={(e) => setAceptaTerminos(e.target.checked)}
-            className="mt-1 h-5 w-5 shrink-0 cursor-pointer"
+        <div className="mb-5 flex flex-col gap-3">
+          <ConsentCheckbox
+            id="mayor-edad"
+            checked={mayorEdad}
+            onChange={setMayorEdad}
             required
-          />
-          <span style={{ fontSize: 11, color: "#666", lineHeight: 1.6 }}>
-            {t.registro.aceptoTerminosA}{" "}
+            errorField={errorField}
+          >
+            {t.registro.consentMayorEdad}
+          </ConsentCheckbox>
+
+          <ConsentCheckbox
+            id="terminos-cancelaciones"
+            checked={terminosCancelaciones}
+            onChange={setTerminosCancelaciones}
+            required
+            errorField={errorField}
+          >
+            {t.registro.consentTerminosA}
             <Link
               href={LEGAL_DOC_PATHS.terminos}
               target="_blank"
               style={{ color: PRIMARY, textDecoration: "underline" }}
             >
-              {t.registro.terminosLink}
-            </Link>{" "}
-            {t.registro.aceptoTerminosB(TERMS_VERSION)}
-          </span>
-        </label>
+              {t.registro.consentTerminosLink}
+            </Link>
+            {t.registro.consentTerminosB}
+            <Link
+              href={LEGAL_DOC_PATHS.cancelaciones}
+              target="_blank"
+              style={{ color: PRIMARY, textDecoration: "underline" }}
+            >
+              {t.registro.consentCancelacionesLink}
+            </Link>
+            {t.registro.consentTerminosC}
+          </ConsentCheckbox>
 
-        <label
-          htmlFor="privacidad"
-          className="mb-5 flex min-h-[44px] cursor-pointer items-start gap-3"
-        >
-          <input
-            type="checkbox"
+          <ConsentCheckbox
             id="privacidad"
-            aria-required="true"
-            checked={aceptaPrivacidad}
-            onChange={(e) => setAceptaPrivacidad(e.target.checked)}
-            className="mt-1 h-5 w-5 shrink-0 cursor-pointer"
+            checked={privacidad}
+            onChange={setPrivacidad}
             required
-          />
-          <span style={{ fontSize: 11, color: "#666", lineHeight: 1.6 }}>
-            {t.registro.aceptoPrivacidadA}{" "}
+            errorField={errorField}
+          >
+            {t.registro.consentPrivacidadA}
             <Link
               href={LEGAL_DOC_PATHS.privacidad}
               target="_blank"
               style={{ color: PRIMARY, textDecoration: "underline" }}
             >
-              {t.registro.privacidadLink}
-            </Link>{" "}
-            {t.registro.aceptoPrivacidadB(PRIVACY_VERSION)}
-          </span>
-        </label>
+              {t.registro.consentPrivacidadLink}
+            </Link>
+            {t.registro.consentPrivacidadB}
+          </ConsentCheckbox>
+
+          <ConsentCheckbox
+            id="intermediacion"
+            checked={intermediacion}
+            onChange={setIntermediacion}
+            required
+            errorField={errorField}
+          >
+            {t.registro.consentIntermediacion}
+          </ConsentCheckbox>
+
+          <ConsentCheckbox
+            id="marketing-email"
+            checked={marketingEmail}
+            onChange={setMarketingEmail}
+          >
+            {t.registro.consentMarketingEmail}
+          </ConsentCheckbox>
+
+          <ConsentCheckbox
+            id="autorizacion-publicidad"
+            checked={autorizacionPublicidad}
+            onChange={setAutorizacionPublicidad}
+          >
+            {t.registro.consentAutorizacionPublicidad}
+          </ConsentCheckbox>
+        </div>
 
         {error && (
           <AuthError id="registro-error" style={{ marginBottom: 16 }}>
@@ -808,12 +889,22 @@ function RegistroForm() {
 
         <button
           type="submit"
-          disabled={loading || !aceptaTerminos || !aceptaPrivacidad}
+          disabled={
+            loading ||
+            !mayorEdad ||
+            !terminosCancelaciones ||
+            !privacidad ||
+            !intermediacion
+          }
           className="min-h-[44px]"
           style={{
             width: "100%",
             background:
-              loading || !aceptaTerminos || !aceptaPrivacidad
+              loading ||
+              !mayorEdad ||
+              !terminosCancelaciones ||
+              !privacidad ||
+              !intermediacion
                 ? "#9ca3af"
                 : PRIMARY,
             color: "#fff",
@@ -823,7 +914,11 @@ function RegistroForm() {
             fontSize: 13,
             fontWeight: 500,
             cursor:
-              loading || !aceptaTerminos || !aceptaPrivacidad
+              loading ||
+              !mayorEdad ||
+              !terminosCancelaciones ||
+              !privacidad ||
+              !intermediacion
                 ? "not-allowed"
                 : "pointer",
           }}
