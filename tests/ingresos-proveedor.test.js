@@ -48,10 +48,24 @@ describe("getBookingPrecioBase", () => {
 });
 
 describe("getIngresoProveedorFromBooking", () => {
-  it("legacy ratio 1.14: 96 % de la base", () => {
+  it("usa tasa_comision_proveedor almacenada (legacy 0.04)", () => {
     expect(
-      getIngresoProveedorFromBooking({ precio_total: 114, precio_base: 100 }),
+      getIngresoProveedorFromBooking({
+        precio_total: 114,
+        precio_base: 100,
+        tasa_comision_proveedor: 0.04,
+      }),
     ).toBe(96);
+  });
+
+  it("alojamiento nuevo 0.11", () => {
+    expect(
+      getIngresoProveedorFromBooking({
+        precio_total: 100,
+        precio_base: 100,
+        tasa_comision_proveedor: 0.11,
+      }),
+    ).toBe(89);
   });
 
   it("proveedor_sin_comision en la reserva", () => {
@@ -59,6 +73,7 @@ describe("getIngresoProveedorFromBooking", () => {
       getIngresoProveedorFromBooking({
         precio_total: 114,
         precio_base: 100,
+        tasa_comision_proveedor: 0.04,
         proveedor_sin_comision: true,
       }),
     ).toBe(100);
@@ -70,6 +85,7 @@ describe("getIngresoProveedorFromBooking", () => {
         {
           precio_total: 114,
           precio_base: 100,
+          tasa_comision_proveedor: 0.04,
           proveedor_sin_comision: true,
         },
         { sinComisionProveedor: false },

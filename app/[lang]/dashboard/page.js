@@ -1329,7 +1329,7 @@ function ReservasRecibidas({ perfil, BRAND, highlightBookingId, router, t }) {
 
         const { data: bookingsData, error: bookingsError } = await supabase
           .from('bookings')
-          .select('id, cliente_id, service_id, fecha_inicio, fecha_fin, hora, precio_total, precio_base, cliente_sin_comision, proveedor_sin_comision, estado, resolucion_tipo, mensaje, created_at, pago_liberado_at, importe_transferido, lugar_servicio, direccion_cliente_a_definir')
+          .select('id, cliente_id, service_id, fecha_inicio, fecha_fin, hora, precio_total, precio_base, cliente_sin_comision, proveedor_sin_comision, tasa_comision_cliente, tasa_comision_proveedor, estado, resolucion_tipo, mensaje, created_at, pago_liberado_at, importe_transferido, lugar_servicio, direccion_cliente_a_definir')
           .in('service_id', serviceIds)
           .order('created_at', { ascending: false });
 

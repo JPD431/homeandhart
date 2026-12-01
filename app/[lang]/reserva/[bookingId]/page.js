@@ -190,7 +190,7 @@ export default function ReservaDetallePage() {
               const { data: siblings } = await supabase
                 .from("bookings")
                 .select(
-                  "id, precio_total, precio_base, credito_aplicado, estado, resolucion_tipo, services:service_id(titulo, vertical)",
+                  "id, precio_total, precio_base, credito_aplicado, estado, resolucion_tipo, cliente_sin_comision, tasa_comision_cliente, tasa_comision_proveedor, services:service_id(titulo, vertical)",
                 )
                 .eq("grupo_reserva", row.grupo_reserva)
                 .neq("id", row.id)

@@ -12,7 +12,10 @@ import {
   getServiceModalidadesRows,
   resolveBillingForService,
 } from "@/app/lib/pricing-reserva";
-import { orderWouldChargeClientCommission } from "@/app/lib/comisiones-vertical";
+import {
+  orderWouldChargeClientCommission,
+  ratesForNewBooking,
+} from "@/app/lib/comisiones-vertical";
 import { cargarTarifasPorFecha } from "@/app/lib/tarifas";
 import { loadServiceModalidadesRows } from "@/app/lib/service-modalidades-server";
 import {
@@ -73,6 +76,8 @@ function buildProveedorIngresoEmailFields(booking, proveedorProfile) {
     precio_total: precioTotal.toFixed(2),
     cliente_sin_comision: booking.cliente_sin_comision === true,
     proveedor_sin_comision: booking.proveedor_sin_comision === true,
+    tasa_comision_cliente: booking.tasa_comision_cliente,
+    tasa_comision_proveedor: booking.tasa_comision_proveedor,
     sinComisionProveedor: getReservasSinComisionProveedor(proveedorProfile) > 0,
   };
 }
@@ -797,6 +802,11 @@ async function sendPostCompleteBookingEmails({
 
     const bookingFin =
       inserted.fecha_fin || inserted.fecha_inicio || finEmail;
+    const rates = ratesForNewBooking({
+      vertical: svc.vertical,
+      clienteSinComision,
+      proveedorSinComision: false,
+    });
     const booking = {
       id: inserted.id,
       cliente_id: userId,
@@ -806,6 +816,10 @@ async function sendPostCompleteBookingEmails({
       precio_base: precioBasePorServicioMap.get(serviceId),
       cliente_sin_comision: clienteSinComision,
       proveedor_sin_comision: false,
+      tasa_comision_cliente:
+        inserted.tasa_comision_cliente ?? rates.tasa_comision_cliente,
+      tasa_comision_proveedor:
+        inserted.tasa_comision_proveedor ?? rates.tasa_comision_proveedor,
       credito_aplicado: creditoPorServicioMap.get(serviceId) ?? 0,
       mensaje: mensaje?.trim() || "",
       lugar_servicio: inserted.lugar_servicio ?? null,
@@ -974,6 +988,12 @@ function buildBookingRow({
     svc.vertical,
   );
 
+  const rates = ratesForNewBooking({
+    vertical: v,
+    clienteSinComision,
+    proveedorSinComision: false,
+  });
+
   return {
     cliente_id: userId,
     service_id: svc.id,
@@ -989,6 +1009,8 @@ function buildBookingRow({
     precio_total: precioTotal,
     cliente_sin_comision: clienteSinComision,
     proveedor_sin_comision: false,
+    tasa_comision_cliente: rates.tasa_comision_cliente,
+    tasa_comision_proveedor: rates.tasa_comision_proveedor,
     credito_aplicado: creditoAplicado,
     estado: isImmediate ? "confirmada" : "pendiente",
     grupo_reserva: grupoReserva,

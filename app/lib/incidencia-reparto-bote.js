@@ -1,7 +1,8 @@
 import {
   getBookingPrecioBase,
   getIngresoProveedorFromBooking,
-  resolveProviderCommissionRateForBooking,
+  resolveStoredClientCommissionRate,
+  resolveStoredProviderCommissionRate,
   roundMoney,
 } from "@/app/lib/ingresos-proveedor";
 
@@ -13,23 +14,17 @@ export const STRIPE_MIN_CAPTURE_CENTS = 50;
 
 /**
  * Bote y comisiones H&H para reparto en incidencia.
- * Comisión cliente: precio_total − precio_base (histórico).
- * Comisión proveedor: tasa resuelta (legacy 4 % si ratio 1.14; si no, por vertical).
+ * Tasas desde bookings.tasa_comision_* (null → legacy 0.14 / 0.04).
  */
 export function calcularBoteRepartoIncidencia(booking, { vertical } = {}) {
   const precioTotal = roundMoney(Number(booking.precio_total) || 0);
   const precioBase = roundMoney(getBookingPrecioBase(booking, vertical));
   const creditoAplicado = roundMoney(Number(booking.credito_aplicado) || 0);
 
-  const comisionCliente = roundMoney(Math.max(0, precioTotal - precioBase));
-  const proveedorSinComision = booking.proveedor_sin_comision === true;
-  const providerRate = resolveProviderCommissionRateForBooking(
-    booking,
-    vertical,
-  );
-  const comisionProveedor = proveedorSinComision
-    ? 0
-    : roundMoney(precioBase * providerRate);
+  const clientRate = resolveStoredClientCommissionRate(booking);
+  const providerRate = resolveStoredProviderCommissionRate(booking);
+  const comisionCliente = roundMoney(precioBase * clientRate);
+  const comisionProveedor = roundMoney(precioBase * providerRate);
   const comisionHHTotal = roundMoney(comisionCliente + comisionProveedor);
   const bote = roundMoney(
     getIngresoProveedorFromBooking(booking, { vertical }),

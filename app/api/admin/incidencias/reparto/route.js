@@ -24,6 +24,8 @@ const BOOKING_SELECT = `
   credito_aplicado,
   cliente_sin_comision,
   proveedor_sin_comision,
+  tasa_comision_cliente,
+  tasa_comision_proveedor,
   pago_liberado_at,
   importe_transferido,
   resolucion_tipo,

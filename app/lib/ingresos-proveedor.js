@@ -3,10 +3,11 @@ import {
   LEGACY_PROVIDER_COMMISSION_RATE,
   getClientPriceMultiplier,
   getProviderPayoutFactor,
-  resolveProviderCommissionRateForBooking,
+  resolveStoredClientCommissionRate,
+  resolveStoredProviderCommissionRate,
 } from "@/app/lib/comisiones-vertical";
 
-/** @deprecated Usar getProviderCommissionRate(vertical) / resolveProviderCommissionRateForBooking. */
+/** @deprecated Usar resolveStoredProviderCommissionRate / getProviderCommissionRate. */
 export const HOST_COMMISSION_RATE = LEGACY_PROVIDER_COMMISSION_RATE;
 
 /** @deprecated Usar getProviderPayoutFactor(vertical). */
@@ -18,7 +19,7 @@ export function roundMoney(amount) {
 
 /**
  * Base del proveedor a partir del precio cobrado al cliente (precio_total).
- * Sin vertical → asume multiplicador legacy 1.14 (filas antiguas).
+ * Preferir booking.precio_base. Sin vertical → legacy 1.14.
  * @param {number|string} precioTotal
  * @param {string | null | undefined} [vertical]
  */
@@ -37,6 +38,7 @@ export function getPrecioBaseProveedor(precioTotal, vertical) {
  *   precio_base?: number|null,
  *   precio_total?: number|string,
  *   cliente_sin_comision?: boolean,
+ *   tasa_comision_cliente?: number|string|null,
  *   vertical?: string | null,
  *   services?: { vertical?: string | null },
  * }} booking
@@ -52,6 +54,12 @@ export function getBookingPrecioBase(booking, verticalOverride) {
     return roundMoney(total);
   }
 
+  const clientRate = resolveStoredClientCommissionRate(booking);
+  if (clientRate >= 0 && Number.isFinite(clientRate)) {
+    const mult = 1 + clientRate;
+    if (mult > 0) return roundMoney(total / mult);
+  }
+
   const vertical =
     verticalOverride ??
     booking?.vertical ??
@@ -62,15 +70,8 @@ export function getBookingPrecioBase(booking, verticalOverride) {
 }
 
 /**
- * Ingreso neto del proveedor a partir de un booking.
- * @param {{
- *   precio_base?: number|null,
- *   precio_total?: number|string,
- *   cliente_sin_comision?: boolean,
- *   proveedor_sin_comision?: boolean,
- *   vertical?: string | null,
- *   services?: { vertical?: string | null },
- * }} booking
+ * Ingreso neto del proveedor a partir de un booking (usa tasa almacenada).
+ * @param {object} booking
  * @param {{ sinComisionProveedor?: boolean, vertical?: string | null }} [options]
  */
 export function getIngresoProveedorFromBooking(
@@ -83,15 +84,20 @@ export function getIngresoProveedorFromBooking(
       ? sinComisionProveedor
       : booking?.proveedor_sin_comision === true;
 
-  const rate = resolveProviderCommissionRateForBooking(booking, vertical);
+  // Tasa almacenada (ignore flag: sinComision ya decide el neto).
+  const rate = resolveStoredProviderCommissionRate(booking, {
+    ignoreProveedorSinComisionFlag: true,
+  });
   return roundMoney(
-    getIngresoProveedorDesdeBase(base, { sinComision, providerRate: rate }),
+    getIngresoProveedorDesdeBase(base, {
+      sinComision,
+      providerRate: rate,
+    }),
   );
 }
 
 /**
- * Ingreso neto del proveedor para una reserva (precio_total de un booking).
- * @param {number|string} precioTotal Precio pagado por el cliente (con comisión cliente).
+ * @param {number|string} precioTotal
  * @param {{ sinComision?: boolean, vertical?: string | null }} [options]
  */
 export function getIngresoProveedor(
@@ -107,7 +113,6 @@ export function getIngresoProveedor(
 }
 
 /**
- * Bruto a transferir a partir de una base ya acumulada.
  * @param {number} base
  * @param {{ sinComision?: boolean, vertical?: string | null, providerRate?: number }} [options]
  */
@@ -127,6 +132,8 @@ export function getIngresoProveedorDesdeBase(
 }
 
 export {
+  resolveStoredClientCommissionRate,
+  resolveStoredProviderCommissionRate,
   resolveProviderCommissionRateForBooking,
   getProviderPayoutFactor,
 } from "@/app/lib/comisiones-vertical";

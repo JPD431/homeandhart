@@ -646,6 +646,8 @@ function proveedorDetailsBlock(data) {
     precio_base,
     cliente_sin_comision,
     proveedor_sin_comision,
+    tasa_comision_cliente,
+    tasa_comision_proveedor,
     sinComisionProveedor,
   } = data;
 
@@ -657,6 +659,8 @@ function proveedorDetailsBlock(data) {
         precio_total,
         cliente_sin_comision,
         proveedor_sin_comision,
+        tasa_comision_cliente,
+        tasa_comision_proveedor,
       },
       { sinComisionProveedor },
     ).toFixed(2);
@@ -1493,6 +1497,8 @@ async function sendReservaConfirmadaEmails(data) {
             precio_base: svc.precio_base,
             cliente_sin_comision: svc.cliente_sin_comision,
             proveedor_sin_comision: svc.proveedor_sin_comision,
+            tasa_comision_cliente: svc.tasa_comision_cliente,
+            tasa_comision_proveedor: svc.tasa_comision_proveedor,
             sinComisionProveedor: svc.sinComisionProveedor,
             direccion_exacta: svc.direccion_exacta,
             telefono_proveedor: svc.telefono_proveedor,

@@ -31,6 +31,8 @@ function buildProveedorIngresoEmailFields(booking, proveedorProfile) {
     precio_total: precioTotal.toFixed(2),
     cliente_sin_comision: booking.cliente_sin_comision === true,
     proveedor_sin_comision: booking.proveedor_sin_comision === true,
+    tasa_comision_cliente: booking.tasa_comision_cliente,
+    tasa_comision_proveedor: booking.tasa_comision_proveedor,
     sinComisionProveedor: getReservasSinComisionProveedor(proveedorProfile) > 0,
   };
 }
@@ -477,6 +479,8 @@ export async function POST(request) {
           precio_base,
           cliente_sin_comision,
           proveedor_sin_comision,
+          tasa_comision_cliente,
+          tasa_comision_proveedor,
           mensaje,
           lugar_servicio,
           direccion_cliente_a_definir,

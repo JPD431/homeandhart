@@ -5,13 +5,16 @@ import {
   getProviderCommissionRate,
   orderWouldChargeClientCommission,
   orderWouldChargeProviderCommission,
-  resolveProviderCommissionRateForBooking,
+  ratesForNewBooking,
+  resolveStoredClientCommissionRate,
+  resolveStoredProviderCommissionRate,
 } from "@/app/lib/comisiones-vertical";
 import { applyClientPrice } from "@/app/lib/pricing-reserva";
 import {
   getIngresoProveedorFromBooking,
   roundMoney,
 } from "@/app/lib/ingresos-proveedor";
+import { calcularBoteRepartoIncidencia } from "@/app/lib/incidencia-reparto-bote";
 
 describe("tasas por vertical", () => {
   it("alojamiento: cliente 0 %, proveedor 11 %", () => {
@@ -33,92 +36,112 @@ describe("tasas por vertical", () => {
   });
 });
 
+describe("ratesForNewBooking", () => {
+  it("persiste tasas de vertical", () => {
+    expect(ratesForNewBooking({ vertical: "alojamiento" })).toEqual({
+      tasa_comision_cliente: 0,
+      tasa_comision_proveedor: 0.11,
+    });
+    expect(ratesForNewBooking({ vertical: "ninos" })).toEqual({
+      tasa_comision_cliente: 0.11,
+      tasa_comision_proveedor: 0,
+    });
+  });
+
+  it("reserva gratis cliente → tasa cliente 0", () => {
+    expect(
+      ratesForNewBooking({ vertical: "ninos", clienteSinComision: true }),
+    ).toEqual({
+      tasa_comision_cliente: 0,
+      tasa_comision_proveedor: 0,
+    });
+  });
+});
+
 describe("bundle mixto", () => {
   it("suma comisión servicio a servicio", () => {
     const lines = [
-      { base: 100, vertical: "alojamiento" }, // +0
-      { base: 100, vertical: "mascotas" }, // +10
-      { base: 100, vertical: "ninos" }, // +11
+      { base: 100, vertical: "alojamiento" },
+      { base: 100, vertical: "mascotas" },
+      { base: 100, vertical: "ninos" },
     ];
     const commission = roundMoney(
       lines.reduce(
-        (sum, l) =>
-          sum + (applyClientPrice(l.base, l.vertical) - l.base),
+        (sum, l) => sum + (applyClientPrice(l.base, l.vertical) - l.base),
         0,
       ),
     );
     expect(commission).toBe(21);
   });
 
-  it("orderWouldChargeClientCommission: solo alojamiento → false", () => {
+  it("orderWouldChargeClientCommission / Provider", () => {
     expect(orderWouldChargeClientCommission(["alojamiento"])).toBe(false);
-    expect(
-      orderWouldChargeClientCommission(["alojamiento", "ninos"]),
-    ).toBe(true);
-  });
-
-  it("orderWouldChargeProviderCommission: solo ninos → false", () => {
+    expect(orderWouldChargeClientCommission(["alojamiento", "ninos"])).toBe(
+      true,
+    );
     expect(orderWouldChargeProviderCommission(["ninos"])).toBe(false);
-    expect(
-      orderWouldChargeProviderCommission(["ninos", "alojamiento"]),
-    ).toBe(true);
-  });
-});
-
-describe("reserva gratis no se gasta si comisión ya es 0 %", () => {
-  it("cliente: pedido solo alojamiento no debería reclamar cupo", () => {
-    expect(orderWouldChargeClientCommission(["alojamiento", "alojamiento"])).toBe(
-      false,
+    expect(orderWouldChargeProviderCommission(["ninos", "alojamiento"])).toBe(
+      true,
     );
   });
-
-  it("proveedor: solo niñeras no debería reclamar cupo", () => {
-    expect(orderWouldChargeProviderCommission(["ninos"])).toBe(false);
-  });
 });
 
-describe("histórico proveedor", () => {
-  it("ratio ~1.14 → tasa legacy 4 %", () => {
+describe("tasas almacenadas en reserva", () => {
+  it("reserva antigua con 0.14 / 0.04", () => {
+    const booking = {
+      precio_base: 100,
+      precio_total: 114,
+      tasa_comision_cliente: 0.14,
+      tasa_comision_proveedor: 0.04,
+    };
+    expect(resolveStoredClientCommissionRate(booking)).toBe(0.14);
+    expect(resolveStoredProviderCommissionRate(booking)).toBe(0.04);
+    expect(getIngresoProveedorFromBooking(booking)).toBe(96);
+    expect(calcularBoteRepartoIncidencia(booking)).toMatchObject({
+      comision_cliente: 14,
+      comision_proveedor: 4,
+      bote: 96,
+    });
+  });
+
+  it("alojamiento nuevo 0 % / 11 %", () => {
+    const booking = {
+      precio_base: 100,
+      precio_total: 100,
+      tasa_comision_cliente: 0,
+      tasa_comision_proveedor: 0.11,
+    };
+    expect(resolveStoredClientCommissionRate(booking)).toBe(0);
+    expect(resolveStoredProviderCommissionRate(booking)).toBe(0.11);
+    expect(getIngresoProveedorFromBooking(booking)).toBe(89);
+    expect(calcularBoteRepartoIncidencia(booking)).toMatchObject({
+      comision_cliente: 0,
+      comision_proveedor: 11,
+      bote: 89,
+    });
+  });
+
+  it("null → fallback legacy 0.14 / 0.04", () => {
     expect(
-      resolveProviderCommissionRateForBooking({
+      resolveStoredClientCommissionRate({
         precio_base: 100,
         precio_total: 114,
-        vertical: "alojamiento",
+      }),
+    ).toBe(0.14);
+    expect(
+      resolveStoredProviderCommissionRate({
+        precio_base: 100,
+        precio_total: 114,
       }),
     ).toBe(0.04);
-    expect(
-      getIngresoProveedorFromBooking({
-        precio_base: 100,
-        precio_total: 114,
-        vertical: "alojamiento",
-      }),
-    ).toBe(96);
   });
 
-  it("nueva reserva alojamiento (0 % cliente) → 11 % proveedor", () => {
+  it("proveedor_sin_comision fuerza tasa efectiva 0", () => {
     expect(
-      resolveProviderCommissionRateForBooking({
-        precio_base: 100,
-        precio_total: 100,
-        vertical: "alojamiento",
+      resolveStoredProviderCommissionRate({
+        tasa_comision_proveedor: 0.11,
+        proveedor_sin_comision: true,
       }),
-    ).toBe(0.11);
-    expect(
-      getIngresoProveedorFromBooking({
-        precio_base: 100,
-        precio_total: 100,
-        vertical: "alojamiento",
-      }),
-    ).toBe(89);
-  });
-
-  it("niñeras nuevas: proveedor 0 %", () => {
-    expect(
-      getIngresoProveedorFromBooking({
-        precio_base: 100,
-        precio_total: 111,
-        vertical: "ninos",
-      }),
-    ).toBe(100);
+    ).toBe(0);
   });
 });

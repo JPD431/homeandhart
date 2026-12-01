@@ -1,8 +1,10 @@
 /**
- * Comisiones por vertical (única fuente de verdad).
+ * Comisiones por vertical (única fuente de verdad para reservas NUEVAS).
  *
  * Cliente = % sobre precio_base → precio_total.
  * Proveedor = % retenido sobre precio_base → ingreso neto = base × (1 − rate).
+ *
+ * Reservas ya creadas: leer bookings.tasa_comision_cliente / tasa_comision_proveedor.
  */
 
 export const COMMISSION_BY_VERTICAL = Object.freeze({
@@ -11,9 +13,9 @@ export const COMMISSION_BY_VERTICAL = Object.freeze({
   ninos: Object.freeze({ client: 0.11, provider: 0 }),
 });
 
-/** @deprecated Solo para lectura de reservas legacy (antes de comisiones por vertical). */
+/** Fallback si las columnas están null (no debería tras backfill). */
 export const LEGACY_CLIENT_COMMISSION_RATE = 0.14;
-/** @deprecated Solo para lectura de reservas legacy. */
+/** Fallback si las columnas están null. */
 export const LEGACY_PROVIDER_COMMISSION_RATE = 0.04;
 
 /**
@@ -59,7 +61,6 @@ export function getProviderPayoutFactor(vertical) {
 
 /**
  * ¿Algún servicio del pedido llevaría comisión de cliente > 0?
- * (para no gastar reserva gratis en pedidos solo alojamiento)
  * @param {Array<string | null | undefined>} verticals
  */
 export function orderWouldChargeClientCommission(verticals = []) {
@@ -75,14 +76,93 @@ export function orderWouldChargeProviderCommission(verticals = []) {
 }
 
 /**
- * Comisión de cliente en € a partir de base y vertical.
- * @param {number} base
- * @param {string | null | undefined} vertical
+ * Tasas a persistir al crear una reserva.
+ * Si se aplica reserva gratis (sin comisión), la tasa guardada es 0.
+ * @param {{
+ *   vertical?: string | null,
+ *   clienteSinComision?: boolean,
+ *   proveedorSinComision?: boolean,
+ * }} opts
  */
-export function clientCommissionFromBase(base, vertical) {
-  const b = Number(base) || 0;
-  const rate = getClientCommissionRate(vertical);
-  return Math.round(b * rate * 100) / 100;
+export function ratesForNewBooking(opts = {}) {
+  const vertical = opts.vertical;
+  const clienteSinComision = opts.clienteSinComision === true;
+  const proveedorSinComision = opts.proveedorSinComision === true;
+  return {
+    tasa_comision_cliente: clienteSinComision
+      ? 0
+      : getClientCommissionRate(vertical),
+    tasa_comision_proveedor: proveedorSinComision
+      ? 0
+      : getProviderCommissionRate(vertical),
+  };
+}
+
+function parseStoredRate(value, fallback) {
+  if (value == null || value === "") return fallback;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/**
+ * Tasa de comisión cliente de una reserva ya creada.
+ * Null → legacy 0.14 (o 0 si cliente_sin_comision).
+ * @param {{
+ *   tasa_comision_cliente?: number | string | null,
+ *   cliente_sin_comision?: boolean,
+ * } | null | undefined} booking
+ */
+export function resolveStoredClientCommissionRate(booking) {
+  if (!booking) return LEGACY_CLIENT_COMMISSION_RATE;
+  if (
+    booking.tasa_comision_cliente == null ||
+    booking.tasa_comision_cliente === ""
+  ) {
+    return booking.cliente_sin_comision === true
+      ? 0
+      : LEGACY_CLIENT_COMMISSION_RATE;
+  }
+  return parseStoredRate(
+    booking.tasa_comision_cliente,
+    LEGACY_CLIENT_COMMISSION_RATE,
+  );
+}
+
+/**
+ * Tasa de comisión proveedor de una reserva ya creada.
+ * Null → legacy 0.04. Si proveedor_sin_comision → 0.
+ * @param {{
+ *   tasa_comision_proveedor?: number | string | null,
+ *   proveedor_sin_comision?: boolean,
+ * } | null | undefined} booking
+ * @param {{ ignoreProveedorSinComisionFlag?: boolean }} [opts]
+ */
+export function resolveStoredProviderCommissionRate(booking, opts = {}) {
+  if (!booking) return LEGACY_PROVIDER_COMMISSION_RATE;
+  if (
+    opts.ignoreProveedorSinComisionFlag !== true &&
+    booking.proveedor_sin_comision === true
+  ) {
+    return 0;
+  }
+  if (
+    booking.tasa_comision_proveedor == null ||
+    booking.tasa_comision_proveedor === ""
+  ) {
+    return LEGACY_PROVIDER_COMMISSION_RATE;
+  }
+  return parseStoredRate(
+    booking.tasa_comision_proveedor,
+    LEGACY_PROVIDER_COMMISSION_RATE,
+  );
+}
+
+/**
+ * @deprecated Usar resolveStoredProviderCommissionRate.
+ * Mantiene el nombre por compat de imports.
+ */
+export function resolveProviderCommissionRateForBooking(booking, _vertical) {
+  return resolveStoredProviderCommissionRate(booking);
 }
 
 /**
@@ -97,52 +177,12 @@ export function applyClientPriceForVertical(baseSubtotal, vertical) {
 }
 
 /**
- * Inferir tasa de proveedor para una reserva ya guardada sin tocar BD.
- * - Si hay precio_base y precio_total con ratio ≈ 1.14 → legacy 4 %.
- * - Si no, usa la tasa de la vertical (reservas nuevas / 0 % cliente).
- *
- * @param {{
- *   precio_base?: number | string | null,
- *   precio_total?: number | string | null,
- *   cliente_sin_comision?: boolean,
- *   vertical?: string | null,
- * }} booking
- * @param {string | null | undefined} [verticalOverride]
+ * Comisión de cliente en € a partir de base y vertical (reservas nuevas).
+ * @param {number} base
+ * @param {string | null | undefined} vertical
  */
-export function resolveProviderCommissionRateForBooking(
-  booking,
-  verticalOverride,
-) {
-  const vertical =
-    verticalOverride ??
-    booking?.vertical ??
-    booking?.services?.vertical ??
-    null;
-
-  const total = Number(booking?.precio_total);
-  let base = Number(booking?.precio_base);
-  if (
-    (!Number.isFinite(base) || base <= 0) &&
-    Number.isFinite(total) &&
-    total > 0 &&
-    booking?.cliente_sin_comision !== true
-  ) {
-    // Filas antiguas sin precio_base: asumir legacy 14 % al inferir.
-    base = total / (1 + LEGACY_CLIENT_COMMISSION_RATE);
-  }
-
-  if (
-    Number.isFinite(base) &&
-    base > 0 &&
-    Number.isFinite(total) &&
-    booking?.cliente_sin_comision !== true
-  ) {
-    const ratio = total / base;
-    // Reservas antiguas: cliente siempre 14 %.
-    if (Math.abs(ratio - (1 + LEGACY_CLIENT_COMMISSION_RATE)) < 0.015) {
-      return LEGACY_PROVIDER_COMMISSION_RATE;
-    }
-  }
-
-  return getProviderCommissionRate(vertical);
+export function clientCommissionFromBase(base, vertical) {
+  const b = Number(base) || 0;
+  const rate = getClientCommissionRate(vertical);
+  return Math.round(b * rate * 100) / 100;
 }

@@ -14,7 +14,7 @@ import {
 } from "@/app/lib/sin-comision-claim";
 import { resolveConnectDestinationForPayout } from "@/app/lib/connect-account";
 import { alertStripeDescuadre } from "@/app/lib/stripe-descuadre-alert";
-import { orderWouldChargeProviderCommission } from "@/app/lib/comisiones-vertical";
+import { resolveStoredProviderCommissionRate } from "@/app/lib/comisiones-vertical";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -66,7 +66,7 @@ async function buildTransfersForPayment(supabase, paymentIntentId) {
   const { data: bookings, error: bookingsError } = await supabase
     .from("bookings")
     .select(
-      "id, service_id, precio_total, precio_base, cliente_sin_comision, credito_aplicado",
+      "id, service_id, precio_total, precio_base, cliente_sin_comision, proveedor_sin_comision, tasa_comision_cliente, tasa_comision_proveedor, credito_aplicado",
     )
     .eq("payment_intent_id", paymentIntentId);
 
@@ -425,10 +425,12 @@ export async function capturarYTransferirPago(
       let sinComisionClaimed = false;
 
       try {
-        // Exención solo si alguna reserva tendría comisión proveedor > 0 (p. ej. no niñeras).
-        const wouldChargeProvider = orderWouldChargeProviderCommission(
-          plan.verticals ||
-            (plan.bookings || []).map((b) => b.vertical),
+        // Exención solo si alguna reserva tiene tasa proveedor > 0 (null → legacy 0.04).
+        const wouldChargeProvider = (plan.bookings || []).some(
+          (b) =>
+            resolveStoredProviderCommissionRate(b, {
+              ignoreProveedorSinComisionFlag: true,
+            }) > 0,
         );
         let proveedorSinComision = false;
         if (wouldChargeProvider) {
@@ -557,6 +559,9 @@ export async function capturarYTransferirPago(
               .update({
                 importe_transferido: amount,
                 proveedor_sin_comision: plan.proveedorSinComision,
+                ...(plan.proveedorSinComision
+                  ? { tasa_comision_proveedor: 0 }
+                  : {}),
               })
               .eq("id", splitBookingId);
 

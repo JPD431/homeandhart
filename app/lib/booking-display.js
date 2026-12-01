@@ -1,6 +1,10 @@
 /** Helpers compartidos para historial, detalle y dashboard de reserva. */
 
-import { getBookingPrecioBase, roundMoney } from "@/app/lib/ingresos-proveedor";
+import {
+  getBookingPrecioBase,
+  resolveStoredClientCommissionRate,
+  roundMoney,
+} from "@/app/lib/ingresos-proveedor";
 import {
   daysBetween as pricingDaysBetween,
   getEstanciaUnit,
@@ -308,10 +312,10 @@ export function getClientPriceBreakdown(booking) {
   const total = roundMoney(Number(booking?.precio_total) || 0);
   const credito = roundMoney(Number(booking?.credito_aplicado) || 0);
   const sinGestion = booking?.cliente_sin_comision === true;
-  // Comisión cliente histórica = precio_total − precio_base (no recalcular con tasas nuevas).
+  const clientRate = resolveStoredClientCommissionRate(booking);
   const gestion = sinGestion
     ? 0
-    : roundMoney(Math.max(0, total - base));
+    : roundMoney(base * clientRate);
   const gestionFallback = gestion;
 
   /** @type {Array<{ label: string, amount: number, muted?: boolean }>} */
