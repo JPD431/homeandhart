@@ -8,6 +8,13 @@ export const CHECKOUT_CONSENT_TYPES = {
   desistimientoInicioAnticipado: "desistimiento_inicio_anticipado",
 };
 
+/** Estado UI inicial / reset de casillas de checkout. */
+export const EMPTY_CHECKOUT_CONSENTS = Object.freeze({
+  revisionPrecioPago: false,
+  intermediacionInmediata: false,
+  desistimientoInicioAnticipado: false,
+});
+
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const WITHDRAWAL_DAYS = 14;
 

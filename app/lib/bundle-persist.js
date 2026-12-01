@@ -192,7 +192,6 @@ export function applyBundleStateToReservarSetters(state, setters) {
     setDireccionCliente,
     setDireccionClienteADefinir,
     setMensaje,
-    setAceptaPolitica,
     setCheckoutConsents,
     setBundleServices,
     setCartByServiceId,
@@ -226,25 +225,17 @@ export function applyBundleStateToReservarSetters(state, setters) {
     setDireccionClienteADefinir(state.direccionClienteADefinir);
   }
   if (typeof state.mensaje === "string") setMensaje(state.mensaje);
-  if (state.checkoutConsents && typeof state.checkoutConsents === "object") {
-    const next = {
-      revisionPrecioPago: state.checkoutConsents.revisionPrecioPago === true,
-      intermediacionInmediata:
-        state.checkoutConsents.intermediacionInmediata === true,
-      desistimientoInicioAnticipado:
-        state.checkoutConsents.desistimientoInicioAnticipado === true,
-    };
-    if (typeof setCheckoutConsents === "function") {
-      setCheckoutConsents(next);
-    }
-    if (typeof setAceptaPolitica === "function") {
-      setAceptaPolitica(
-        next.revisionPrecioPago && next.intermediacionInmediata,
-      );
-    }
-  } else if (state.aceptaPolitica === true) {
-    if (typeof setAceptaPolitica === "function") setAceptaPolitica(true);
-    if (typeof setCheckoutConsents === "function") {
+  if (typeof setCheckoutConsents === "function") {
+    if (state.checkoutConsents && typeof state.checkoutConsents === "object") {
+      setCheckoutConsents({
+        revisionPrecioPago: state.checkoutConsents.revisionPrecioPago === true,
+        intermediacionInmediata:
+          state.checkoutConsents.intermediacionInmediata === true,
+        desistimientoInicioAnticipado:
+          state.checkoutConsents.desistimientoInicioAnticipado === true,
+      });
+    } else if (state.aceptaPolitica === true) {
+      // Compat: snapshots antiguos solo tenían aceptaPolitica.
       setCheckoutConsents({
         revisionPrecioPago: true,
         intermediacionInmediata: true,

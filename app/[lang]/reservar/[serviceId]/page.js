@@ -81,6 +81,7 @@ import {
   normalizeCancelPolicy,
 } from "@/app/lib/cancelacion-politica";
 import {
+  EMPTY_CHECKOUT_CONSENTS,
   bundleNeedsWithdrawalConsent,
   checkoutConsentsPayload,
   checkoutConsentsReady,
@@ -2398,9 +2399,7 @@ export default function ReservarPage() {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(null);
   const [useNewCard, setUseNewCard] = useState(false);
   const [checkoutConsents, setCheckoutConsents] = useState({
-    revisionPrecioPago: false,
-    intermediacionInmediata: false,
-    desistimientoInicioAnticipado: false,
+    ...EMPTY_CHECKOUT_CONSENTS,
   });
   const [tiposProveedorById, setTiposProveedorById] = useState({});
   const [familiaInfo, setFamiliaInfo] = useState(null);
@@ -3199,8 +3198,10 @@ export default function ReservarPage() {
     });
   }, []);
 
+  // Al cambiar el carrito hay que volver a pedir las casillas.
   useEffect(() => {
-    setAceptaPolitica(false);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset al cambiar composición del pedido
+    setCheckoutConsents({ ...EMPTY_CHECKOUT_CONSENTS });
   }, [selectedServiceIdsKey]);
 
   const bookabilityBlock = useMemo(() => {
