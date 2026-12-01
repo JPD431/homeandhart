@@ -458,7 +458,8 @@ function RegistroForm() {
       return;
     }
 
-    router.push("/completar-perfil");
+    // Sin user (edge): no mandar un proveedor al asistente de cliente.
+    router.push(role === "proveedor" ? "/ser-proveedor" : "/completar-perfil");
   }
 
   async function handleResendEmail() {

@@ -27,11 +27,12 @@ export function resolvePostAuthRedirect(profile, storedModo = null) {
   const role = profile?.role || "cliente";
 
   if (role === "proveedor") {
-    if (!profile?.onboarding_completed_at) {
+    if (needsProviderOnboarding(profile)) {
+      // Perfil de cliente ya rellenado: no pedimos el asistente de familia.
       if (clientePerfilCompleto(profile)) {
         return "/buscar";
       }
-      return "/completar-perfil";
+      return "/ser-proveedor";
     }
     if (storedModo === "cliente") {
       return "/buscar";
