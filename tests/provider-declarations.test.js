@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LEGAL_DOCS_VERSION } from "@/app/lib/legal-versions";
-import { isValidSpanishNifCif } from "@/app/lib/nif-cif";
+import { getNifCifInlineError, isValidSpanishNifCif } from "@/app/lib/nif-cif";
 import {
   buildProviderDeclarationConsentRows,
   profileNeedsProviderDeclarations,
@@ -87,6 +87,27 @@ describe("validateProviderDeclarations", () => {
       consents: ALL,
     });
     expect(isValidSpanishNifCif("B12345674")).toBe(true);
+  });
+});
+
+describe("getNifCifInlineError", () => {
+  it("no muestra error mientras escribe menos de 9 caracteres", () => {
+    expect(getNifCifInlineError("1234", { blurred: false })).toBeNull();
+    expect(getNifCifInlineError("12345678", { blurred: false })).toBeNull();
+  });
+
+  it("vacío solo tras blur", () => {
+    expect(getNifCifInlineError("", { blurred: false })).toBeNull();
+    expect(getNifCifInlineError("   ", { blurred: true })).toBe("empty");
+  });
+
+  it("inválido tras blur o con ≥9 caracteres; válido limpia el error", () => {
+    expect(getNifCifInlineError("12345678A", { blurred: false })).toBe(
+      "invalid",
+    );
+    expect(getNifCifInlineError("1234", { blurred: true })).toBe("invalid");
+    expect(getNifCifInlineError("12345678Z", { blurred: true })).toBeNull();
+    expect(getNifCifInlineError("12345678Z", { blurred: false })).toBeNull();
   });
 });
 

@@ -596,6 +596,9 @@ export const translations = {
       errorObligatorias:
         "Debes indicar el tipo de proveedor (y NIF/CIF si eres profesional) y marcar las tres declaraciones obligatorias.",
       errorNifCif: "El NIF/CIF no tiene un formato válido.",
+      errorNifCifVacio: "Introduce tu NIF/CIF.",
+      errorNifCifInline:
+        "El NIF/CIF no es válido. Revisa que tenga los 9 caracteres y que no falte ninguno.",
       errorGuardar: "No se pudieron guardar las declaraciones. Inténtalo de nuevo.",
     },
     pasaporte: {
@@ -2287,6 +2290,9 @@ export const translations = {
       errorObligatorias:
         "You must select your provider type (and NIF/CIF if you are a professional) and tick the three required declarations.",
       errorNifCif: "The NIF/CIF format is not valid.",
+      errorNifCifVacio: "Enter your NIF/CIF.",
+      errorNifCifInline:
+        "The NIF/CIF is not valid. Check that it has 9 characters and that none are missing.",
       errorGuardar: "Could not save the declarations. Please try again.",
     },
     pasaporte: {

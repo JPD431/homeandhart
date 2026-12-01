@@ -63,3 +63,25 @@ export function isValidSpanishNifCif(value) {
   if (!normalized) return false;
   return isValidNifNie(normalized) || isValidCif(normalized);
 }
+
+/**
+ * Error inline del campo NIF/CIF (solo tras blur o con ≥9 caracteres).
+ * @param {unknown} value
+ * @param {{ blurred?: boolean }} [opts]
+ * @returns {"empty" | "invalid" | null}
+ */
+export function getNifCifInlineError(value, opts = {}) {
+  const blurred = opts.blurred === true;
+  const normalized = normalizeNifCif(value);
+
+  if (!normalized) {
+    return blurred ? "empty" : null;
+  }
+  if (isValidSpanishNifCif(normalized)) {
+    return null;
+  }
+  if (blurred || normalized.length >= 9) {
+    return "invalid";
+  }
+  return null;
+}

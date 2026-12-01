@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { BRAND } from "@/app/components/brand";
-import { isValidSpanishNifCif } from "@/app/lib/nif-cif";
+import { getNifCifInlineError, isValidSpanishNifCif } from "@/app/lib/nif-cif";
 import { validateProviderDeclarations } from "@/app/lib/provider-declarations";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
@@ -27,11 +27,23 @@ export default function ProviderDeclarationsForm({
   const t = useTranslation(lang).providerDeclarations;
   const [tipoProveedor, setTipoProveedor] = useState("");
   const [nifCif, setNifCif] = useState("");
+  const [nifCifBlurred, setNifCifBlurred] = useState(false);
   const [veracidadNormativa, setVeracidadNormativa] = useState(false);
   const [stripeConnect, setStripeConnect] = useState(false);
   const [responsabilidadFiscal, setResponsabilidadFiscal] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const nifInlineKind =
+    tipoProveedor === "profesional"
+      ? getNifCifInlineError(nifCif, { blurred: nifCifBlurred })
+      : null;
+  const nifInlineError =
+    nifInlineKind === "empty"
+      ? t.errorNifCifVacio
+      : nifInlineKind === "invalid"
+        ? t.errorNifCifInline
+        : "";
 
   const canSubmit =
     !loading &&
@@ -105,7 +117,10 @@ export default function ProviderDeclarationsForm({
               type="button"
               onClick={() => {
                 setTipoProveedor(opt.id);
-                if (opt.id !== "profesional") setNifCif("");
+                if (opt.id !== "profesional") {
+                  setNifCif("");
+                  setNifCifBlurred(false);
+                }
               }}
               className="min-h-[44px] flex-1 rounded-lg px-3 py-2 text-left text-sm font-medium"
               style={{
@@ -134,15 +149,27 @@ export default function ProviderDeclarationsForm({
             autoComplete="off"
             value={nifCif}
             onChange={(e) => setNifCif(e.target.value)}
+            onBlur={() => setNifCifBlurred(true)}
             placeholder={t.placeholderNifCif}
+            aria-invalid={nifInlineError ? "true" : undefined}
+            aria-describedby={nifInlineError ? "provider-nif-cif-error" : undefined}
             className="min-h-[44px] w-full rounded-md px-3 text-sm"
             style={{
               background: WARM,
-              border: `1px solid ${BORDER}`,
+              border: `1px solid ${nifInlineError ? "#f1c0c0" : BORDER}`,
               color: "#1a1a1a",
             }}
             required
           />
+          {nifInlineError ? (
+            <p
+              id="provider-nif-cif-error"
+              className="mt-1.5 text-xs leading-relaxed"
+              style={{ color: "#b42318" }}
+            >
+              {nifInlineError}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
