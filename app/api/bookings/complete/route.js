@@ -48,12 +48,16 @@ import {
   collectImmediateCapturePiIds,
   liberarPaymentIntentsTrasFalloConfirmacion,
 } from "@/app/lib/capturar-al-confirmar";
-import { enforceRateLimit } from "@/app/lib/rate-limit";
+import { enforceRateLimit, getClientIp } from "@/app/lib/rate-limit";
 import {
   isPagoPermitido,
   PAGOS_CERRADOS_CODE,
   PAGOS_CERRADOS_ERROR,
 } from "@/app/lib/pagos-modo-cerrado";
+import {
+  recordCheckoutConsentsForBookings,
+  validateCheckoutConsentsRequest,
+} from "@/app/lib/checkout-consents";
 
 const MAX_CREDITO_PORCENTAJE = 0.6;
 
@@ -1241,6 +1245,7 @@ async function finalizeInsertedBookings({
   comision,
   mensaje,
   grupoReserva,
+  checkoutConsentPersist = null,
 }) {
   const paymentIntentIdsForRollback =
     rollbackPaymentIntentIds ??
@@ -1396,6 +1401,32 @@ async function finalizeInsertedBookings({
     creditoPorServicioMap,
   });
 
+  // Consentimientos tras reserva cobrada/retenida: fallo de insert no tumba el pedido.
+  if (checkoutConsentPersist?.consents) {
+    try {
+      const recorded = await recordCheckoutConsentsForBookings(supabaseAdmin, {
+        userId,
+        consents: checkoutConsentPersist.consents,
+        requireWithdrawal: checkoutConsentPersist.requireWithdrawal === true,
+        bookingIds: insertedBookings.map((b) => b.id),
+        ipAddress: checkoutConsentPersist.ipAddress ?? null,
+      });
+      if (!recorded.ok) {
+        console.error(
+          "[bookings/complete] No se pudieron guardar consentimientos de checkout:",
+          recorded.error,
+          { booking_ids: insertedBookingIds, grupo_reserva: grupoReserva },
+        );
+      }
+    } catch (consentErr) {
+      console.error(
+        "[bookings/complete] Error inesperado guardando consentimientos de checkout:",
+        consentErr?.message ?? consentErr,
+        { booking_ids: insertedBookingIds, grupo_reserva: grupoReserva },
+      );
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     booking_ids: insertedBookings.map((b) => b.id),
@@ -1403,7 +1434,62 @@ async function finalizeInsertedBookings({
   });
 }
 
-async function completePerServicePayments(userId, body) {
+function buildCheckoutContextsFromCompleteBody(body = {}) {
+  if (Array.isArray(body.service_contexts) && body.service_contexts.length > 0) {
+    return body.service_contexts
+      .filter((c) => c && typeof c.service_id === "string")
+      .map((c) => ({
+        service_id: c.service_id,
+        fecha_inicio: c.fecha_inicio ?? body.fecha_inicio ?? null,
+        hora: c.hora ?? body.hora ?? null,
+      }));
+  }
+
+  const ids = Array.isArray(body.service_ids) ? body.service_ids : [];
+  return ids
+    .filter((id) => typeof id === "string" && id.length > 0)
+    .map((service_id) => ({
+      service_id,
+      fecha_inicio: body.fecha_inicio ?? null,
+      hora: body.hora ?? null,
+    }));
+}
+
+/**
+ * Valida casillas antes de cobrar. No inserta (eso va tras crear bookings).
+ * @returns {Promise<
+ *   | { ok: false, response: Response }
+ *   | { ok: true, consents: object, requireWithdrawal: boolean, ipAddress: string | null }
+ * >}
+ */
+async function assertCheckoutConsentsForComplete(body, request) {
+  const contexts = buildCheckoutContextsFromCompleteBody(body);
+  const result = await validateCheckoutConsentsRequest(supabaseAdmin, {
+    body,
+    contexts,
+  });
+  if (!result.ok) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error: result.error,
+          missing: result.missing,
+          code: result.code || "checkout_consents_required",
+        },
+        { status: result.status || 400 },
+      ),
+    };
+  }
+  return {
+    ok: true,
+    consents: result.consents,
+    requireWithdrawal: result.requireWithdrawal,
+    ipAddress: getClientIp(request),
+  };
+}
+
+async function completePerServicePayments(userId, body, request) {
   const {
     payments,
     grupo_reserva,
@@ -1418,6 +1504,14 @@ async function completePerServicePayments(userId, body) {
     num_huespedes = null,
     modalidad_cobro = null,
   } = body ?? {};
+
+  const consentCheck = await assertCheckoutConsentsForComplete(body, request);
+  if (!consentCheck.ok) return consentCheck.response;
+  const checkoutConsentPersist = {
+    consents: consentCheck.consents,
+    requireWithdrawal: consentCheck.requireWithdrawal,
+    ipAddress: consentCheck.ipAddress,
+  };
 
   if (!grupo_reserva || typeof grupo_reserva !== "string") {
     return NextResponse.json({ error: "Falta grupo_reserva" }, { status: 400 });
@@ -1812,6 +1906,7 @@ async function completePerServicePayments(userId, body) {
     precioBasePorServicioMap,
     totalGrupo,
     subtotalGrupo,
+    checkoutConsentPersist,
     comision,
     mensaje,
     grupoReserva: grupo_reserva,
@@ -1877,7 +1972,7 @@ export async function POST(request) {
           { status: 400 },
         );
       }
-      return completePerServicePayments(userId, body);
+      return completePerServicePayments(userId, body, request);
     }
 
     const {
@@ -1894,6 +1989,14 @@ export async function POST(request) {
       num_huespedes = null,
       modalidad_cobro = null,
     } = body ?? {};
+
+    const consentCheck = await assertCheckoutConsentsForComplete(body, request);
+    if (!consentCheck.ok) return consentCheck.response;
+    const checkoutConsentPersist = {
+      consents: consentCheck.consents,
+      requireWithdrawal: consentCheck.requireWithdrawal,
+      ipAddress: consentCheck.ipAddress,
+    };
 
     if (!payment_intent_id || typeof payment_intent_id !== "string") {
       return NextResponse.json(
@@ -2360,6 +2463,7 @@ export async function POST(request) {
       comision,
       mensaje,
       grupoReserva: grupo_reserva,
+      checkoutConsentPersist,
     });
   } catch (error) {
     console.error("[bookings/complete]", error);

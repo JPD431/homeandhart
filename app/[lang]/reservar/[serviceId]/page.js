@@ -80,6 +80,16 @@ import {
   getServiceStartDateTime,
   normalizeCancelPolicy,
 } from "@/app/lib/cancelacion-politica";
+import {
+  EMPTY_CHECKOUT_CONSENTS,
+  bundleNeedsWithdrawalConsent,
+  checkoutConsentsPayload,
+  checkoutConsentsReady,
+} from "@/app/lib/checkout-consents";
+import {
+  formatFechaDisplay,
+  formatFechasYHorasDisplay,
+} from "@/app/lib/format-fecha-display";
 import { supabase } from "@/app/lib/supabase";
 import {
   cancelOrphanPaymentIntent,
@@ -1216,6 +1226,10 @@ async function createServicePaymentIntent({
   paymentMethod,
   confirmSaved,
   setupFutureUsage,
+  checkoutConsents,
+  checkoutContexts,
+  fechaInicio,
+  hora,
 }) {
   trackEvent("begin_checkout", {
     value: Number(amount) || undefined,
@@ -1230,6 +1244,10 @@ async function createServicePaymentIntent({
       payment_method: paymentMethod || undefined,
       confirm_saved: confirmSaved || undefined,
       setup_future_usage: setupFutureUsage || undefined,
+      checkout_consents: checkoutConsents || undefined,
+      checkout_contexts: checkoutContexts || undefined,
+      fecha_inicio: fechaInicio || undefined,
+      hora: hora || undefined,
       metadata: {
         service_id: String(serviceId),
         cliente_id: String(clienteId),
@@ -1363,21 +1381,6 @@ const BUNDLE_TABS = [
   { id: "mascotas", label: verticalEmojiLabel("mascotas", "Mascotas") },
 ];
 
-function formatFechaDisplay(dateStr, t) {
-  if (!dateStr) return "—";
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const months = t
-    ? t.reservar.mesesCortos
-    : ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-  return `${d} ${months[m - 1]} ${y}`;
-}
-
-function formatFechasRango(inicio, fin, t) {
-  if (!inicio) return t ? t.reservar.seleccionaFechas : "Selecciona fechas";
-  const finStr = fin && fin !== inicio ? ` – ${formatFechaDisplay(fin, t)}` : "";
-  return `${formatFechaDisplay(inicio, t)}${finStr}`;
-}
-
 function hasPetFriendly(service) {
   const desc = (service.descripcion || "").toLowerCase();
   return /pet[-_\s]?friendly/i.test(desc);
@@ -1469,7 +1472,7 @@ function ServiceTag({ text, light, color, title }) {
   );
 }
 
-function ProgressBar({ datesReady, aceptaPolitica, precioListo, t }) {
+function ProgressBar({ datesReady, checkoutReady, precioListo, t }) {
   const steps = [
     { id: 1, label: t ? t.reservar.pasoFechas : "Elige fechas" },
     { id: 2, label: t ? t.reservar.pasoConfirma : "Confirma" },
@@ -1482,13 +1485,13 @@ function ProgressBar({ datesReady, aceptaPolitica, precioListo, t }) {
       return "active";
     }
     if (stepId === 2) {
-      if (aceptaPolitica && datesReady) return "completed";
+      if (checkoutReady && datesReady) return "completed";
       if (datesReady) return "active";
       return "pending";
     }
     if (stepId === 3) {
-      if (precioListo && aceptaPolitica && datesReady) return "active";
-      if (aceptaPolitica && datesReady) return "active";
+      if (precioListo && checkoutReady && datesReady) return "active";
+      if (checkoutReady && datesReady) return "active";
       return "pending";
     }
     return "pending";
@@ -1587,6 +1590,10 @@ function SavedCardCheckout({
   onUseNewCard,
   getBookingDateError,
   disabled,
+  checkoutConsents,
+  checkoutContexts,
+  fechaInicio,
+  hora,
   t,
 }) {
   const [paying, setPaying] = useState(false);
@@ -1613,6 +1620,10 @@ function SavedCardCheckout({
           customer: stripeCustomerId,
           payment_method: paymentMethod.id,
           confirm_saved: true,
+          checkout_consents: checkoutConsents || undefined,
+          checkout_contexts: checkoutContexts || undefined,
+          fecha_inicio: fechaInicio || undefined,
+          hora: hora || undefined,
           metadata: {
             service_id: String(metadata.service_id),
             cliente_id: String(metadata.cliente_id),
@@ -1697,7 +1708,7 @@ function SavedCardCheckout({
           ? (t ? t.reservar.procesandoPago : "Procesando pago…")
           : error
             ? (t ? t.reservar.reintentarPago(precioTotal.toFixed(2)) : `Reintentar pago · ${precioTotal.toFixed(2)}€ →`)
-            : (t ? t.reservar.pagarPrecio(precioTotal.toFixed(2)) : `Pagar ${precioTotal.toFixed(2)}€ →`)}
+            : (t?.reservar?.pagarYReservar ?? "Pagar y reservar")}
       </button>
       <button
         type="button"
@@ -1914,7 +1925,7 @@ function CheckoutForm({
           ? (t ? t.reservar.procesandoPago : "Procesando pago…")
           : error
             ? (t ? t.reservar.reintentarPago(precioTotal.toFixed(2)) : `Reintentar pago · ${precioTotal.toFixed(2)}€ →`)
-            : (t ? t.reservar.pagarPrecio(precioTotal.toFixed(2)) : `Pagar ${precioTotal.toFixed(2)}€ →`)}
+            : (t?.reservar?.pagarYReservar ?? "Pagar y reservar")}
       </button>
     </form>
   );
@@ -1932,6 +1943,10 @@ function BundleSavedCardCheckout({
   onUseNewCard,
   getBookingDateError,
   disabled,
+  checkoutConsents,
+  checkoutContexts,
+  fechaInicio,
+  hora,
   t,
 }) {
   const [paying, setPaying] = useState(false);
@@ -1985,6 +2000,10 @@ function BundleSavedCardCheckout({
           customer: stripeCustomerId,
           paymentMethod: paymentMethod.id,
           confirmSaved: true,
+          checkoutConsents,
+          checkoutContexts,
+          fechaInicio,
+          hora,
         });
         created.push({
           service_id: item.service_id,
@@ -2071,7 +2090,7 @@ function BundleSavedCardCheckout({
           ? (t ? t.reservar.procesandoPago : "Procesando pago…")
           : error
             ? (t ? t.reservar.reintentarPago(totalAPagar.toFixed(2)) : `Reintentar pago · ${totalAPagar.toFixed(2)}€ →`)
-            : (t ? t.reservar.pagarPrecio(totalAPagar.toFixed(2)) : `Pagar ${totalAPagar.toFixed(2)}€ →`)}
+            : (t?.reservar?.pagarYReservar ?? "Pagar y reservar")}
       </button>
       <button
         type="button"
@@ -2102,6 +2121,8 @@ function BundleNewCardCheckoutForm({
   setErrorMessage,
   service,
   disabled,
+  checkoutConsents,
+  checkoutContexts,
   t,
 }) {
   const stripe = useStripe();
@@ -2179,6 +2200,10 @@ function BundleNewCardCheckoutForm({
           grupoReserva,
           customer: customerId,
           setupFutureUsage: i === 0 ? "off_session" : undefined,
+          checkoutConsents,
+          checkoutContexts,
+          fechaInicio,
+          hora,
         });
         created.push({
           service_id: item.service_id,
@@ -2283,7 +2308,7 @@ function BundleNewCardCheckoutForm({
           ? (t ? t.reservar.procesandoPago : "Procesando pago…")
           : error
             ? (t ? t.reservar.reintentarPago(totalAPagar.toFixed(2)) : `Reintentar pago · ${totalAPagar.toFixed(2)}€ →`)
-            : (t ? t.reservar.pagarPrecio(totalAPagar.toFixed(2)) : `Pagar ${totalAPagar.toFixed(2)}€ →`)}
+            : (t?.reservar?.pagarYReservar ?? "Pagar y reservar")}
       </button>
     </form>
   );
@@ -2362,7 +2387,10 @@ export default function ReservarPage() {
   const [savedPaymentMethods, setSavedPaymentMethods] = useState([]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(null);
   const [useNewCard, setUseNewCard] = useState(false);
-  const [aceptaPolitica, setAceptaPolitica] = useState(false);
+  const [checkoutConsents, setCheckoutConsents] = useState({
+    ...EMPTY_CHECKOUT_CONSENTS,
+  });
+  const [tiposProveedorById, setTiposProveedorById] = useState({});
   const [familiaInfo, setFamiliaInfo] = useState(null);
   const [reservarComoFamilia, setReservarComoFamilia] = useState(false);
   const [paymentMethodsLoading, setPaymentMethodsLoading] = useState(false);
@@ -2418,7 +2446,7 @@ export default function ReservarPage() {
       setDireccionCliente,
       setDireccionClienteADefinir,
       setMensaje,
-      setAceptaPolitica,
+      setCheckoutConsents,
       setBundleServices,
       setCartByServiceId,
       setMainServiceId,
@@ -2472,7 +2500,7 @@ export default function ReservarPage() {
       direccionCliente,
       direccionClienteADefinir,
       mensaje,
-      aceptaPolitica,
+      checkoutConsents,
     });
 
     if (!bundlePersistRef.current) {
@@ -2510,7 +2538,7 @@ export default function ReservarPage() {
     direccionCliente,
     direccionClienteADefinir,
     mensaje,
-    aceptaPolitica,
+    checkoutConsents,
   ]);
 
   useEffect(() => {
@@ -2891,6 +2919,78 @@ export default function ReservarPage() {
     [service, bundleServices],
   );
 
+  useEffect(() => {
+    const ids = [
+      ...new Set(
+        selectedServices.map((s) => s?.proveedor_id).filter(Boolean),
+      ),
+    ];
+    if (ids.length === 0) {
+      setTiposProveedorById({});
+      return;
+    }
+    let cancelled = false;
+    async function loadTipos() {
+      try {
+        const res = await fetch(
+          `/api/providers/tipo-publico?ids=${encodeURIComponent(ids.join(","))}`,
+        );
+        const data = await res.json().catch(() => ({}));
+        if (cancelled || !res.ok) return;
+        setTiposProveedorById(data.tipos || {});
+      } catch {
+        if (!cancelled) setTiposProveedorById({});
+      }
+    }
+    loadTipos();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedServices.map((s) => s?.proveedor_id).join(",")]);
+
+  const requireWithdrawalConsent = useMemo(() => {
+    return bundleNeedsWithdrawalConsent(
+      selectedServices.map((svc) => {
+        const entry = cartByServiceId[svc.id];
+        return {
+          vertical: svc.vertical,
+          tipoProveedor: tiposProveedorById[svc.proveedor_id] ?? null,
+          fechaInicio: entry?.fechaInicio || fechaInicio || null,
+          hora: entry?.hora ?? hora ?? null,
+        };
+      }),
+    );
+  }, [
+    selectedServices,
+    cartByServiceId,
+    tiposProveedorById,
+    fechaInicio,
+    hora,
+  ]);
+
+  const checkoutReady = checkoutConsentsReady(
+    checkoutConsents,
+    requireWithdrawalConsent,
+  );
+
+  const checkoutContexts = useMemo(
+    () =>
+      selectedServices.map((s) => {
+        const entry = cartByServiceId[s.id];
+        return {
+          service_id: s.id,
+          fecha_inicio: entry?.fechaInicio || fechaInicio || null,
+          hora: entry?.hora ?? hora ?? null,
+        };
+      }),
+    [selectedServices, cartByServiceId, fechaInicio, hora],
+  );
+
+  const checkoutConsentsApi = useMemo(
+    () => checkoutConsentsPayload(checkoutConsents),
+    [checkoutConsents],
+  );
+
   // Paso 2b: sincronizar SOLO el main (UI flat → cart). Las líneas complementarias
   // tienen sus propios campos y ya no se sobrescriben con las fechas del main.
   useEffect(() => {
@@ -3087,8 +3187,10 @@ export default function ReservarPage() {
     });
   }, []);
 
+  // Al cambiar el carrito hay que volver a pedir las casillas.
   useEffect(() => {
-    setAceptaPolitica(false);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset al cambiar composición del pedido
+    setCheckoutConsents({ ...EMPTY_CHECKOUT_CONSENTS });
   }, [selectedServiceIdsKey]);
 
   const bookabilityBlock = useMemo(() => {
@@ -3516,7 +3618,12 @@ export default function ReservarPage() {
             : `Completa datos: ${incompletePriceLine.name}`)
         : incompletePriceLine.detail;
     }
-    if (!aceptaPolitica) return t?.reservar?.aceptaPoliticaMensaje ?? "Acepta la política de cancelación";
+    if (!checkoutReady) {
+      return (
+        t?.reservar?.marcaCasillasObligatorias ??
+        "Marca las casillas obligatorias"
+      );
+    }
     return null;
   }, [
     clienteNoVerificado,
@@ -3525,7 +3632,7 @@ export default function ReservarPage() {
     bookabilityBlock,
     calendarioError,
     incompletePriceLine,
-    aceptaPolitica,
+    checkoutReady,
     t,
   ]);
 
@@ -3785,6 +3892,13 @@ export default function ReservarPage() {
       return;
     }
 
+    if (!checkoutReady) {
+      releasePreparedIntent();
+      setGrupoReserva(null);
+      setPaymentIntentLoading(false);
+      return;
+    }
+
     const grupo = crypto.randomUUID();
     setGrupoReserva(grupo);
 
@@ -3820,6 +3934,10 @@ export default function ReservarPage() {
           body: JSON.stringify({
             amount: totalAPagar,
             customer: stripeCustomerId || undefined,
+            checkout_consents: checkoutConsentsApi,
+            checkout_contexts: checkoutContexts,
+            fecha_inicio: fechaInicio || undefined,
+            hora: hora || undefined,
             metadata: {
               service_id: String(serviceId),
               cliente_id: String(userId),
@@ -3884,6 +4002,9 @@ export default function ReservarPage() {
     disponibilidadChecking,
     selectedServices.length,
     paymentRetryKey,
+    checkoutReady,
+    checkoutConsentsApi,
+    checkoutContexts,
     t,
   ]);
 
@@ -3948,6 +4069,7 @@ export default function ReservarPage() {
           main_service_id: service.id,
           service_ids: selectedServices.map((s) => s.id),
           service_contexts,
+          checkout_consents: checkoutConsentsApi,
           // Legacy flat (retrocompat / emails): contexto del main
           fecha_inicio: fechaInicio,
           fecha_fin: fechaFin || fechaInicio,
@@ -4015,6 +4137,7 @@ export default function ReservarPage() {
       reservarComoFamilia,
       familiaInfo,
       precioListo,
+      checkoutConsentsApi,
       t,
     ],
   );
@@ -4065,6 +4188,7 @@ export default function ReservarPage() {
           main_service_id: service.id,
           service_ids: selectedServices.map((s) => s.id),
           service_contexts,
+          checkout_consents: checkoutConsentsApi,
           // Legacy flat: main (no se usa para precio si hay service_contexts)
           fecha_inicio: fechaInicio,
           fecha_fin: fechaFin || fechaInicio,
@@ -4129,6 +4253,7 @@ export default function ReservarPage() {
       reservarComoFamilia,
       familiaInfo,
       precioListo,
+      checkoutConsentsApi,
       t,
     ],
   );
@@ -4266,7 +4391,7 @@ export default function ReservarPage() {
       direccionCliente,
       direccionClienteADefinir,
       mensaje,
-      aceptaPolitica,
+      checkoutConsents,
     });
     latestBundleSnapshotRef.current = snapshot;
     writeBundleStateToSession(snapshot);
@@ -4387,7 +4512,7 @@ export default function ReservarPage() {
         direccionCliente,
         direccionClienteADefinir,
         mensaje,
-        aceptaPolitica,
+        checkoutConsents,
       }),
     );
     const params = new URLSearchParams();
@@ -4432,7 +4557,7 @@ export default function ReservarPage() {
 
       <ProgressBar
         datesReady={datesReady}
-        aceptaPolitica={aceptaPolitica}
+        checkoutReady={checkoutReady}
         precioListo={precioListo}
         t={t}
       />
@@ -4830,113 +4955,235 @@ export default function ReservarPage() {
               </div>
             </section>
 
-            {/* Sección 2 — Política de cancelación */}
-            {!isBundle && cancelPolicy && (
-              <section
-                className="rounded-[10px] border bg-white p-5"
-                style={{ borderColor: "#e8e4de" }}
-              >
-                <SectionHeader number={2} title={t?.reservar?.politicaCancelacion ?? "Política de cancelación"} />
+            {/* Sección 2 — Resumen + casillas de confirmación */}
+            <section
+              className="rounded-[10px] border bg-white p-5"
+              style={{ borderColor: "#e8e4de" }}
+            >
+              <SectionHeader
+                number={2}
+                title={t?.reservar?.confirmarReserva ?? "Confirma tu reserva"}
+              />
+
+              <div className="flex flex-col gap-3">
+                {selectedServices.map((svc) => {
+                  const entry = cartByServiceId[svc.id];
+                  const line = priceSummary.lines.find((l) => l.id === svc.id);
+                  const svcConfig = verticals[svc.vertical] ?? verticals.alojamiento;
+                  const svcName =
+                    svc.titulo ||
+                    `${svcConfig.label} · ${formatShortName(svc.profiles_public?.nombre, svc.profiles_public?.apellido)}`;
+                  const svcPolicy = getCancelPolicy(
+                    svc.cancellation_policy,
+                    cancelPolicies,
+                  );
+                  const tipo = tiposProveedorById[svc.proveedor_id] ?? null;
+                  const tipoLabel =
+                    tipo === "particular"
+                      ? (t?.reservar?.proveedorParticular ?? "Particular")
+                      : tipo === "profesional"
+                        ? (t?.reservar?.proveedorProfesional ?? "Profesional")
+                        : null;
+                  const fi = entry?.fechaInicio || fechaInicio || "";
+                  const ff = entry?.fechaFin || fechaFin || fi;
+                  const hr = entry?.hora ?? hora ?? "";
+                  const dateBits = formatFechasYHorasDisplay(
+                    fi,
+                    ff,
+                    { horaInicio: hr || null },
+                    t,
+                  );
+
+                  return (
+                    <div
+                      key={svc.id}
+                      className="rounded-lg border p-4"
+                      style={{ borderColor: "#e8e4de", backgroundColor: "#faf9f7" }}
+                    >
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-[#6b6b6b]">
+                        {t?.reservar?.servicioLabel ?? "Servicio"}
+                      </p>
+                      <p className="mt-0.5 text-[13px] font-semibold text-[#1a1a1a]">
+                        {svcName}
+                      </p>
+
+                      {dateBits && (
+                        <>
+                          <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-[#6b6b6b]">
+                            {t?.reservar?.fechasYHoras ?? "Fechas y horas"}
+                          </p>
+                          <p className="mt-0.5 text-[12px] text-[#2a3a4a]">{dateBits}</p>
+                        </>
+                      )}
+
+                      {line?.ready && (
+                        <>
+                          <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-[#6b6b6b]">
+                            {t?.reservar?.desglosePrecio ?? "Desglose del precio"}
+                          </p>
+                          <div className="mt-1 flex items-center justify-between gap-2 text-[12px]">
+                            <span className="text-[#444]">
+                              {line.detail}
+                              {line.unitClient != null
+                                ? ` × ${formatEuro(line.unitClient)}`
+                                : ""}
+                            </span>
+                            <span className="shrink-0 font-medium text-[#1a1a1a]">
+                              {formatEuro(line.total)}
+                            </span>
+                          </div>
+                        </>
+                      )}
+
+                      <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-[#6b6b6b]">
+                        {t?.reservar?.modalidadCancelacion ?? "Modalidad de cancelación"}
+                      </p>
+                      {svcPolicy ? (
+                        <>
+                          <p className="mt-0.5 text-[12px] font-semibold text-[#854d0e]">
+                            {svcPolicy.name}
+                          </p>
+                          <p className="mt-0.5 text-[11px] leading-relaxed text-[#854d0e]">
+                            {svcPolicy.description}
+                          </p>
+                          {!isBundle &&
+                            refundPercentNow !== null &&
+                            precioListo &&
+                            svc.id === service?.id && (
+                              <p className="mt-1 text-[10px] text-[#92400e]">
+                                {t?.reservar?.siCancelarasAhora
+                                  ? t.reservar.siCancelarasAhora(refundPercentNow)
+                                  : `Si cancelaras ahora: ${refundPercentNow}% de reembolso`}
+                              </p>
+                            )}
+                        </>
+                      ) : (
+                        <p className="mt-0.5 text-[11px] text-[#854d0e]">
+                          {t?.reservar?.politicaNoEspecificada ??
+                            "Política de cancelación no especificada"}
+                        </p>
+                      )}
+
+                      {tipoLabel && (
+                        <>
+                          <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-[#6b6b6b]">
+                            {t?.reservar?.tipoProveedorLabel ?? "Tipo de proveedor"}
+                          </p>
+                          <p className="mt-0.5 text-[12px] text-[#2a3a4a]">{tipoLabel}</p>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {precioListo && priceSummary.total > 0 && (
                 <div
-                  className="rounded-lg border p-4"
-                  style={{ backgroundColor: "#fdf3e3", borderColor: "#e8c47a" }}
+                  className="mt-4 rounded-lg border px-3 py-3"
+                  style={{ borderColor: "#e8e4de" }}
                 >
-                  <p className="text-[12px] font-semibold text-[#854d0e]">
-                    🛡️ {cancelPolicy.name}
-                  </p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-[#854d0e]">
-                    {cancelPolicy.description}
-                  </p>
-                  {refundPercentNow !== null && precioListo && (
-                    <p className="mt-2 text-[10px] text-[#92400e]">
-                      {t?.reservar?.siCancelarasAhora
-                        ? t.reservar.siCancelarasAhora(refundPercentNow)
-                        : `Si cancelaras ahora: ${refundPercentNow}% de reembolso`}
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="text-[#444]">
+                      {t?.reservar?.totalReserva ?? "Total reserva"}
+                    </span>
+                    <span className="font-semibold text-[#1a1a1a]">
+                      {priceSummary.total.toFixed(2)}€
+                    </span>
+                  </div>
+                  {clienteSinComision ? (
+                    <p className="mt-1 text-[10px] text-[#0e7a5c]">
+                      {t?.reservar?.sinGastosGestion
+                        ? t.reservar.sinGastosGestion(
+                            getReservasSinComisionCliente(perfilCliente),
+                          )
+                        : `Sin gastos de gestión · te quedan ${getReservasSinComisionCliente(perfilCliente)} reservas gratis`}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-[10px] text-[#6b6b6b]">
+                      {t?.reservar?.gastosGestionIncluidos ??
+                        "Gastos de gestión incluidos"}
+                      {priceSummary.commission > 0
+                        ? ` · ${formatEuro(priceSummary.commission)}`
+                        : ""}
                     </p>
                   )}
                 </div>
-                {precioListo && priceSummary.total > 0 && (
-                  <label className="mt-4 flex min-h-[44px] cursor-pointer items-start gap-3 py-1">
-                    <input
-                      type="checkbox"
-                      checked={aceptaPolitica}
-                      onChange={(e) => setAceptaPolitica(e.target.checked)}
-                      className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded border-[#1d4f91] accent-[#1d4f91] sm:mt-0.5 sm:h-4 sm:w-4"
-                      style={{ backgroundColor: aceptaPolitica ? "#e8f0fb" : "#fff" }}
-                    />
-                    <span className="text-[11px] leading-relaxed text-[#444]">
-                      {t?.reservar?.aceptoPoliticaFrase
-                        ? t.reservar.aceptoPoliticaFrase(cancelPolicy.name)
-                        : <>He leído y acepto la política de cancelación{" "}<strong style={{ color: "#1d4f91" }}>{cancelPolicy.name}</strong>{" "}y las condiciones del servicio</>}
-                    </span>
-                  </label>
-                )}
-              </section>
-            )}
+              )}
 
-            {isBundle && (
-              <section
-                className="rounded-[10px] border bg-white p-5"
-                style={{ borderColor: "#e8e4de" }}
-              >
-                <SectionHeader number={2} title={t?.reservar?.politicaCancelacion ?? "Política de cancelación"} />
-                <div className="flex flex-col gap-3">
-                  {selectedServices.map((svc) => {
-                    const svcPolicy = getCancelPolicy(svc.cancellation_policy, cancelPolicies);
-                    const svcConfig = verticals[svc.vertical] ?? verticals.alojamiento;
-                    const svcName =
-                      svc.titulo ||
-                      `${svcConfig.label} · ${formatShortName(svc.profiles_public?.nombre, svc.profiles_public?.apellido)}`;
-                    const providerName = formatShortName(
-                      svc.profiles_public?.nombre,
-                      svc.profiles_public?.apellido,
-                    );
-                    return (
-                      <div
-                        key={svc.id}
-                        className="rounded-lg border p-4"
-                        style={{ backgroundColor: "#fdf3e3", borderColor: "#e8c47a" }}
-                      >
-                        <p className="text-[12px] font-semibold text-[#2a3a4a]">
-                          {svcName}
-                        </p>
-                        {providerName && (
-                          <p className="mt-0.5 text-[10px] text-[#6b6b6b]">{providerName}</p>
-                        )}
-                        {svcPolicy ? (
-                          <>
-                            <p className="mt-2 text-[12px] font-semibold text-[#854d0e]">
-                              🛡️ {svcPolicy.name}
-                            </p>
-                            <p className="mt-1 text-[11px] leading-relaxed text-[#854d0e]">
-                              {svcPolicy.description}
-                            </p>
-                          </>
-                        ) : (
-                          <p className="mt-2 text-[11px] text-[#854d0e]">
-                            {t?.reservar?.politicaNoEspecificada ?? "Política de cancelación no especificada"}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-                {precioListo && priceSummary.total > 0 && (
-                  <label className="mt-4 flex min-h-[44px] cursor-pointer items-start gap-3 py-1">
+              {precioListo && priceSummary.total > 0 && (
+                <div className="mt-4 flex flex-col gap-3">
+                  <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-1">
                     <input
                       type="checkbox"
-                      checked={aceptaPolitica}
-                      onChange={(e) => setAceptaPolitica(e.target.checked)}
+                      checked={checkoutConsents.revisionPrecioPago}
+                      onChange={(e) =>
+                        setCheckoutConsents((prev) => ({
+                          ...prev,
+                          revisionPrecioPago: e.target.checked,
+                        }))
+                      }
                       className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded border-[#1d4f91] accent-[#1d4f91] sm:mt-0.5 sm:h-4 sm:w-4"
-                      style={{ backgroundColor: aceptaPolitica ? "#e8f0fb" : "#fff" }}
+                      style={{
+                        backgroundColor: checkoutConsents.revisionPrecioPago
+                          ? "#e8f0fb"
+                          : "#fff",
+                      }}
                     />
                     <span className="text-[11px] leading-relaxed text-[#444]">
-                      {t?.reservar?.aceptoPoliticaBundle ?? "He leído y acepto las políticas de cancelación de todos los servicios reservados"}
+                      {t?.reservar?.casillaRevisionPrecioPago ??
+                        "He revisado el precio, la comisión, la forma de pago y la política de cancelación."}
                     </span>
                   </label>
-                )}
-              </section>
-            )}
+                  <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-1">
+                    <input
+                      type="checkbox"
+                      checked={checkoutConsents.intermediacionInmediata}
+                      onChange={(e) =>
+                        setCheckoutConsents((prev) => ({
+                          ...prev,
+                          intermediacionInmediata: e.target.checked,
+                        }))
+                      }
+                      className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded border-[#1d4f91] accent-[#1d4f91] sm:mt-0.5 sm:h-4 sm:w-4"
+                      style={{
+                        backgroundColor: checkoutConsents.intermediacionInmediata
+                          ? "#e8f0fb"
+                          : "#fff",
+                      }}
+                    />
+                    <span className="text-[11px] leading-relaxed text-[#444]">
+                      {t?.reservar?.casillaIntermediacionInmediata ??
+                        "Solicito que Home & Heart intermedie de inmediato en esta reserva."}
+                    </span>
+                  </label>
+                  {requireWithdrawalConsent && (
+                    <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-1">
+                      <input
+                        type="checkbox"
+                        checked={checkoutConsents.desistimientoInicioAnticipado}
+                        onChange={(e) =>
+                          setCheckoutConsents((prev) => ({
+                            ...prev,
+                            desistimientoInicioAnticipado: e.target.checked,
+                          }))
+                        }
+                        className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded border-[#1d4f91] accent-[#1d4f91] sm:mt-0.5 sm:h-4 sm:w-4"
+                        style={{
+                          backgroundColor:
+                            checkoutConsents.desistimientoInicioAnticipado
+                              ? "#e8f0fb"
+                              : "#fff",
+                        }}
+                      />
+                      <span className="text-[11px] leading-relaxed text-[#444]">
+                        {t?.reservar?.casillaDesistimientoInicioAnticipado ??
+                          "Solicito que la prestación comience antes de que termine el plazo de desistimiento de 14 días y entiendo que podré perder ese derecho cuando el servicio se haya prestado por completo."}
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
+            </section>
 
             {/* Sección 3 — ¿Añades más servicios? */}
             <section
@@ -5685,7 +5932,11 @@ export default function ReservarPage() {
                       getBookingDateError={() =>
                         validateBookingDates(vertical, fechaInicio, hora, t)
                       }
-                      disabled={!aceptaPolitica}
+                      disabled={!checkoutReady}
+                      checkoutConsents={checkoutConsentsApi}
+                      checkoutContexts={checkoutContexts}
+                      fechaInicio={fechaInicio}
+                      hora={hora}
                       t={t}
                     />
                   ) : grupoReserva ? (
@@ -5708,7 +5959,9 @@ export default function ReservarPage() {
                         hora={hora}
                         setErrorMessage={setErrorMessage}
                         service={service}
-                        disabled={!aceptaPolitica}
+                        disabled={!checkoutReady}
+                        checkoutConsents={checkoutConsentsApi}
+                        checkoutContexts={checkoutContexts}
                         t={t}
                       />
                       {savedPaymentMethods.length > 0 && (
@@ -5729,9 +5982,7 @@ export default function ReservarPage() {
                       className="mt-4 min-h-[44px] w-full py-3 text-[13px] font-semibold text-white opacity-60"
                       style={{ backgroundColor: "#1d4f91", borderRadius: 6 }}
                     >
-                      {t?.reservar?.pagarBtn
-                        ? t.reservar.pagarBtn(totalAPagar > 0 ? formatEuro(totalAPagar) : "")
-                        : `Pagar ${totalAPagar > 0 ? formatEuro(totalAPagar) : ""} →`}
+                      {t?.reservar?.pagarYReservar ?? "Pagar y reservar"}
                     </button>
                   )
                 ) : paymentMethodsLoading || paymentIntentLoading ? (
@@ -5754,7 +6005,11 @@ export default function ReservarPage() {
                     getBookingDateError={() =>
                       validateBookingDates(vertical, fechaInicio, hora, t)
                     }
-                    disabled={!aceptaPolitica}
+                    disabled={!checkoutReady}
+                    checkoutConsents={checkoutConsentsApi}
+                    checkoutContexts={checkoutContexts}
+                    fechaInicio={fechaInicio}
+                    hora={hora}
                     t={t}
                   />
                 ) : clientSecret && paymentMetadata ? (
@@ -5783,7 +6038,7 @@ export default function ReservarPage() {
                         hora={hora}
                         setErrorMessage={setErrorMessage}
                         service={service}
-                        disabled={!aceptaPolitica}
+                        disabled={!checkoutReady}
                         t={t}
                       />
                     </Elements>
@@ -5805,9 +6060,7 @@ export default function ReservarPage() {
                     className="mt-4 min-h-[44px] w-full py-3 text-[13px] font-semibold text-white opacity-60"
                     style={{ backgroundColor: "#1d4f91", borderRadius: 6 }}
                   >
-                    {t?.reservar?.pagarBtn
-                      ? t.reservar.pagarBtn(totalAPagar > 0 ? formatEuro(totalAPagar) : "")
-                      : `Pagar ${totalAPagar > 0 ? formatEuro(totalAPagar) : ""} →`}
+                    {t?.reservar?.pagarYReservar ?? "Pagar y reservar"}
                   </button>
                 )
               ) : (
