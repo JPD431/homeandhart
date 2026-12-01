@@ -107,6 +107,8 @@ export function validateCheckoutConsents(body = {}, opts = {}) {
  *   ipAddress?: string | null,
  *   acceptedAt?: string,
  *   source?: string,
+ *   bookingId?: string | null,
+ *   bookingIds?: string[],
  * }} [opts]
  */
 export function buildCheckoutConsentRows(userId, consents, opts = {}) {
@@ -119,12 +121,18 @@ export function buildCheckoutConsentRows(userId, consents, opts = {}) {
   const version = LEGAL_DOCS_VERSION;
   const requireWithdrawal = opts.requireWithdrawal === true;
 
+  const bookingIds = Array.isArray(opts.bookingIds)
+    ? opts.bookingIds.filter((id) => typeof id === "string" && id.length > 0)
+    : typeof opts.bookingId === "string" && opts.bookingId.length > 0
+      ? [opts.bookingId]
+      : [null];
+
   /** @type {Array<Record<string, unknown>>} */
-  const rows = [];
+  const base = [];
 
   function push(documentType, accepted) {
     if (!accepted) return;
-    rows.push({
+    base.push({
       user_id: userId,
       document_type: documentType,
       document_version: version,
@@ -147,6 +155,18 @@ export function buildCheckoutConsentRows(userId, consents, opts = {}) {
       CHECKOUT_CONSENT_TYPES.desistimientoInicioAnticipado,
       consents.desistimiento_inicio_anticipado === true,
     );
+  }
+
+  /** @type {Array<Record<string, unknown>>} */
+  const rows = [];
+  for (const bookingId of bookingIds) {
+    for (const row of base) {
+      rows.push(
+        bookingId
+          ? { ...row, booking_id: bookingId }
+          : { ...row },
+      );
+    }
   }
 
   return rows;
@@ -275,17 +295,14 @@ export async function resolveCheckoutWithdrawalRequired(admin, contexts = []) {
 }
 
 /**
- * Valida casillas de checkout y, si ok, inserta en user_consents (source api).
- * Nota: user_consents no tiene booking_id hoy; no se vincula a la reserva.
+ * Solo valida casillas de checkout (sin insertar). Usar antes de cobrar/crear.
  * @param {import("@supabase/supabase-js").SupabaseClient} admin
  * @param {{
- *   userId: string,
  *   body: Record<string, unknown>,
  *   contexts: Array<{ service_id: string, fecha_inicio?: string | null, hora?: string | null }>,
- *   ipAddress?: string | null,
  * }} args
  */
-export async function validateAndRecordCheckoutConsents(admin, args) {
+export async function validateCheckoutConsentsRequest(admin, args) {
   const resolved = await resolveCheckoutWithdrawalRequired(
     admin,
     args.contexts,
@@ -313,36 +330,97 @@ export async function validateAndRecordCheckoutConsents(admin, args) {
     };
   }
 
-  const rows = buildCheckoutConsentRows(args.userId, validated.consents, {
+  return {
+    ok: true,
     requireWithdrawal: resolved.requireWithdrawal,
+    consents: validated.consents,
+  };
+}
+
+/**
+ * Inserta aceptaciones por cada booking_id. Fallos de insert no deben tumbar la reserva.
+ * @param {import("@supabase/supabase-js").SupabaseClient} admin
+ * @param {{
+ *   userId: string,
+ *   consents: {
+ *     revision_precio_pago: boolean,
+ *     intermediacion_inmediata: boolean,
+ *     desistimiento_inicio_anticipado: boolean,
+ *   },
+ *   requireWithdrawal?: boolean,
+ *   bookingIds: string[],
+ *   ipAddress?: string | null,
+ * }} args
+ */
+export async function recordCheckoutConsentsForBookings(admin, args) {
+  const bookingIds = (args.bookingIds || []).filter(
+    (id) => typeof id === "string" && id.length > 0,
+  );
+  if (bookingIds.length === 0) {
+    return { ok: false, error: "Faltan booking_ids para guardar consentimientos." };
+  }
+
+  const rows = buildCheckoutConsentRows(args.userId, args.consents, {
+    requireWithdrawal: args.requireWithdrawal === true,
     ipAddress: args.ipAddress ?? null,
     source: "api",
+    bookingIds,
   });
 
   if (rows.length === 0) {
-    return {
-      ok: false,
-      status: 400,
-      error: "Faltan aceptaciones de checkout.",
-      code: "checkout_consents_required",
-    };
+    return { ok: false, error: "Faltan aceptaciones de checkout." };
   }
 
   const { error: insertError } = await admin.from("user_consents").insert(rows);
   if (insertError) {
     return {
       ok: false,
-      status: 500,
       error:
         insertError.message ||
         "No se pudieron guardar las aceptaciones del checkout.",
+    };
+  }
+
+  return { ok: true, rowsInserted: rows.length };
+}
+
+/**
+ * @deprecated Prefer validateCheckoutConsentsRequest + recordCheckoutConsentsForBookings.
+ * Valida y, si ok, inserta (sin booking_id salvo que se pase en args.bookingIds).
+ */
+export async function validateAndRecordCheckoutConsents(admin, args) {
+  const validated = await validateCheckoutConsentsRequest(admin, args);
+  if (!validated.ok) return validated;
+
+  const bookingIds = Array.isArray(args.bookingIds) ? args.bookingIds : [];
+  if (bookingIds.length === 0) {
+    // Sin booking aún: no insertar aquí (complete lo hace tras crear reservas).
+    return {
+      ok: true,
+      requireWithdrawal: validated.requireWithdrawal,
+      consents: validated.consents,
+    };
+  }
+
+  const recorded = await recordCheckoutConsentsForBookings(admin, {
+    userId: args.userId,
+    consents: validated.consents,
+    requireWithdrawal: validated.requireWithdrawal,
+    bookingIds,
+    ipAddress: args.ipAddress ?? null,
+  });
+  if (!recorded.ok) {
+    return {
+      ok: false,
+      status: 500,
+      error: recorded.error,
       code: "checkout_consents_insert_failed",
     };
   }
 
   return {
     ok: true,
-    requireWithdrawal: resolved.requireWithdrawal,
+    requireWithdrawal: validated.requireWithdrawal,
     consents: validated.consents,
   };
 }

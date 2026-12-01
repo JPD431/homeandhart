@@ -144,6 +144,34 @@ describe("buildCheckoutConsentRows", () => {
       true,
     );
     expect(rows.every((r) => r.ip_address === "1.2.3.4")).toBe(true);
+    expect(rows.every((r) => r.booking_id === undefined)).toBe(true);
+  });
+
+  it("repite aceptaciones por cada booking_id (bundle)", () => {
+    const rows = buildCheckoutConsentRows(
+      "user-1",
+      {
+        revision_precio_pago: true,
+        intermediacion_inmediata: true,
+        desistimiento_inicio_anticipado: false,
+      },
+      {
+        requireWithdrawal: false,
+        bookingIds: ["b1", "b2"],
+        acceptedAt: "2026-06-01T00:00:00.000Z",
+      },
+    );
+    expect(rows).toHaveLength(4);
+    expect(rows.filter((r) => r.booking_id === "b1")).toHaveLength(2);
+    expect(rows.filter((r) => r.booking_id === "b2")).toHaveLength(2);
+    expect(
+      rows.map((r) => r.document_type).sort(),
+    ).toEqual([
+      "intermediacion_inmediata",
+      "intermediacion_inmediata",
+      "revision_precio_pago",
+      "revision_precio_pago",
+    ]);
   });
 });
 
