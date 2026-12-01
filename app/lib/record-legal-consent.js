@@ -17,6 +17,9 @@ import {
  *   source?: "registro" | "reaceptacion" | "api",
  *   ipAddress?: string | null,
  *   consents?: Record<string, unknown>,
+ *   role?: string,
+ *   tipo_proveedor?: string | null,
+ *   nif_cif?: string | null,
  * }} [opts]
  */
 export async function recordLegalConsent(admin, userId, opts = {}) {
@@ -27,14 +30,21 @@ export async function recordLegalConsent(admin, userId, opts = {}) {
       ? opts.ipAddress.trim().slice(0, 128)
       : null;
 
+  /** @type {Record<string, unknown>} */
+  const profileUpdate = {
+    acepto_terminos_at: now,
+    terminos_version: TERMS_VERSION,
+    acepto_privacidad_at: now,
+    privacidad_version: PRIVACY_VERSION,
+  };
+  if (opts.role === "proveedor") {
+    if (opts.tipo_proveedor) profileUpdate.tipo_proveedor = opts.tipo_proveedor;
+    profileUpdate.nif_cif = opts.nif_cif || null;
+  }
+
   const { error: profileError } = await admin
     .from("profiles")
-    .update({
-      acepto_terminos_at: now,
-      terminos_version: TERMS_VERSION,
-      acepto_privacidad_at: now,
-      privacidad_version: PRIVACY_VERSION,
-    })
+    .update(profileUpdate)
     .eq("id", userId);
 
   if (profileError) {
@@ -45,7 +55,7 @@ export async function recordLegalConsent(admin, userId, opts = {}) {
     ? buildRegistrationConsentRows(
         userId,
         normalizeRegistrationConsents(opts.consents),
-        { source, ipAddress: ip, acceptedAt: now },
+        { source, ipAddress: ip, acceptedAt: now, role: opts.role },
       )
     : null;
 

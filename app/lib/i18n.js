@@ -555,6 +555,19 @@ export const translations = {
         "Quiero recibir novedades y ofertas de Home & Heart por correo electrónico. Puedo darme de baja en cualquier momento.",
       consentAutorizacionPublicidad:
         "Autorizo a Home & Heart a usar las fotos y textos de mi perfil y mis anuncios para promocionar la plataforma en su web, redes sociales y publicidad. Puedo retirar esta autorización en cualquier momento.",
+      tipoProveedorTitulo: "Tipo de proveedor",
+      tipoParticular: "Particular",
+      tipoProfesional: "Profesional (autónomo o empresa)",
+      labelNifCif: "NIF / CIF",
+      placeholderNifCif: "Ej. 12345678Z o B12345678",
+      consentVeracidadNormativa:
+        "Declaro que la información que facilito es veraz y que cumplo la normativa aplicable a mi actividad (licencias, registros y obligaciones fiscales cuando corresponda).",
+      consentStripeConnect:
+        "He leído y acepto las condiciones de Stripe Connect para recibir mis pagos.",
+      consentResponsabilidadFiscal:
+        "Entiendo que soy responsable de declarar los ingresos que obtenga a través de Home & Heart.",
+      avisoComisionProveedor:
+        "La comisión depende del servicio y se muestra antes de publicar tu anuncio.",
       creando: "Creando cuenta…",
       crearBtn: "Crear cuenta gratis →",
       yaTienesCuenta: "¿Ya tienes cuenta?",
@@ -563,6 +576,9 @@ export const translations = {
       errorContrasenaCorta: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
       errorTerminos:
         "Debes marcar las casillas obligatorias de edad, condiciones, privacidad e intermediación.",
+      errorProveedor:
+        "Como proveedor debes indicar el tipo (y NIF/CIF si eres profesional) y marcar las casillas obligatorias de proveedor.",
+      errorNifCif: "El NIF/CIF no tiene un formato válido.",
       errorCodigo: "Código no válido",
       verificacionTitulo: "Revisa tu email",
       verificacionDesc: (email) => `Te hemos enviado un enlace de verificación a ${email}. Haz clic en el enlace para activar tu cuenta.`,
@@ -2220,6 +2236,19 @@ export const translations = {
         "I want to receive news and offers from Home & Heart by email. I can unsubscribe at any time.",
       consentAutorizacionPublicidad:
         "I authorize Home & Heart to use the photos and texts from my profile and listings to promote the platform on its website, social media and advertising. I can withdraw this authorization at any time.",
+      tipoProveedorTitulo: "Provider type",
+      tipoParticular: "Individual",
+      tipoProfesional: "Professional (self-employed or company)",
+      labelNifCif: "Tax ID (NIF / CIF)",
+      placeholderNifCif: "E.g. 12345678Z or B12345678",
+      consentVeracidadNormativa:
+        "I declare that the information I provide is true and that I comply with the rules applicable to my activity (licences, registers and tax obligations where required).",
+      consentStripeConnect:
+        "I have read and accept the Stripe Connect terms to receive my payments.",
+      consentResponsabilidadFiscal:
+        "I understand that I am responsible for declaring the income I earn through Home & Heart.",
+      avisoComisionProveedor:
+        "The commission depends on the service and is shown before you publish your listing.",
       creando: "Creating account…",
       crearBtn: "Create free account →",
       yaTienesCuenta: "Already have an account?",
@@ -2228,6 +2257,9 @@ export const translations = {
       errorContrasenaCorta: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
       errorTerminos:
         "You must tick the required boxes for age, terms, privacy and intermediary role.",
+      errorProveedor:
+        "As a provider you must select your type (and NIF/CIF if you are a professional) and tick the required provider boxes.",
+      errorNifCif: "The NIF/CIF format is not valid.",
       errorCodigo: "Invalid code",
       verificacionTitulo: "Check your email",
       verificacionDesc: (email) => `We have sent a verification link to ${email}. Click the link to activate your account.`,

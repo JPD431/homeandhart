@@ -5,6 +5,7 @@ import { MIN_PASSWORD_LENGTH } from "@/app/lib/password-policy";
 import {
   buildSignupConsentMetadata,
   normalizeRegistrationConsents,
+  validateProviderRegistration,
   validateRequiredRegistrationConsents,
 } from "@/app/lib/registration-consents";
 import { recordLegalConsent } from "@/app/lib/record-legal-consent";
@@ -40,9 +41,6 @@ function getAdmin() {
 /**
  * POST /api/auth/register
  * Alta con validación de casillas obligatorias e IP de servidor (x-forwarded-for).
- * Body: nombre, apellido, email, password, role, codigo_referido?, emailRedirectTo?,
- *       mayor_edad, terminos_cancelaciones, privacidad, intermediacion,
- *       marketing_email?, autorizacion_publicidad?
  */
 export async function POST(request) {
   let body = {};
@@ -87,6 +85,24 @@ export async function POST(request) {
     );
   }
 
+  const providerValidation = validateProviderRegistration({
+    role,
+    tipo_proveedor: body.tipo_proveedor,
+    nif_cif: body.nif_cif,
+    veracidad_normativa: consents.veracidad_normativa,
+    stripe_connect: consents.stripe_connect,
+    responsabilidad_fiscal: consents.responsabilidad_fiscal,
+  });
+  if (!providerValidation.ok) {
+    return Response.json(
+      {
+        error: providerValidation.error,
+        missing: providerValidation.missing,
+      },
+      { status: 400 },
+    );
+  }
+
   // IP solo desde cabeceras del request (nunca del body del navegador).
   const consentIp = getClientIp(request);
 
@@ -108,7 +124,11 @@ export async function POST(request) {
         apellido,
         role,
         codigo_referido: codigoTrim || null,
-        ...buildSignupConsentMetadata(consents, consentIp),
+        ...buildSignupConsentMetadata(consents, consentIp, {
+          role,
+          tipo_proveedor: providerValidation.tipo_proveedor,
+          nif_cif: providerValidation.nif_cif,
+        }),
       },
     },
   });
@@ -142,6 +162,9 @@ export async function POST(request) {
           source: "registro",
           ipAddress: consentIp,
           consents,
+          role,
+          tipo_proveedor: providerValidation.tipo_proveedor,
+          nif_cif: providerValidation.nif_cif,
         });
       } catch (err) {
         console.error("[register] recordLegalConsent:", err?.message || err);
