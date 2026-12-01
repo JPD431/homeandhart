@@ -585,7 +585,7 @@ export const translations = {
       consentVeracidadNormativa:
         "Declaro que la información que facilito es veraz y que cumplo la normativa aplicable a mi actividad (licencias, registros y obligaciones fiscales cuando corresponda).",
       consentStripeConnect:
-        "He leído y acepto las condiciones de Stripe Connect para recibir mis pagos.",
+        "Entiendo que, para recibir pagos, tendré que completar la verificación de Stripe y aceptar sus condiciones.",
       consentResponsabilidadFiscal:
         "Entiendo que soy responsable de declarar los ingresos que obtenga a través de Home & Heart.",
       avisoComisionProveedor:
@@ -2276,7 +2276,7 @@ export const translations = {
       consentVeracidadNormativa:
         "I declare that the information I provide is true and that I comply with the rules applicable to my activity (licences, registers and tax obligations where required).",
       consentStripeConnect:
-        "I have read and accept the Stripe Connect terms to receive my payments.",
+        "I understand that, to receive payments, I will need to complete Stripe verification and accept its terms.",
       consentResponsabilidadFiscal:
         "I understand that I am responsible for declaring the income I earn through Home & Heart.",
       avisoComisionProveedor:
