@@ -13,13 +13,25 @@ export const translations = {
       buscarServicios: "Buscar servicios",
     },
     cookieBanner: {
-      titulo: "Cookies y servicios necesarios",
-      textoA: "Usamos cookies y almacenamiento esenciales para que la plataforma funcione (sesión de inicio de sesión y preferencias). También cargamos servicios de terceros solo cuando hace falta:",
-      textoB: "para procesar pagos al reservar, y",
-      textoC: "para mostrar mapas al buscar. No usamos cookies de publicidad ni herramientas de seguimiento o analytics de terceros.",
+      titulo: "Tu privacidad, tu elección",
+      texto:
+        "Usamos cookies necesarias para que la web funcione. Con tu permiso, también usamos cookies de analítica y publicidad para mejorar Home&Heart y medir campañas. Puedes aceptar, rechazar o configurar tu elección en cualquier momento.",
       politica: "Política de cookies",
-      masInfo: "Más información",
-      aceptar: "Aceptar",
+      aceptarTodo: "Aceptar todo",
+      rechazarTodo: "Rechazar todo",
+      configurar: "Configurar",
+      guardar: "Guardar mi elección",
+      cancelar: "Cancelar",
+      catNecesarias: "Necesarias",
+      catNecesariasDesc:
+        "Imprescindibles para iniciar sesión, seguridad y preferencias básicas. Siempre activas.",
+      catAnalitica: "Analítica",
+      catAnaliticaDesc:
+        "Nos ayudan a entender el uso de la web (páginas visitadas) de forma agregada.",
+      catPublicidad: "Publicidad",
+      catPublicidadDesc:
+        "Permiten medir campañas (Google Ads, Meta) sin enviar datos sensibles de tus reservas.",
+      configurarCookies: "Configurar cookies",
     },
     a11y: {
       sugerenciasCiudad: "Sugerencias de ciudad",
@@ -314,6 +326,7 @@ export const translations = {
       terminos: "Términos de uso",
       privacidad: "Privacidad",
       cookies: "Cookies",
+      configurarCookies: "Configurar cookies",
       derechos: "Todos los derechos reservados",
     },
     historial: {
@@ -1656,13 +1669,25 @@ export const translations = {
       buscarServicios: "Search services",
     },
     cookieBanner: {
-      titulo: "Cookies and necessary services",
-      textoA: "We use essential cookies and storage so the platform works (login session and preferences). We also load third-party services only when needed:",
-      textoB: "to process payments when booking, and",
-      textoC: "to show maps when searching. We do not use advertising cookies or third-party tracking or analytics tools.",
+      titulo: "Your privacy, your choice",
+      texto:
+        "We use necessary cookies to make the site work. With your permission, we also use analytics and advertising cookies to improve Home&Heart and measure campaigns. You can accept, reject or customise your choice at any time.",
       politica: "Cookie policy",
-      masInfo: "More information",
-      aceptar: "Accept",
+      aceptarTodo: "Accept all",
+      rechazarTodo: "Reject all",
+      configurar: "Customise",
+      guardar: "Save my choices",
+      cancelar: "Cancel",
+      catNecesarias: "Necessary",
+      catNecesariasDesc:
+        "Required for sign-in, security and basic preferences. Always on.",
+      catAnalitica: "Analytics",
+      catAnaliticaDesc:
+        "Help us understand how the site is used (page views) in aggregate.",
+      catPublicidad: "Advertising",
+      catPublicidadDesc:
+        "Allow campaign measurement (Google Ads, Meta) without sending sensitive booking data.",
+      configurarCookies: "Cookie settings",
     },
     a11y: {
       sugerenciasCiudad: "City suggestions",
@@ -1955,6 +1980,7 @@ export const translations = {
       terminos: "Terms of use",
       privacidad: "Privacy",
       cookies: "Cookies",
+      configurarCookies: "Cookie settings",
       derechos: "All rights reserved",
     },
     historial: {

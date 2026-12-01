@@ -85,6 +85,7 @@ import {
   cancelOrphanPaymentIntent,
   friendlyStripePaymentError,
 } from "@/app/lib/stripe-payment-errors";
+import { trackEvent } from "@/app/lib/analytics";
 import { cargarTarifasPorFecha } from "@/app/lib/tarifas";
 import {
   getServiceBookabilityIssue,
@@ -1216,6 +1217,10 @@ async function createServicePaymentIntent({
   confirmSaved,
   setupFutureUsage,
 }) {
+  trackEvent("begin_checkout", {
+    value: Number(amount) || undefined,
+    currency: "EUR",
+  });
   const res = await fetch("/api/stripe/create-payment-intent", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -3971,6 +3976,17 @@ export default function ReservarPage() {
         );
       }
 
+      const purchaseId =
+        data.booking_ids?.[0] ||
+        data.booking_id ||
+        confirmedPaymentIntentId ||
+        grupoReserva;
+      trackEvent("purchase", {
+        transaction_id: String(purchaseId),
+        value: Number(priceSummary.total) || undefined,
+        currency: "EUR",
+      });
+
       paymentFinalizedRef.current = true;
       activePaymentIntentIdRef.current = null;
       clearBundleStateFromSession();
@@ -4076,6 +4092,17 @@ export default function ReservarPage() {
           data,
         );
       }
+
+      const purchaseId =
+        data.booking_ids?.[0] ||
+        data.booking_id ||
+        payments?.[0]?.payment_intent_id ||
+        grupoReserva;
+      trackEvent("purchase", {
+        transaction_id: String(purchaseId),
+        value: Number(priceSummary.total) || undefined,
+        currency: "EUR",
+      });
 
       paymentFinalizedRef.current = true;
       activePaymentIntentIdRef.current = null;

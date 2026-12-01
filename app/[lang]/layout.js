@@ -1,6 +1,8 @@
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import { notFound } from "next/navigation";
 import AppProviders from "@/app/components/AppProviders";
+import ConsentScripts from "@/app/components/ConsentScripts";
 import CookieBanner from "@/app/components/CookieBanner";
 import InstallPWA from "@/app/components/InstallPWA";
 import LegalConsentGate from "@/app/components/LegalConsentGate";
@@ -111,9 +113,29 @@ export default async function RootLayout({ children, params }) {
         <meta name="apple-mobile-web-app-title" content="Home&Heart" />
       </head>
       <body className="min-h-full flex flex-col">
+        {/* Consent Mode v2: denied por defecto ANTES de cualquier tag de Google. */}
+        <Script
+          id="google-consent-default"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){dataLayer.push(arguments);}
+              window.gtag = window.gtag || gtag;
+              gtag('consent', 'default', {
+                ad_storage: 'denied',
+                ad_user_data: 'denied',
+                ad_personalization: 'denied',
+                analytics_storage: 'denied',
+                wait_for_update: 500
+              });
+            `,
+          }}
+        />
         <AppProviders lang={lang}>
           {children}
           <LegalConsentGate />
+          <ConsentScripts />
           <CookieBanner />
           <InstallPWA />
         </AppProviders>
