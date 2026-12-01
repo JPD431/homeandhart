@@ -10,10 +10,16 @@ import {
   hasTelefono,
   TELEFONO_REQUIRED_PROVIDER_MSG,
 } from "@/app/lib/profile-telefono";
+import { profileNeedsProviderDeclarations } from "@/app/lib/provider-declarations";
 import {
   buildAnuncioHref,
   buildAnuncioPreviewHref,
 } from "@/app/lib/service-card-display";
+
+export const PROVIDER_DECLARATIONS_REQUIRED_CODE = "provider_declarations_required";
+
+export const PROVIDER_DECLARATIONS_REQUIRED_MSG =
+  "Antes de publicar tu anuncio, completa el tipo de proveedor y las declaraciones obligatorias.";
 
 export const COBROS_REQUERIDOS_MSG =
   "Configura tus cobros antes de activar un servicio. Pulsa «Ir a configurar cobros» para abrir el alta de Stripe.";
@@ -152,6 +158,9 @@ export function getServiceActivationBlockers(
   if (perfil?.suspendido_cautelar === true) {
     blockers.push(SUSPENDIDO_CAUTELAR_MSG);
   }
+  if (profileNeedsProviderDeclarations(perfil)) {
+    blockers.push(PROVIDER_DECLARATIONS_REQUIRED_MSG);
+  }
   if (!hasDniUploaded(perfil)) {
     blockers.push(DNI_REQUIRED_PROVIDER_MSG);
   }
@@ -226,6 +235,8 @@ export function getFirstActivationBlocker(
   let code = "activation_blocked";
   if (message === SUSPENDIDO_CAUTELAR_MSG) {
     code = SUSPENDIDO_CAUTELAR_CODE;
+  } else if (message === PROVIDER_DECLARATIONS_REQUIRED_MSG) {
+    code = PROVIDER_DECLARATIONS_REQUIRED_CODE;
   } else if (message === MAYOR_DE_EDAD_PENDIENTE_MSG) {
     code = MAYOR_DE_EDAD_PENDIENTE_CODE;
   } else if (message === NINOS_DOCUMENTACION_PENDIENTE_MSG) {

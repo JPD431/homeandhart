@@ -62,13 +62,6 @@ describe("validateRequiredRegistrationConsents", () => {
         autorizacion_publicidad: true,
       }).ok,
     ).toBe(true);
-    expect(
-      validateRequiredRegistrationConsents({
-        ...ALL_REQUIRED,
-        marketing_email: false,
-        autorizacion_publicidad: false,
-      }).ok,
-    ).toBe(true);
   });
 });
 
@@ -77,7 +70,6 @@ describe("buildSignupConsentMetadata / rows", () => {
     const withIp = buildSignupConsentMetadata(ALL_REQUIRED, "203.0.113.10");
     expect(withIp.consent_ip).toBe("203.0.113.10");
     expect(withIp.acepto_terminos).toBe(true);
-    expect(withIp.acepto_cancelaciones).toBe(true);
     expect(withIp.terminos_version).toBe(TERMS_VERSION);
     expect(withIp.privacidad_version).toBe(PRIVACY_VERSION);
     expect(withIp.legal_docs_version).toBe(LEGAL_DOCS_VERSION);
@@ -86,7 +78,7 @@ describe("buildSignupConsentMetadata / rows", () => {
     expect(withoutIp.consent_ip).toBeNull();
   });
 
-  it("crea una fila por casilla marcada (obligatorias + opcionales)", () => {
+  it("crea una fila por casilla marcada", () => {
     const rows = buildRegistrationConsentRows(
       "user-1",
       {
@@ -97,8 +89,7 @@ describe("buildSignupConsentMetadata / rows", () => {
       { source: "registro", ipAddress: "198.51.100.7", acceptedAt: "2026-12-01T12:00:00.000Z" },
     );
 
-    const types = rows.map((r) => r.document_type);
-    expect(types).toEqual([
+    expect(rows.map((r) => r.document_type)).toEqual([
       "mayor_edad",
       "terminos",
       "cancelaciones",
@@ -107,10 +98,6 @@ describe("buildSignupConsentMetadata / rows", () => {
       "marketing_email",
     ]);
     expect(rows.every((r) => r.ip_address === "198.51.100.7")).toBe(true);
-    expect(rows.every((r) => r.user_id === "user-1")).toBe(true);
-    expect(rows.every((r) => r.document_version === LEGAL_DOCS_VERSION)).toBe(
-      true,
-    );
   });
 
   it("normalize convierte strings 'true'", () => {

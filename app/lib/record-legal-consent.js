@@ -71,7 +71,6 @@ export async function recordLegalConsent(admin, userId, opts = {}) {
           },
         ];
 
-  // Asegura versión alineada a LEGAL_DOCS_VERSION en reaceptación mínima.
   for (const row of rows) {
     if (!row.document_version) row.document_version = LEGAL_DOCS_VERSION;
   }

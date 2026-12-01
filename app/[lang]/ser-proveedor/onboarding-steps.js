@@ -1,5 +1,6 @@
 /** Claves estables de pasos del wizard de proveedor. */
 export const STEP_KEY = {
+  DECLARACIONES: "declaraciones",
   PERFIL: "perfil",
   VERTICALES: "verticales",
   SERVICIO_ALOJAMIENTO: "servicio-alojamiento",
@@ -38,13 +39,23 @@ const ALL_STEP_KEYS = new Set(Object.values(STEP_KEY));
 
 /**
  * Pasos visibles en el wizard (sin confirmación final).
- * Orden Fase 2: perfil → verticales → servicios → documentos → preview → resumen.
+ * Orden: [declaraciones si faltan] → perfil → verticales → servicios → documentos → preview → resumen.
+ * @param {string[]} [verticales]
+ * @param {{ needsDeclarations?: boolean, declarationsLabel?: string }} [options]
  */
-export function buildVisibleSteps(verticales = []) {
-  const steps = [
+export function buildVisibleSteps(verticales = [], options = {}) {
+  const steps = [];
+  if (options.needsDeclarations) {
+    steps.push({
+      key: STEP_KEY.DECLARACIONES,
+      label: options.declarationsLabel || "Declaraciones",
+      vertical: null,
+    });
+  }
+  steps.push(
     { key: STEP_KEY.PERFIL, label: "Quién eres", vertical: null },
     { key: STEP_KEY.VERTICALES, label: "Qué ofreces", vertical: null },
-  ];
+  );
 
   if (verticales.includes("alojamiento")) {
     steps.push({
@@ -78,8 +89,8 @@ export function buildVisibleSteps(verticales = []) {
 }
 
 /** Pasos que cuentan en la barra de progreso (hasta antes de preview). */
-export function getProgressSteps(verticales = []) {
-  return buildVisibleSteps(verticales).filter(
+export function getProgressSteps(verticales = [], options = {}) {
+  return buildVisibleSteps(verticales, options).filter(
     (s) => s.key !== STEP_KEY.PREVIEW && s.key !== STEP_KEY.RESUMEN,
   );
 }
@@ -104,13 +115,14 @@ function stepVisibleForVerticales(stepKey, verticales) {
 /**
  * Si el paso guardado no aplica (p. ej. servicio no elegido), devuelve el anterior visible.
  */
-function resolveStepForVerticales(stepKey, verticales) {
+function resolveStepForVerticales(stepKey, verticales, options = {}) {
   if (stepKey === STEP_KEY.CONFIRMACION) return STEP_KEY.CONFIRMACION;
 
-  const visible = buildVisibleSteps(verticales);
+  const visible = buildVisibleSteps(verticales, options);
   if (visible.some((s) => s.key === stepKey)) return stepKey;
 
   const order = [
+    STEP_KEY.DECLARACIONES,
     STEP_KEY.PERFIL,
     STEP_KEY.VERTICALES,
     STEP_KEY.SERVICIO_ALOJAMIENTO,
@@ -137,8 +149,12 @@ function resolveStepForVerticales(stepKey, verticales) {
 /**
  * Convierte onboarding_step de BD (número legacy o key) a key estable.
  */
-export function migrateLegacyOnboardingStep(stored, verticales = []) {
-  if (!stored) return STEP_KEY.PERFIL;
+export function migrateLegacyOnboardingStep(stored, verticales = [], options = {}) {
+  if (!stored) {
+    return options.needsDeclarations
+      ? STEP_KEY.DECLARACIONES
+      : STEP_KEY.PERFIL;
+  }
 
   const trimmed = String(stored).trim();
 
@@ -146,23 +162,29 @@ export function migrateLegacyOnboardingStep(stored, verticales = []) {
     const num = Number(trimmed);
     const legacyKey = LEGACY_NUMERIC_TO_KEY[num];
     if (legacyKey) {
-      return resolveStepForVerticales(legacyKey, verticales);
+      return resolveStepForVerticales(legacyKey, verticales, options);
     }
   }
 
   if (LEGACY_KEY_ALIASES[trimmed]) {
-    return resolveStepForVerticales(LEGACY_KEY_ALIASES[trimmed], verticales);
+    return resolveStepForVerticales(
+      LEGACY_KEY_ALIASES[trimmed],
+      verticales,
+      options,
+    );
   }
 
   if (ALL_STEP_KEYS.has(trimmed)) {
-    return resolveStepForVerticales(trimmed, verticales);
+    return resolveStepForVerticales(trimmed, verticales, options);
   }
 
-  return STEP_KEY.PERFIL;
+  return options.needsDeclarations
+    ? STEP_KEY.DECLARACIONES
+    : STEP_KEY.PERFIL;
 }
 
-export function getProgressPosition(currentKey, verticales = []) {
-  const progressSteps = getProgressSteps(verticales);
+export function getProgressPosition(currentKey, verticales = [], options = {}) {
+  const progressSteps = getProgressSteps(verticales, options);
   const idx = progressSteps.findIndex((s) => s.key === currentKey);
   if (idx >= 0) {
     return { current: idx + 1, total: progressSteps.length };

@@ -89,7 +89,6 @@ export function buildSignupConsentMetadata(consents, consentIp) {
     cancelaciones_version: LEGAL_DOCS_VERSION,
     privacidad_version: PRIVACY_VERSION,
     legal_docs_version: LEGAL_DOCS_VERSION,
-    // Solo el servidor debe pasar consent_ip (cabecera x-forwarded-for).
     consent_ip:
       typeof consentIp === "string" && consentIp.trim()
         ? consentIp.trim().slice(0, 128)

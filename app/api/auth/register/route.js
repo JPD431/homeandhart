@@ -40,9 +40,6 @@ function getAdmin() {
 /**
  * POST /api/auth/register
  * Alta con validación de casillas obligatorias e IP de servidor (x-forwarded-for).
- * Body: nombre, apellido, email, password, role, codigo_referido?, emailRedirectTo?,
- *       mayor_edad, terminos_cancelaciones, privacidad, intermediacion,
- *       marketing_email?, autorizacion_publicidad?
  */
 export async function POST(request) {
   let body = {};
@@ -87,7 +84,6 @@ export async function POST(request) {
     );
   }
 
-  // IP solo desde cabeceras del request (nunca del body del navegador).
   const consentIp = getClientIp(request);
 
   const authClient = getAnonAuthClient();
@@ -123,7 +119,6 @@ export async function POST(request) {
     );
   }
 
-  // Si hay sesión (auto-confirm), refuerza profiles + histórico con la misma IP.
   if (data.session?.access_token && data.user?.id) {
     try {
       const cookieClient = await createClient();

@@ -572,6 +572,35 @@ export const translations = {
       volverInicio: "Volver al inicio",
       reenviado: "Email de verificación reenviado.",
     },
+    providerDeclarations: {
+      stepLabel: "Declaraciones",
+      titulo: "Antes de publicar tu anuncio",
+      intro:
+        "Necesitamos estos datos una sola vez para poder publicar. No afectan al registro de tu cuenta.",
+      tipoProveedorTitulo: "Tipo de proveedor",
+      tipoParticular: "Particular",
+      tipoProfesional: "Profesional (autónomo o empresa)",
+      labelNifCif: "NIF / CIF",
+      placeholderNifCif: "Ej. 12345678Z o B12345678",
+      consentVeracidadNormativa:
+        "Declaro que la información que facilito es veraz y que cumplo la normativa aplicable a mi actividad (licencias, registros y obligaciones fiscales cuando corresponda).",
+      consentStripeConnect:
+        "Entiendo que, para recibir pagos, tendré que completar la verificación de Stripe y aceptar sus condiciones.",
+      consentResponsabilidadFiscal:
+        "Entiendo que soy responsable de declarar los ingresos que obtenga a través de Home & Heart.",
+      avisoComisionProveedor:
+        "La comisión depende del servicio y se muestra antes de publicar tu anuncio.",
+      continuar: "Guardar y continuar",
+      guardando: "Guardando…",
+      cancelar: "Cancelar",
+      errorObligatorias:
+        "Debes indicar el tipo de proveedor (y NIF/CIF si eres profesional) y marcar las tres declaraciones obligatorias.",
+      errorNifCif: "El NIF/CIF no tiene un formato válido.",
+      errorNifCifVacio: "Introduce tu NIF/CIF.",
+      errorNifCifInline:
+        "El NIF/CIF no es válido. Revisa que tenga los 9 caracteres y que no falte ninguno.",
+      errorGuardar: "No se pudieron guardar las declaraciones. Inténtalo de nuevo.",
+    },
     pasaporte: {
       cargando: "Cargando tu pasaporte…",
       pasaporteFamiliar: "Home&Heart · Pasaporte familiar",
@@ -2236,6 +2265,35 @@ export const translations = {
       reenviando: "Resending…",
       volverInicio: "Back to home",
       reenviado: "Verification email resent.",
+    },
+    providerDeclarations: {
+      stepLabel: "Declarations",
+      titulo: "Before you publish your listing",
+      intro:
+        "We only need this once before you can publish. It does not change how you create your account.",
+      tipoProveedorTitulo: "Provider type",
+      tipoParticular: "Individual",
+      tipoProfesional: "Professional (self-employed or company)",
+      labelNifCif: "Tax ID (NIF / CIF)",
+      placeholderNifCif: "E.g. 12345678Z or B12345678",
+      consentVeracidadNormativa:
+        "I declare that the information I provide is true and that I comply with the rules applicable to my activity (licences, registers and tax obligations where required).",
+      consentStripeConnect:
+        "I understand that, to receive payments, I will need to complete Stripe verification and accept its terms.",
+      consentResponsabilidadFiscal:
+        "I understand that I am responsible for declaring the income I earn through Home & Heart.",
+      avisoComisionProveedor:
+        "The commission depends on the service and is shown before you publish your listing.",
+      continuar: "Save and continue",
+      guardando: "Saving…",
+      cancelar: "Cancel",
+      errorObligatorias:
+        "You must select your provider type (and NIF/CIF if you are a professional) and tick the three required declarations.",
+      errorNifCif: "The NIF/CIF format is not valid.",
+      errorNifCifVacio: "Enter your NIF/CIF.",
+      errorNifCifInline:
+        "The NIF/CIF is not valid. Check that it has 9 characters and that none are missing.",
+      errorGuardar: "Could not save the declarations. Please try again.",
     },
     pasaporte: {
       cargando: "Loading your passport…",

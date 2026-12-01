@@ -486,6 +486,13 @@ function RegistroForm() {
     setResendMessage(t.registro.reenviado);
   }
 
+  const canSubmit =
+    !loading &&
+    mayorEdad &&
+    terminosCancelaciones &&
+    privacidad &&
+    intermediacion;
+
   if (mensajeVerificacion) {
     return (
       <AuthShell>
@@ -889,38 +896,18 @@ function RegistroForm() {
 
         <button
           type="submit"
-          disabled={
-            loading ||
-            !mayorEdad ||
-            !terminosCancelaciones ||
-            !privacidad ||
-            !intermediacion
-          }
+          disabled={!canSubmit}
           className="min-h-[44px]"
           style={{
             width: "100%",
-            background:
-              loading ||
-              !mayorEdad ||
-              !terminosCancelaciones ||
-              !privacidad ||
-              !intermediacion
-                ? "#9ca3af"
-                : PRIMARY,
+            background: canSubmit ? PRIMARY : "#9ca3af",
             color: "#fff",
             border: "none",
             borderRadius: 6,
             padding: "12px 16px",
             fontSize: 13,
             fontWeight: 500,
-            cursor:
-              loading ||
-              !mayorEdad ||
-              !terminosCancelaciones ||
-              !privacidad ||
-              !intermediacion
-                ? "not-allowed"
-                : "pointer",
+            cursor: canSubmit ? "pointer" : "not-allowed",
           }}
         >
           {loading ? t.registro.creando : t.registro.crearBtn}

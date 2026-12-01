@@ -42,7 +42,7 @@ export const REVISION_APROBADO = "aprobado";
 export const REVISION_RECHAZADO = "rechazado";
 
 export const ONBOARDING_PROFILE_FIELDS =
-  "id, nombre, apellido, ciudad, descripcion, idiomas, foto_perfil, role, onboarding_step, onboarding_completed_at, onboarding_verticales, doc_dni_url, doc_antecedentes_url, doc_antecedentes_sexuales_url, anos_experiencia";
+  "id, nombre, apellido, ciudad, descripcion, idiomas, foto_perfil, role, onboarding_step, onboarding_completed_at, onboarding_verticales, doc_dni_url, doc_antecedentes_url, doc_antecedentes_sexuales_url, anos_experiencia, tipo_proveedor, nif_cif";
 
 export function buildProfileBio(sobreTi, personalidad, motivacion, anosExperiencia) {
   const parts = [sobreTi.trim()];
