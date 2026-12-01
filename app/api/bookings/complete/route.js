@@ -9,10 +9,10 @@ import {
   billingNeedsFechaFin,
   billingNeedsHora,
   calculateServiceBasePrice,
-  COMMISSION_RATE,
   getServiceModalidadesRows,
   resolveBillingForService,
 } from "@/app/lib/pricing-reserva";
+import { orderWouldChargeClientCommission } from "@/app/lib/comisiones-vertical";
 import { cargarTarifasPorFecha } from "@/app/lib/tarifas";
 import { loadServiceModalidadesRows } from "@/app/lib/service-modalidades-server";
 import {
@@ -383,12 +383,14 @@ async function computePreciosPorServicioConContextos({
     const { precio_base, precio_total } = buildServicePricing(
       calc.base,
       clienteSinComision,
+      svc.vertical,
     );
 
     preciosPorServicio.push({
       service_id: serviceId,
       precio_base,
       precio_total,
+      vertical: svc.vertical,
       modalidad_cobro: calc.modalidadCobro ?? null,
       fecha_inicio: ctx.fecha_inicio,
       fecha_fin: ctx.fecha_fin || ctx.fecha_inicio,
@@ -404,16 +406,25 @@ async function computePreciosPorServicioConContextos({
   };
 }
 
-function buildServicePricing(calcBase, clienteSinComision) {
+function buildServicePricing(calcBase, clienteSinComision, vertical) {
   const precioBase = roundMoney(calcBase);
   const precioTotal = clienteSinComision
     ? precioBase
-    : applyClientPrice(precioBase);
+    : applyClientPrice(precioBase, vertical);
 
   return {
     precio_base: precioBase,
     precio_total: roundMoney(precioTotal),
   };
+}
+
+function commissionFromPreciosPorServicio(preciosPorServicio) {
+  return roundMoney(
+    preciosPorServicio.reduce(
+      (sum, p) => sum + (Number(p.precio_total) - Number(p.precio_base)),
+      0,
+    ),
+  );
 }
 
 /** Reparte creditoAplicado del grupo entre servicios según precio_total. */
@@ -1620,25 +1631,31 @@ async function completePerServicePayments(userId, body, request) {
   if (idempotency.earlyResponse) return idempotency.earlyResponse;
 
   const paymentIntentIds = collectPaymentIntentIds(paymentsByService);
-  const sinComisionIdempotencyKey =
-    sinComisionClienteIdempotencyKey(grupo_reserva);
+  const wouldChargeClient = orderWouldChargeClientCommission(
+    uniqueServiceIds.map((id) => serviceMap.get(id)?.vertical),
+  );
+  const sinComisionIdempotencyKey = wouldChargeClient
+    ? sinComisionClienteIdempotencyKey(grupo_reserva)
+    : null;
   let clienteSinComision = false;
-  try {
-    clienteSinComision = await claimReservaSinComision(
-      supabaseAdmin,
-      userId,
-      "cliente",
-      sinComisionIdempotencyKey,
-    );
-  } catch (claimErr) {
-    console.error(
-      "[bookings/complete] Error en claim atómico sin comisión:",
-      claimErr?.message ?? claimErr,
-    );
-    return NextResponse.json(
-      { error: claimErr?.message || "Error al aplicar exención de comisión" },
-      { status: 500 },
-    );
+  if (wouldChargeClient) {
+    try {
+      clienteSinComision = await claimReservaSinComision(
+        supabaseAdmin,
+        userId,
+        "cliente",
+        sinComisionIdempotencyKey,
+      );
+    } catch (claimErr) {
+      console.error(
+        "[bookings/complete] Error en claim atómico sin comisión:",
+        claimErr?.message ?? claimErr,
+      );
+      return NextResponse.json(
+        { error: claimErr?.message || "Error al aplicar exención de comisión" },
+        { status: 500 },
+      );
+    }
   }
 
   // Precio y comisión según el resultado del claim atómico (no lectura previa).
@@ -1660,9 +1677,7 @@ async function completePerServicePayments(userId, body, request) {
 
   const { preciosPorServicio } = priced;
   let subtotalGrupo = priced.subtotalGrupo;
-  const comision = clienteSinComision
-    ? 0
-    : roundMoney(subtotalGrupo * COMMISSION_RATE);
+  const comision = commissionFromPreciosPorServicio(preciosPorServicio);
   const totalGrupo = roundMoney(subtotalGrupo + comision);
 
   const topeCredito = roundMoney(totalGrupo * MAX_CREDITO_PORCENTAJE);
@@ -2186,28 +2201,34 @@ export async function POST(request) {
     }
 
     const paymentIntentIds = collectPaymentIntentIds(payment_intent_id);
-    const sinComisionIdempotencyKey =
-      sinComisionClienteIdempotencyKey(grupo_reserva);
+    const wouldChargeClient = orderWouldChargeClientCommission(
+      uniqueServiceIds.map((id) => serviceMap.get(id)?.vertical),
+    );
+    const sinComisionIdempotencyKey = wouldChargeClient
+      ? sinComisionClienteIdempotencyKey(grupo_reserva)
+      : null;
     let clienteSinComision = false;
-    try {
-      clienteSinComision = await claimReservaSinComision(
-        supabaseAdmin,
-        userId,
-        "cliente",
-        sinComisionIdempotencyKey,
-      );
-    } catch (claimErr) {
-      console.error(
-        "[bookings/complete] Error en claim atómico sin comisión:",
-        claimErr?.message ?? claimErr,
-      );
-      return NextResponse.json(
-        {
-          error:
-            claimErr?.message || "Error al aplicar exención de comisión",
-        },
-        { status: 500 },
-      );
+    if (wouldChargeClient) {
+      try {
+        clienteSinComision = await claimReservaSinComision(
+          supabaseAdmin,
+          userId,
+          "cliente",
+          sinComisionIdempotencyKey,
+        );
+      } catch (claimErr) {
+        console.error(
+          "[bookings/complete] Error en claim atómico sin comisión:",
+          claimErr?.message ?? claimErr,
+        );
+        return NextResponse.json(
+          {
+            error:
+              claimErr?.message || "Error al aplicar exención de comisión",
+          },
+          { status: 500 },
+        );
+      }
     }
 
     const priced = await computePreciosPorServicioConContextos({
@@ -2228,9 +2249,7 @@ export async function POST(request) {
 
     const { preciosPorServicio } = priced;
     const subtotalGrupo = priced.subtotalGrupo;
-    const comision = clienteSinComision
-      ? 0
-      : roundMoney(subtotalGrupo * COMMISSION_RATE);
+    const comision = commissionFromPreciosPorServicio(preciosPorServicio);
     const totalGrupo = roundMoney(subtotalGrupo + comision);
 
     const topeCredito = roundMoney(totalGrupo * MAX_CREDITO_PORCENTAJE);

@@ -51,12 +51,12 @@ import {
   billingNeedsFechaFin,
   billingNeedsHora,
   calculateServiceBasePrice,
-  COMMISSION_RATE,
   getEstanciaUnit,
   getServiceDuration,
   getServiceModalidadesRows,
   resolveBillingForService,
 } from "@/app/lib/pricing-reserva";
+import { orderWouldChargeClientCommission } from "@/app/lib/comisiones-vertical";
 import {
   formatReservationDatesBlockedMessage,
   getLocalTodayStr,
@@ -3361,7 +3361,11 @@ export default function ReservarPage() {
       };
     }
 
-    const clienteSinComision = getReservasSinComisionCliente(perfilCliente) > 0;
+    const wouldChargeClient = orderWouldChargeClientCommission(
+      selectedServices.map((s) => s.vertical),
+    );
+    const clienteSinComision =
+      wouldChargeClient && getReservasSinComisionCliente(perfilCliente) > 0;
     const lines = selectedServices.map((svc) => {
       const entry = cartByServiceId[svc.id];
       const svcForPrice = entry?.service ?? svc;
@@ -3451,7 +3455,7 @@ export default function ReservarPage() {
       const lineBase = calc.base;
       const lineTotal = clienteSinComision
         ? calc.base
-        : applyClientPrice(calc.base);
+        : applyClientPrice(calc.base, svcForPrice.vertical);
       const unitBase =
         ready && durationForUnit > 0
           ? Math.round((lineBase / durationForUnit) * 100) / 100
@@ -3491,9 +3495,10 @@ export default function ReservarPage() {
     }
 
     const subtotal = lines.reduce((sum, line) => sum + line.base, 0);
-    const commission = clienteSinComision
-      ? 0
-      : Math.round(subtotal * COMMISSION_RATE * 100) / 100;
+    const commission =
+      Math.round(
+        lines.reduce((sum, line) => sum + (line.total - line.base), 0) * 100,
+      ) / 100;
     const total = Math.round((subtotal + commission) * 100) / 100;
 
     return {
@@ -3526,7 +3531,9 @@ export default function ReservarPage() {
 
   const showModalidadSelector = modalidadesActivas.length > 1;
 
-  const clienteSinComision = getReservasSinComisionCliente(perfilCliente) > 0;
+  const clienteSinComision =
+    orderWouldChargeClientCommission(selectedServices.map((s) => s.vertical)) &&
+    getReservasSinComisionCliente(perfilCliente) > 0;
 
   const incompletePriceLine = priceSummary.lines.find((l) => !l.ready);
 

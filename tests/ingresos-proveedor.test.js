@@ -16,13 +16,14 @@ describe("roundMoney", () => {
 });
 
 describe("importes del proveedor", () => {
-  it("la base es el total entre 1,14 (comisión de cliente 14 %)", () => {
+  it("sin vertical asume legacy 14 % de cliente al inferir base", () => {
     expect(roundMoney(getPrecioBaseProveedor(114))).toBe(100);
     expect(getPrecioBaseProveedor(null)).toBe(0);
   });
 
-  it("el proveedor cobra el 96 % de la base (4 % de comisión de anfitrión)", () => {
-    expect(getIngresoProveedor(114)).toBe(96);
+  it("con vertical ninos: total 111 → base 100; ingreso 100 % (0 % proveedor)", () => {
+    expect(roundMoney(getPrecioBaseProveedor(111, "ninos"))).toBe(100);
+    expect(getIngresoProveedor(111, { vertical: "ninos" })).toBe(100);
   });
 
   it("sin comisión cobra el 100 % de la base", () => {
@@ -47,14 +48,17 @@ describe("getBookingPrecioBase", () => {
 });
 
 describe("getIngresoProveedorFromBooking", () => {
-  it("aplica la comisión por defecto", () => {
-    expect(getIngresoProveedorFromBooking({ precio_total: 114 })).toBe(96);
+  it("legacy ratio 1.14: 96 % de la base", () => {
+    expect(
+      getIngresoProveedorFromBooking({ precio_total: 114, precio_base: 100 }),
+    ).toBe(96);
   });
 
   it("proveedor_sin_comision en la reserva", () => {
     expect(
       getIngresoProveedorFromBooking({
         precio_total: 114,
+        precio_base: 100,
         proveedor_sin_comision: true,
       }),
     ).toBe(100);
@@ -63,7 +67,11 @@ describe("getIngresoProveedorFromBooking", () => {
   it("la opción explícita manda sobre la reserva", () => {
     expect(
       getIngresoProveedorFromBooking(
-        { precio_total: 114, proveedor_sin_comision: true },
+        {
+          precio_total: 114,
+          precio_base: 100,
+          proveedor_sin_comision: true,
+        },
         { sinComisionProveedor: false },
       ),
     ).toBe(96);

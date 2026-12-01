@@ -10,7 +10,7 @@ import {
 } from "@/app/lib/incidencia-reparto-bote";
 
 describe("calcularBoteRepartoIncidencia", () => {
-  it("separa comisiones de H&H y bote repartible", () => {
+  it("separa comisiones de H&H y bote repartible (legacy 14 % / 4 %)", () => {
     expect(
       calcularBoteRepartoIncidencia({ precio_total: 114, precio_base: 100 }),
     ).toEqual({
@@ -23,6 +23,16 @@ describe("calcularBoteRepartoIncidencia", () => {
       comision_hh_total: 18,
       bote: 96,
     });
+  });
+
+  it("alojamiento nuevo (0 % cliente / 11 % proveedor)", () => {
+    const r = calcularBoteRepartoIncidencia(
+      { precio_total: 100, precio_base: 100 },
+      { vertical: "alojamiento" },
+    );
+    expect(r.comision_cliente).toBe(0);
+    expect(r.comision_proveedor).toBe(11);
+    expect(r.bote).toBe(89);
   });
 
   it("proveedor sin comisión: el bote es toda la base", () => {

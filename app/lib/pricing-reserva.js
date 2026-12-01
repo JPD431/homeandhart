@@ -4,11 +4,23 @@ import {
   MODALIDAD_COBRO_VALUES,
   supportsModalidadCobro,
 } from "@/app/lib/modalidad-cobro";
+import {
+  LEGACY_CLIENT_COMMISSION_RATE,
+  applyClientPriceForVertical,
+  getClientCommissionRate,
+} from "@/app/lib/comisiones-vertical";
 
 // getModalidadCobroPriceUnit unused after detail fix — keep import minimal
 
-export const PLATFORM_MULTIPLIER = 1.14;
-export const COMMISSION_RATE = 0.14;
+/** @deprecated Usar getClientCommissionRate(vertical). Legacy = 14 %. */
+export const COMMISSION_RATE = LEGACY_CLIENT_COMMISSION_RATE;
+/** @deprecated Usar getClientPriceMultiplier(vertical). Legacy = 1.14. */
+export const PLATFORM_MULTIPLIER = 1 + LEGACY_CLIENT_COMMISSION_RATE;
+
+export {
+  getClientCommissionRate,
+  applyClientPriceForVertical,
+} from "@/app/lib/comisiones-vertical";
 
 export function daysBetween(start, end) {
   if (!start || !end) return 0;
@@ -209,13 +221,18 @@ export function getServiceDuration(
   return daysBetween(fechaInicio, fechaFin || fechaInicio);
 }
 
-export function applyClientPrice(baseSubtotal) {
-  if (!baseSubtotal) return 0;
-  return Math.round(baseSubtotal * PLATFORM_MULTIPLIER * 100) / 100;
+/**
+ * Precio cliente = base × (1 + comisión de la vertical).
+ * Sin vertical → 0 % (no aplicar legacy 14 % por defecto).
+ * @param {number} baseSubtotal
+ * @param {string | null | undefined} [vertical]
+ */
+export function applyClientPrice(baseSubtotal, vertical) {
+  return applyClientPriceForVertical(baseSubtotal, vertical);
 }
 
 /**
- * Precio base del servicio (sin comisión cliente 14%).
+ * Precio base del servicio (sin comisión de cliente).
  *
  * Alojamiento: sin cambios (noches + tarifas + suplemento legacy).
  * Niñera/mascotas sin filas service_modalidades: idéntico al histórico.
