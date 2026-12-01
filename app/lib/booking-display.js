@@ -1,8 +1,11 @@
 /** Helpers compartidos para historial, detalle y dashboard de reserva. */
 
-import { getBookingPrecioBase, roundMoney } from "@/app/lib/ingresos-proveedor";
 import {
-  COMMISSION_RATE,
+  getBookingPrecioBase,
+  resolveStoredClientCommissionRate,
+  roundMoney,
+} from "@/app/lib/ingresos-proveedor";
+import {
   daysBetween as pricingDaysBetween,
   getEstanciaUnit,
 } from "@/app/lib/pricing-reserva";
@@ -291,8 +294,60 @@ export function isCanceladoEstado(estado) {
 }
 
 /**
+ * Importe de gastos de gestión de una reserva ya creada (€).
+ * @param {object | null | undefined} booking
+ */
+export function getClientGestionAmount(booking) {
+  if (!booking) return 0;
+  const base = getBookingPrecioBase(booking);
+  const clientRate = resolveStoredClientCommissionRate(booking);
+  return roundMoney(base * clientRate);
+}
+
+/**
+ * Formatea el importe de gestión para leyendas (es: 1,26 € / en: 1.26 €).
+ * @param {number} amount
+ * @param {string} [lang]
+ */
+export function formatGestionAmountLabel(amount, lang = "es") {
+  const n = Number(amount) || 0;
+  const fixed = n.toFixed(2);
+  if (lang === "en") return `${fixed} €`;
+  return `${fixed.replace(".", ",")} €`;
+}
+
+/**
+ * Texto de leyenda de gastos de gestión según el importe total del pedido/reserva.
+ * @param {number} gestionAmount
+ * @param {string} [lang]
+ * @returns {{ kind: "incluidos" | "sin_gestion", amount: number, text: string }}
+ */
+export function formatClientGestionFootnote(gestionAmount, lang = "es") {
+  const amount = roundMoney(Number(gestionAmount) || 0);
+  if (amount <= 0) {
+    return {
+      kind: "sin_gestion",
+      amount: 0,
+      text:
+        lang === "en" ? "No management fees" : "Sin gastos de gestión",
+    };
+  }
+  const formatted = formatGestionAmountLabel(amount, lang);
+  return {
+    kind: "incluidos",
+    amount,
+    text:
+      lang === "en"
+        ? `Management fees included: ${formatted}`
+        : `Gastos de gestión incluidos: ${formatted}`,
+  };
+}
+
+/**
  * Precio de cara al cliente: total (+ crédito si aplica), sin desglosar servicio/gestión.
  * `base` / `gestion` siguen disponibles para cálculos internos o vista proveedor.
+ * @param {object} booking
+ * @param {{ lang?: string }} [opts]
  * @returns {{
  *   base: number,
  *   gestion: number,
@@ -301,21 +356,16 @@ export function isCanceladoEstado(estado) {
  *   total: number,
  *   sinGestion: boolean,
  *   lines: Array<{ label: string, amount: number, muted?: boolean }>,
- *   footnote: { kind: "incluidos" | "sin_gestion", text: string } | null,
+ *   footnote: { kind: "incluidos" | "sin_gestion", amount: number, text: string } | null,
  * }}
  */
-export function getClientPriceBreakdown(booking) {
+export function getClientPriceBreakdown(booking, { lang = "es" } = {}) {
   const base = getBookingPrecioBase(booking);
   const total = roundMoney(Number(booking?.precio_total) || 0);
   const credito = roundMoney(Number(booking?.credito_aplicado) || 0);
-  const sinGestion = booking?.cliente_sin_comision === true;
-  const gestion = sinGestion
-    ? 0
-    : roundMoney(Math.max(0, total - base));
-  const gestionFallback =
-    !sinGestion && gestion <= 0 && total > 0
-      ? roundMoney(base * COMMISSION_RATE)
-      : gestion;
+  const gestion = getClientGestionAmount(booking);
+  const sinGestion = gestion <= 0;
+  const footnote = formatClientGestionFootnote(gestion, lang);
 
   /** @type {Array<{ label: string, amount: number, muted?: boolean }>} */
   const lines = [];
@@ -328,13 +378,13 @@ export function getClientPriceBreakdown(booking) {
 
   return {
     base,
-    gestion: gestionFallback,
+    gestion,
     subtotal: total,
     credito,
     total: aPagar,
     sinGestion,
     lines,
-    footnote: getClientPriceFootnote(booking),
+    footnote,
   };
 }
 
@@ -359,20 +409,16 @@ export function formatBookingPrice(precio) {
 
 /**
  * Leyenda de precio para la vista del cliente (detalle, checkout, emails).
- * - sin comisión → "Sin gastos de gestión"
- * - resto → "Gastos de gestión incluidos"
+ * - comisión 0 (vertical o reserva gratis) → "Sin gastos de gestión"
+ * - comisión > 0 → "Gastos de gestión incluidos: X,XX €"
  *
- * @param {{ cliente_sin_comision?: boolean } | null | undefined} booking
- * @returns {{ kind: "incluidos" | "sin_gestion", text: string } | null}
+ * @param {object | null | undefined} booking
+ * @param {{ lang?: string }} [opts]
+ * @returns {{ kind: "incluidos" | "sin_gestion", amount: number, text: string } | null}
  */
-export function getClientPriceFootnote(booking) {
+export function getClientPriceFootnote(booking, { lang = "es" } = {}) {
   if (!booking) return null;
-
-  if (booking.cliente_sin_comision === true) {
-    return { kind: "sin_gestion", text: "Sin gastos de gestión" };
-  }
-
-  return { kind: "incluidos", text: "Gastos de gestión incluidos" };
+  return formatClientGestionFootnote(getClientGestionAmount(booking), lang);
 }
 
 export function formatBookingDateShort(dateStr) {

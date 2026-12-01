@@ -111,7 +111,7 @@ export function getUnidadesPrecioCopy(vertical, modalidadCobro = null) {
 
 /**
  * True si el servicio tiene el modelo base + suplemento por unidad extra.
- * Sin modelo → precio exactamente como hoy (plano × tiempo × 1.14).
+ * Sin modelo → precio base plano × tiempo (la comisión cliente se aplica aparte por vertical).
  */
 export function serviceHasHuespedesModelo(svc) {
   if (!svc || !supportsUnidadesPrecio(svc.vertical)) return false;

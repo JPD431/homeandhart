@@ -55,6 +55,8 @@ export async function notifyProveedorPagoLiberado(bookingId) {
         precio_base,
         cliente_sin_comision,
         proveedor_sin_comision,
+        tasa_comision_cliente,
+        tasa_comision_proveedor,
         pago_liberado_at,
         service_id,
         services:service_id (

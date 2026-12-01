@@ -41,6 +41,8 @@ async function loadProveedorPlansForPaymentIntent(paymentIntentId) {
       precio_base,
       cliente_sin_comision,
       proveedor_sin_comision,
+      tasa_comision_cliente,
+      tasa_comision_proveedor,
       importe_transferido,
       pago_liberado_at,
       services:service_id (

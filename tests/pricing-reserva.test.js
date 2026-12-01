@@ -61,9 +61,12 @@ describe("getNochesEstancia", () => {
 });
 
 describe("applyClientPrice", () => {
-  it("suma el 14 % de comisión de cliente", () => {
-    expect(applyClientPrice(100)).toBe(114);
-    expect(applyClientPrice(0)).toBe(0);
+  it("aplica la comisión de la vertical (sin vertical = 0 %)", () => {
+    expect(applyClientPrice(100)).toBe(100);
+    expect(applyClientPrice(100, "ninos")).toBe(111);
+    expect(applyClientPrice(100, "mascotas")).toBe(110);
+    expect(applyClientPrice(100, "alojamiento")).toBe(100);
+    expect(applyClientPrice(0, "ninos")).toBe(0);
   });
 });
 

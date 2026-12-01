@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import {
   getBookingPrecioBase,
-  getIngresoProveedorDesdeBase,
+  getIngresoProveedorFromBooking,
   roundMoney,
 } from "@/app/lib/ingresos-proveedor";
 import { calcularCapturaRepartoCents, validarCapturaRepartoStripe } from "@/app/lib/incidencia-reparto-bote";
@@ -14,6 +14,7 @@ import {
 } from "@/app/lib/sin-comision-claim";
 import { resolveConnectDestinationForPayout } from "@/app/lib/connect-account";
 import { alertStripeDescuadre } from "@/app/lib/stripe-descuadre-alert";
+import { resolveStoredProviderCommissionRate } from "@/app/lib/comisiones-vertical";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -65,7 +66,7 @@ async function buildTransfersForPayment(supabase, paymentIntentId) {
   const { data: bookings, error: bookingsError } = await supabase
     .from("bookings")
     .select(
-      "id, service_id, precio_total, precio_base, cliente_sin_comision, credito_aplicado",
+      "id, service_id, precio_total, precio_base, cliente_sin_comision, proveedor_sin_comision, tasa_comision_cliente, tasa_comision_proveedor, credito_aplicado",
     )
     .eq("payment_intent_id", paymentIntentId);
 
@@ -87,6 +88,7 @@ async function buildTransfersForPayment(supabase, paymentIntentId) {
     .select(
       `
       id,
+      vertical,
       proveedor_id,
       profiles!proveedor_id (
         id,
@@ -101,6 +103,11 @@ async function buildTransfersForPayment(supabase, paymentIntentId) {
   if (servicesError || !services?.length) {
     return { ...empty, creditoGrupo: creditoGrupoRounded };
   }
+
+  /** @type {Map<string, string | null>} */
+  const verticalByServiceId = new Map(
+    services.map((s) => [s.id, s.vertical ?? null]),
+  );
 
   const proveedorMap = new Map();
 
@@ -118,6 +125,7 @@ async function buildTransfersForPayment(supabase, paymentIntentId) {
         amountBase: 0,
         bookingIds: [],
         bookings: [],
+        verticals: [],
       });
     }
 
@@ -127,9 +135,11 @@ async function buildTransfersForPayment(supabase, paymentIntentId) {
   for (const booking of bookings) {
     for (const entry of proveedorMap.values()) {
       if (!entry.serviceIds.has(booking.service_id)) continue;
-      entry.amountBase += getBookingPrecioBase(booking);
+      const vertical = verticalByServiceId.get(booking.service_id) ?? null;
+      entry.amountBase += getBookingPrecioBase(booking, vertical);
       entry.bookingIds.push(booking.id);
-      entry.bookings.push(booking);
+      entry.bookings.push({ ...booking, vertical });
+      entry.verticals.push(vertical);
     }
   }
 
@@ -143,6 +153,7 @@ async function buildTransfersForPayment(supabase, paymentIntentId) {
       proveedorId: entry.proveedorId,
       stripe_account_id: entry.stripe_account_id,
       amountBase: entry.amountBase,
+      verticals: entry.verticals,
       deuda_actual: Number(entry.profile?.deuda_pendiente) || 0,
       profile: entry.profile,
       sinComisionClaimKey: sinComisionProveedorIdempotencyKey(
@@ -286,12 +297,10 @@ export async function capturarYTransferirPago(
     grupoUsaCredito,
   } = await buildTransfersForPayment(supabase, paymentIntentId);
 
-  // Provisional con sin-comisión=true (tope) solo para decidir financiación Stripe.
+  // Provisional con sin-comisión=true (tope = suma de bases) solo para decidir financiación Stripe.
   // El importe real se fija tras el claim atómico en el loop.
   const preparedPlans = transferPlan.map((plan) => {
-    const amount_bruto_tope = getIngresoProveedorDesdeBase(plan.amountBase, {
-      sinComision: true,
-    });
+    const amount_bruto_tope = roundMoney(plan.amountBase);
     const deuda_a_descontar = Math.min(plan.deuda_actual, amount_bruto_tope);
     const amount_este_ciclo = roundMoney(amount_bruto_tope - deuda_a_descontar);
     const saldo_pendiente_anterior = roundMoney(
@@ -416,19 +425,36 @@ export async function capturarYTransferirPago(
       let sinComisionClaimed = false;
 
       try {
-        // Exención según claim atómico (no lectura previa). Idempotente por PI+proveedor.
-        const proveedorSinComision = await claimReservaSinComision(
-          supabase,
-          plan.proveedorId,
-          "proveedor",
-          plan.sinComisionClaimKey,
+        // Exención solo si alguna reserva tiene tasa proveedor > 0 (null → legacy 0.04).
+        const wouldChargeProvider = (plan.bookings || []).some(
+          (b) =>
+            resolveStoredProviderCommissionRate(b, {
+              ignoreProveedorSinComisionFlag: true,
+            }) > 0,
         );
-        sinComisionClaimed = true;
+        let proveedorSinComision = false;
+        if (wouldChargeProvider) {
+          proveedorSinComision = await claimReservaSinComision(
+            supabase,
+            plan.proveedorId,
+            "proveedor",
+            plan.sinComisionClaimKey,
+          );
+          sinComisionClaimed = true;
+        }
         plan.proveedorSinComision = proveedorSinComision;
 
-        const amount_bruto = getIngresoProveedorDesdeBase(plan.amountBase, {
-          sinComision: proveedorSinComision,
-        });
+        const amount_bruto = roundMoney(
+          (plan.bookings || []).reduce(
+            (sum, b) =>
+              sum +
+              getIngresoProveedorFromBooking(b, {
+                sinComisionProveedor: proveedorSinComision,
+                vertical: b.vertical,
+              }),
+            0,
+          ),
+        );
         const deuda_a_descontar = Math.min(plan.deuda_actual, amount_bruto);
         const amount_este_ciclo = roundMoney(amount_bruto - deuda_a_descontar);
         const total_a_transferir = roundMoney(
@@ -533,6 +559,9 @@ export async function capturarYTransferirPago(
               .update({
                 importe_transferido: amount,
                 proveedor_sin_comision: plan.proveedorSinComision,
+                ...(plan.proveedorSinComision
+                  ? { tasa_comision_proveedor: 0 }
+                  : {}),
               })
               .eq("id", splitBookingId);
 

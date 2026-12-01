@@ -266,7 +266,7 @@ export default function EstadisticasPage() {
             const { data: bookingsData, error: bookingsError } = await supabase
               .from("bookings")
               .select(
-                "id, service_id, precio_total, precio_base, cliente_sin_comision, proveedor_sin_comision, estado, created_at, pago_liberado_at, importe_transferido",
+                "id, service_id, precio_total, precio_base, cliente_sin_comision, proveedor_sin_comision, tasa_comision_cliente, tasa_comision_proveedor, estado, created_at, pago_liberado_at, importe_transferido",
               )
               .in("service_id", serviceIds);
             if (bookingsError) throw bookingsError;

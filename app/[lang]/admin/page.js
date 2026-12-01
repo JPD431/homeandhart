@@ -411,6 +411,8 @@ function AdminPageInner() {
         precio_base,
         cliente_sin_comision,
         proveedor_sin_comision,
+        tasa_comision_cliente,
+        tasa_comision_proveedor,
         importe_transferido,
         fecha_inicio,
         created_at,

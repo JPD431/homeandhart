@@ -74,7 +74,7 @@ export async function buildUserDataExport(admin, user) {
     admin
       .from("bookings")
       .select(
-        "id, service_id, estado, fecha_inicio, fecha_fin, hora, duracion_horas, precio_total, precio_base, credito_aplicado, mensaje, lugar_servicio, direccion_cliente_a_definir, num_huespedes, modalidad_cobro, grupo_reserva, payment_intent_id, pago_liberado_at, importe_transferido, confirmacion_cliente, comentario_problema, created_at, completada_at, familia_id, cliente_sin_comision, proveedor_sin_comision, services:service_id(id, titulo, vertical, proveedor_id)",
+        "id, service_id, estado, fecha_inicio, fecha_fin, hora, duracion_horas, precio_total, precio_base, credito_aplicado, mensaje, lugar_servicio, direccion_cliente_a_definir, num_huespedes, modalidad_cobro, grupo_reserva, payment_intent_id, pago_liberado_at, importe_transferido, confirmacion_cliente, comentario_problema, created_at, completada_at, familia_id, cliente_sin_comision, proveedor_sin_comision, tasa_comision_cliente, tasa_comision_proveedor, services:service_id(id, titulo, vertical, proveedor_id)",
       )
       .eq("cliente_id", userId)
       .order("created_at", { ascending: false })
@@ -209,7 +209,7 @@ export async function buildUserDataExport(admin, user) {
     const { data, error } = await admin
       .from("bookings")
       .select(
-        "id, service_id, cliente_id, estado, fecha_inicio, fecha_fin, hora, duracion_horas, precio_total, precio_base, credito_aplicado, mensaje, lugar_servicio, num_huespedes, modalidad_cobro, grupo_reserva, payment_intent_id, pago_liberado_at, importe_transferido, created_at, completada_at, services:service_id(id, titulo, vertical)",
+        "id, service_id, cliente_id, estado, fecha_inicio, fecha_fin, hora, duracion_horas, precio_total, precio_base, credito_aplicado, mensaje, lugar_servicio, num_huespedes, modalidad_cobro, grupo_reserva, payment_intent_id, pago_liberado_at, importe_transferido, created_at, completada_at, tasa_comision_cliente, tasa_comision_proveedor, services:service_id(id, titulo, vertical)",
       )
       .in("service_id", serviceIds)
       .order("created_at", { ascending: false })

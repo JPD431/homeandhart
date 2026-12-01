@@ -19,6 +19,8 @@ export const COMPLETE_INSERT_SELECT_COLUMNS = [
   "lugar_servicio",
   "direccion_cliente_a_definir",
   "payment_intent_id",
+  "tasa_comision_cliente",
+  "tasa_comision_proveedor",
 ];
 
 export const COMPLETE_INSERT_SELECT =
