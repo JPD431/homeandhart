@@ -463,7 +463,7 @@ export default function ReservaDetallePage() {
       .join(" ") || "Cliente";
   const duration = getBookingDurationLabel(booking, vertical);
   const refundBreakdown = getCancelRefundBreakdown(booking);
-  const priceBreakdown = getClientPriceBreakdown(booking);
+  const priceBreakdown = getClientPriceBreakdown(booking, { lang });
   const pendingPago = !booking.pago_liberado_at;
   const ingresoProveedor =
     viewerRole === "proveedor" && pendingPago

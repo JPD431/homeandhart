@@ -5097,21 +5097,18 @@ export default function ReservarPage() {
                       {priceSummary.total.toFixed(2)}€
                     </span>
                   </div>
-                  {clienteSinComision ? (
-                    <p className="mt-1 text-[10px] text-[#0e7a5c]">
-                      {t?.reservar?.sinGastosGestion
-                        ? t.reservar.sinGastosGestion(
-                            getReservasSinComisionCliente(perfilCliente),
+                  {priceSummary.commission > 0 ? (
+                    <p className="mt-1 text-[10px] text-[#6b6b6b]">
+                      {typeof t?.reservar?.gastosGestionIncluidos === "function"
+                        ? t.reservar.gastosGestionIncluidos(
+                            priceSummary.commission,
                           )
-                        : `Sin gastos de gestión · te quedan ${getReservasSinComisionCliente(perfilCliente)} reservas gratis`}
+                        : `Gastos de gestión incluidos: ${Number(priceSummary.commission).toFixed(2).replace(".", ",")} €`}
                     </p>
                   ) : (
-                    <p className="mt-1 text-[10px] text-[#6b6b6b]">
-                      {t?.reservar?.gastosGestionIncluidos ??
-                        "Gastos de gestión incluidos"}
-                      {priceSummary.commission > 0
-                        ? ` · ${formatEuro(priceSummary.commission)}`
-                        : ""}
+                    <p className="mt-1 text-[10px] text-[#0e7a5c]">
+                      {t?.reservar?.sinGastosGestionLabel ??
+                        "Sin gastos de gestión"}
                     </p>
                   )}
                 </div>
@@ -5743,20 +5740,7 @@ export default function ReservarPage() {
                           €
                         </span>
                       </div>
-                      {clienteSinComision ? (
-                        <p
-                          style={{
-                            fontSize: 10,
-                            color: "#0e7a5c",
-                            marginTop: 4,
-                            marginBottom: 0,
-                          }}
-                        >
-                          {t?.reservar?.sinGastosGestion
-                            ? t.reservar.sinGastosGestion(getReservasSinComisionCliente(perfilCliente))
-                            : `🎁 Sin gastos de gestión · te quedan ${getReservasSinComisionCliente(perfilCliente)} reservas gratis`}
-                        </p>
-                      ) : (
+                      {priceSummary.commission > 0 ? (
                         <p
                           style={{
                             fontSize: 10,
@@ -5765,7 +5749,24 @@ export default function ReservarPage() {
                             marginBottom: 0,
                           }}
                         >
-                          {t?.reservar?.gastosGestionIncluidos ?? "Gastos de gestión incluidos"}
+                          {typeof t?.reservar?.gastosGestionIncluidos ===
+                          "function"
+                            ? t.reservar.gastosGestionIncluidos(
+                                priceSummary.commission,
+                              )
+                            : `Gastos de gestión incluidos: ${Number(priceSummary.commission).toFixed(2).replace(".", ",")} €`}
+                        </p>
+                      ) : (
+                        <p
+                          style={{
+                            fontSize: 10,
+                            color: "#0e7a5c",
+                            marginTop: 4,
+                            marginBottom: 0,
+                          }}
+                        >
+                          {t?.reservar?.sinGastosGestionLabel ??
+                            "Sin gastos de gestión"}
                         </p>
                       )}
                     </div>

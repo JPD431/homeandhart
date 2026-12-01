@@ -710,7 +710,10 @@ async function sendContactEmailsForConfirmedBooking(
     fecha_inicio: booking.fecha_inicio,
     fecha_fin: finEmail,
     precio_total: precioTotal,
+    precio_base: booking.precio_base,
     credito_aplicado: creditoAplicado,
+    cliente_sin_comision: booking.cliente_sin_comision === true,
+    tasa_comision_cliente: booking.tasa_comision_cliente,
     mensaje,
     modalidad: svc.modalidad,
     vertical: svc.vertical,
@@ -892,6 +895,7 @@ async function sendPostCompleteBookingEmails({
     credito_aplicado: creditoAplicado,
     subtotal: subtotalGrupo.toFixed(2),
     comision: comision.toFixed(2),
+    cliente_sin_comision: clienteSinComision === true,
     mensaje: mensaje?.trim() || "",
   };
 

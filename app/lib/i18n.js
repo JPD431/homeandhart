@@ -1328,6 +1328,9 @@ export const translations = {
       precio: "Precio",
       totalAPagar: "Total a pagar",
       totalPagado: "Total pagado",
+      sinGastosGestionLabel: "Sin gastos de gestión",
+      gastosGestionIncluidos: (importe) =>
+        `Gastos de gestión incluidos: ${Number(importe).toFixed(2).replace(".", ",")} €`,
       devolucion: "Devolución:",
       aTuCredito: "a tu crédito",
       pagasFinalmente: "Pagas finalmente:",
@@ -1660,7 +1663,9 @@ export const translations = {
       sinValoraciones: "Sin valoraciones",
       nResenas: (n) => `${n} reseña${n !== 1 ? "s" : ""}`,
       sinGastosGestion: (n) => `🎁 Sin gastos de gestión · te quedan ${n} reservas gratis`,
-      gastosGestionIncluidos: "Gastos de gestión incluidos (según el servicio)",
+      sinGastosGestionLabel: "Sin gastos de gestión",
+      gastosGestionIncluidos: (importe) =>
+        `Gastos de gestión incluidos: ${Number(importe).toFixed(2).replace(".", ",")} €`,
       pagoBloqueado: "🛡️ Pago retenido hasta que el servicio se completa. Reembolso total si algo falla.",
       pagoAConfirmar48h:
         "Reserva a confirmar: el proveedor tiene 48 horas para aceptar. Hasta entonces el pago queda retenido y no se cobra nada. Si no responde a tiempo, la reserva caduca y se libera el pago.",
@@ -3037,6 +3042,9 @@ export const translations = {
       precio: "Price",
       totalAPagar: "Total to pay",
       totalPagado: "Total paid",
+      sinGastosGestionLabel: "No management fees",
+      gastosGestionIncluidos: (importe) =>
+        `Management fees included: ${Number(importe).toFixed(2)} €`,
       devolucion: "Refund:",
       aTuCredito: "to your credit",
       pagasFinalmente: "You pay finally:",
@@ -3369,7 +3377,9 @@ export const translations = {
       sinValoraciones: "No reviews",
       nResenas: (n) => `${n} review${n !== 1 ? "s" : ""}`,
       sinGastosGestion: (n) => `🎁 No management fees · ${n} free bookings left`,
-      gastosGestionIncluidos: "Management fees included (varies by service)",
+      sinGastosGestionLabel: "No management fees",
+      gastosGestionIncluidos: (importe) =>
+        `Management fees included: ${Number(importe).toFixed(2)} €`,
       pagoBloqueado: "🛡️ Payment held until the service is complete. Full refund if anything goes wrong.",
       pagoAConfirmar48h:
         "Booking pending confirmation: the provider has 48 hours to accept. Until then the payment is held and nothing is charged. If they don’t respond in time, the booking expires and the hold is released.",

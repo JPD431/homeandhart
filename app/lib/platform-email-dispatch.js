@@ -2,14 +2,21 @@ import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
-import { canShowProviderContact } from "@/app/lib/booking-display";
+import {
+  canShowProviderContact,
+  formatClientGestionFootnote,
+  getClientGestionAmount,
+} from "@/app/lib/booking-display";
 import { sequences } from "@/app/lib/email-sequences";
 import { isExcludedFromUserEmailSequences } from "@/app/lib/email-sequence-recipients";
 import {
   resolverEmailUsuario,
   resolverNombreUsuario,
 } from "@/app/lib/email-usuario";
-import { getIngresoProveedorFromBooking } from "@/app/lib/ingresos-proveedor";
+import {
+  getIngresoProveedorFromBooking,
+  roundMoney,
+} from "@/app/lib/ingresos-proveedor";
 import { firmarTokenConfirmacion } from "@/app/lib/confirmar-token";
 import {
   BASE_URL,
@@ -505,19 +512,50 @@ const CLIENT_PRICE_LABELS = new Set([
   "Total a pagar",
 ]);
 
-function clientPriceLegendHtml({ sinGestion = false, extra = "" } = {}) {
-  const text = sinGestion
-    ? "Sin gastos de gestión"
-    : "Gastos de gestión incluidos";
-  const color = sinGestion ? "#0e7a5c" : "#888";
-  return `<span style="display:block;margin-top:4px;font-size:11px;color:${color};font-weight:400;">${text}${extra}</span>`;
+/**
+ * @param {{
+ *   cliente_sin_comision?: boolean,
+ *   precio_base?: number|string|null,
+ *   precio_total?: number|string|null,
+ *   tasa_comision_cliente?: number|string|null,
+ *   gestion?: number|string|null,
+ *   comision?: number|string|null,
+ * }} opts
+ */
+function resolveClientGestionForEmail(opts = {}) {
+  if (opts.gestion != null && opts.gestion !== "") {
+    const n = Number(opts.gestion);
+    if (Number.isFinite(n)) return roundMoney(n);
+  }
+  if (opts.comision != null && opts.comision !== "") {
+    const n = Number(opts.comision);
+    if (Number.isFinite(n)) return roundMoney(n);
+  }
+  return getClientGestionAmount({
+    precio_base: opts.precio_base,
+    precio_total: opts.precio_total,
+    cliente_sin_comision: opts.cliente_sin_comision,
+    tasa_comision_cliente: opts.tasa_comision_cliente,
+  });
+}
+
+function clientPriceLegendHtml({ gestionAmount = 0, extra = "" } = {}) {
+  const footnote = formatClientGestionFootnote(gestionAmount, "es");
+  const color = footnote.kind === "sin_gestion" ? "#0e7a5c" : "#888";
+  return `<span style="display:block;margin-top:4px;font-size:11px;color:${color};font-weight:400;">${footnote.text}${extra}</span>`;
 }
 
 /**
  * Filas de precio para emails al CLIENTE: total + leyenda, sin desglose servicio/gestión.
  * @param {unknown} precio_total
  * @param {unknown} credito_aplicado
- * @param {{ cliente_sin_comision?: boolean }} [opts]
+ * @param {{
+ *   cliente_sin_comision?: boolean,
+ *   precio_base?: number|string|null,
+ *   tasa_comision_cliente?: number|string|null,
+ *   gestion?: number|string|null,
+ *   comision?: number|string|null,
+ * }} [opts]
  */
 function clientPriceRows(precio_total, credito_aplicado, opts = {}) {
   const total = Number(precio_total);
@@ -525,7 +563,10 @@ function clientPriceRows(precio_total, credito_aplicado, opts = {}) {
     return [];
   }
 
-  const sinGestion = opts.cliente_sin_comision === true;
+  const gestionAmount = resolveClientGestionForEmail({
+    ...opts,
+    precio_total,
+  });
   const credito = Number(credito_aplicado) || 0;
   if (credito <= 0) {
     const amount =
@@ -533,7 +574,7 @@ function clientPriceRows(precio_total, credito_aplicado, opts = {}) {
     return [
       [
         "Total",
-        `${amount} €${clientPriceLegendHtml({ sinGestion })}`,
+        `${amount} €${clientPriceLegendHtml({ gestionAmount })}`,
       ],
     ];
   }
@@ -547,12 +588,12 @@ function clientPriceRows(precio_total, credito_aplicado, opts = {}) {
   if (aPagar <= 0) {
     rows.push([
       "Total a pagar",
-      `${formatEurEmail(0)}<span style="display:block;margin-top:4px;font-size:11px;color:#888;font-weight:400;">Cubierto con tu crédito Home&Heart</span>${clientPriceLegendHtml({ sinGestion })}`,
+      `${formatEurEmail(0)}<span style="display:block;margin-top:4px;font-size:11px;color:#888;font-weight:400;">Cubierto con tu crédito Home&Heart</span>${clientPriceLegendHtml({ gestionAmount })}`,
     ]);
   } else {
     rows.push([
       "Total a pagar",
-      `${formatEurEmail(aPagar)}${clientPriceLegendHtml({ sinGestion })}`,
+      `${formatEurEmail(aPagar)}${clientPriceLegendHtml({ gestionAmount })}`,
     ]);
   }
 
@@ -576,7 +617,13 @@ function bundleDetailsBlock(data) {
   const priceRowsHtml = clientPriceRows(
     data.precio_total,
     data.credito_aplicado,
-    { cliente_sin_comision: data.cliente_sin_comision === true },
+    {
+      cliente_sin_comision: data.cliente_sin_comision === true,
+      precio_base: data.precio_base,
+      tasa_comision_cliente: data.tasa_comision_cliente,
+      comision: data.comision,
+      gestion: data.gestion,
+    },
   )
     .map(
       ([label, value]) =>
@@ -603,6 +650,10 @@ function detailsBlock({
   precio_total,
   credito_aplicado,
   cliente_sin_comision,
+  precio_base,
+  tasa_comision_cliente,
+  comision,
+  gestion,
 }) {
   const rows = [
     ["Servicio", servicio_titulo],
@@ -610,6 +661,10 @@ function detailsBlock({
     fecha_fin ? ["Fecha de fin", fecha_fin] : null,
     ...clientPriceRows(precio_total, credito_aplicado, {
       cliente_sin_comision: cliente_sin_comision === true,
+      precio_base,
+      tasa_comision_cliente,
+      comision,
+      gestion,
     }),
   ].filter(Boolean);
 
