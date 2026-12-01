@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "@/app/components/LocaleLink";
+import { openCookiePreferences } from "@/app/lib/cookie-notice";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 import { BRAND, SERIF } from "./brand";
@@ -85,7 +86,31 @@ export default function Footer() {
         <FooterColumn title={t.footer.servicios} links={serviciosLinks} />
         <FooterColumn title={t.footer.ciudades} links={ciudadesLinks} />
         <FooterColumn title={t.footer.empresa} links={empresaLinks} />
-        <FooterColumn title={t.footer.legal} links={legalLinks} />
+        <div>
+          <p className="text-xs font-bold text-[#111]">{t.footer.legal}</p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {legalLinks.map((link) => (
+              <li key={link.label}>
+                <Link
+                  href={link.href}
+                  className="text-xs text-[#6b6b6b] transition-colors hover:text-[#1d4f91]"
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+            <li>
+              <button
+                type="button"
+                onClick={openCookiePreferences}
+                className="border-0 bg-transparent p-0 text-left text-xs text-[#6b6b6b] transition-colors hover:text-[#1d4f91]"
+                style={{ cursor: "pointer" }}
+              >
+                {t.footer.configurarCookies || t.cookieBanner.configurarCookies}
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
 
       <div

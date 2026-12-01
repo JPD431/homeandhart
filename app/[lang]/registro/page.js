@@ -20,6 +20,7 @@ import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 import { AuthError, AuthStatus } from "@/app/components/AuthShell";
 import { authErrorMessage } from "@/app/lib/auth-errors";
+import { trackEvent } from "@/app/lib/analytics";
 import { MIN_PASSWORD_LENGTH } from "@/app/lib/password-policy";
 
 const PRIMARY = "#1d4f91";
@@ -366,6 +367,10 @@ function RegistroForm() {
       setLoading(false);
       setError(authErrorMessage(signUpError, t));
       return;
+    }
+
+    if (data.user) {
+      trackEvent("sign_up", { method: "email" });
     }
 
     // Si hay sesión (email confirmado / auto-confirm), refuerza el registro en BD

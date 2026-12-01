@@ -37,6 +37,9 @@ El archivo está en `.gitignore`: nunca se sube. Pídelo a quien lo tenga o cré
 | `CRON_SECRET` | Cron | Autoriza las llamadas a `/api/cron/*` |
 | `CONFIRM_TOKEN_SECRET` | Emails | Firma los enlaces de confirmación de servicio |
 | `ADMIN_EMAIL` / `ADMIN_USER_IDS` / `INTERNAL_EMAILS` | Admin | Quién es administrador y qué emails se tratan como internos |
+| `NEXT_PUBLIC_GA_ID` | No | GA4: solo se carga si el usuario acepta analítica |
+| `NEXT_PUBLIC_GADS_ID` | No | Google Ads: solo se carga si el usuario acepta publicidad |
+| `NEXT_PUBLIC_META_PIXEL_ID` | No | Meta Pixel: solo se carga si el usuario acepta publicidad |
 
 Next solo lee `.env.local` al arrancar: reinicia `npm run dev` tras cambiarlo.
 
