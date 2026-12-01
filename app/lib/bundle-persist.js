@@ -97,8 +97,23 @@ export function buildBundleStateSnapshot({
   direccionClienteADefinir,
   mensaje,
   aceptaPolitica,
+  checkoutConsents,
 }) {
   const origen = origenServiceId || mainServiceId || null;
+  const consents =
+    checkoutConsents && typeof checkoutConsents === "object"
+      ? {
+          revisionPrecioPago: checkoutConsents.revisionPrecioPago === true,
+          intermediacionInmediata:
+            checkoutConsents.intermediacionInmediata === true,
+          desistimientoInicioAnticipado:
+            checkoutConsents.desistimientoInicioAnticipado === true,
+        }
+      : {
+          revisionPrecioPago: aceptaPolitica === true,
+          intermediacionInmediata: aceptaPolitica === true,
+          desistimientoInicioAnticipado: false,
+        };
   return {
     version: BUNDLE_STATE_VERSION,
     savedAt: Date.now(),
@@ -117,7 +132,10 @@ export function buildBundleStateSnapshot({
     direccionClienteADefinir:
       direccionClienteADefinir !== undefined ? direccionClienteADefinir : null,
     mensaje: mensaje ?? "",
-    aceptaPolitica: aceptaPolitica === true,
+    // Compat: sesiones antiguas solo tenían aceptaPolitica.
+    aceptaPolitica:
+      consents.revisionPrecioPago && consents.intermediacionInmediata,
+    checkoutConsents: consents,
   };
 }
 
@@ -175,6 +193,7 @@ export function applyBundleStateToReservarSetters(state, setters) {
     setDireccionClienteADefinir,
     setMensaje,
     setAceptaPolitica,
+    setCheckoutConsents,
     setBundleServices,
     setCartByServiceId,
     setMainServiceId,
@@ -207,7 +226,32 @@ export function applyBundleStateToReservarSetters(state, setters) {
     setDireccionClienteADefinir(state.direccionClienteADefinir);
   }
   if (typeof state.mensaje === "string") setMensaje(state.mensaje);
-  if (state.aceptaPolitica === true) setAceptaPolitica(true);
+  if (state.checkoutConsents && typeof state.checkoutConsents === "object") {
+    const next = {
+      revisionPrecioPago: state.checkoutConsents.revisionPrecioPago === true,
+      intermediacionInmediata:
+        state.checkoutConsents.intermediacionInmediata === true,
+      desistimientoInicioAnticipado:
+        state.checkoutConsents.desistimientoInicioAnticipado === true,
+    };
+    if (typeof setCheckoutConsents === "function") {
+      setCheckoutConsents(next);
+    }
+    if (typeof setAceptaPolitica === "function") {
+      setAceptaPolitica(
+        next.revisionPrecioPago && next.intermediacionInmediata,
+      );
+    }
+  } else if (state.aceptaPolitica === true) {
+    if (typeof setAceptaPolitica === "function") setAceptaPolitica(true);
+    if (typeof setCheckoutConsents === "function") {
+      setCheckoutConsents({
+        revisionPrecioPago: true,
+        intermediacionInmediata: true,
+        desistimientoInicioAnticipado: false,
+      });
+    }
+  }
 
   if (Array.isArray(state.bundleServices)) {
     setBundleServices(state.bundleServices);

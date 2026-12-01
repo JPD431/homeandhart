@@ -9,6 +9,10 @@ import {
 } from "@/app/lib/pagos-modo-cerrado";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { enforceRateLimit } from "@/app/lib/rate-limit";
+import {
+  resolveCheckoutWithdrawalRequired,
+  validateCheckoutConsents,
+} from "@/app/lib/checkout-consents";
 
 const supabaseAdmin = createServiceClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -24,6 +28,7 @@ const MAX_AMOUNT_EUR = 50_000;
 
 export async function POST(request) {
   try {
+    const body = await request.json();
     const {
       amount,
       currency = "eur",
@@ -32,7 +37,9 @@ export async function POST(request) {
       payment_method,
       confirm_saved,
       setup_future_usage,
-    } = await request.json();
+      checkout_consents,
+      checkout_contexts,
+    } = body ?? {};
 
     const clienteId = metadata?.cliente_id;
     const auth = await authorizeAuthenticatedClient(request, { clienteId });
@@ -67,6 +74,53 @@ export async function POST(request) {
         { error: "Falta metadata.cliente_id en la retención de pago." },
         { status: 400 },
       );
+    }
+
+    // Casillas de checkout: obligatorias para clientes (no cron).
+    if (auth.source !== "cron") {
+      const contexts = Array.isArray(checkout_contexts)
+        ? checkout_contexts
+        : metadata?.service_id
+          ? [
+              {
+                service_id: String(metadata.service_id),
+                fecha_inicio: body?.fecha_inicio ?? null,
+                hora: body?.hora ?? null,
+              },
+            ]
+          : [];
+
+      if (contexts.length === 0) {
+        return Response.json(
+          {
+            error: "Faltan contextos de servicio para validar el consentimiento.",
+            code: "checkout_consents_required",
+          },
+          { status: 400 },
+        );
+      }
+
+      const resolved = await resolveCheckoutWithdrawalRequired(
+        supabaseAdmin,
+        contexts,
+      );
+      if (!resolved.ok) {
+        return Response.json({ error: resolved.error }, { status: 400 });
+      }
+
+      const validated = validateCheckoutConsents(checkout_consents || {}, {
+        requireWithdrawal: resolved.requireWithdrawal,
+      });
+      if (!validated.ok) {
+        return Response.json(
+          {
+            error: validated.error,
+            missing: validated.missing,
+            code: "checkout_consents_required",
+          },
+          { status: 400 },
+        );
+      }
     }
 
     const amountEur = Number(amount);

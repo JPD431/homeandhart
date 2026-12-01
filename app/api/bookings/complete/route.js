@@ -48,12 +48,13 @@ import {
   collectImmediateCapturePiIds,
   liberarPaymentIntentsTrasFalloConfirmacion,
 } from "@/app/lib/capturar-al-confirmar";
-import { enforceRateLimit } from "@/app/lib/rate-limit";
+import { enforceRateLimit, getClientIp } from "@/app/lib/rate-limit";
 import {
   isPagoPermitido,
   PAGOS_CERRADOS_CODE,
   PAGOS_CERRADOS_ERROR,
 } from "@/app/lib/pagos-modo-cerrado";
+import { validateAndRecordCheckoutConsents } from "@/app/lib/checkout-consents";
 
 const MAX_CREDITO_PORCENTAJE = 0.6;
 
@@ -1403,7 +1404,49 @@ async function finalizeInsertedBookings({
   });
 }
 
-async function completePerServicePayments(userId, body) {
+function buildCheckoutContextsFromCompleteBody(body = {}) {
+  if (Array.isArray(body.service_contexts) && body.service_contexts.length > 0) {
+    return body.service_contexts
+      .filter((c) => c && typeof c.service_id === "string")
+      .map((c) => ({
+        service_id: c.service_id,
+        fecha_inicio: c.fecha_inicio ?? body.fecha_inicio ?? null,
+        hora: c.hora ?? body.hora ?? null,
+      }));
+  }
+
+  const ids = Array.isArray(body.service_ids) ? body.service_ids : [];
+  return ids
+    .filter((id) => typeof id === "string" && id.length > 0)
+    .map((service_id) => ({
+      service_id,
+      fecha_inicio: body.fecha_inicio ?? null,
+      hora: body.hora ?? null,
+    }));
+}
+
+async function assertCheckoutConsentsForComplete(userId, body, request) {
+  const contexts = buildCheckoutContextsFromCompleteBody(body);
+  const result = await validateAndRecordCheckoutConsents(supabaseAdmin, {
+    userId,
+    body,
+    contexts,
+    ipAddress: getClientIp(request),
+  });
+  if (!result.ok) {
+    return NextResponse.json(
+      {
+        error: result.error,
+        missing: result.missing,
+        code: result.code || "checkout_consents_required",
+      },
+      { status: result.status || 400 },
+    );
+  }
+  return null;
+}
+
+async function completePerServicePayments(userId, body, request) {
   const {
     payments,
     grupo_reserva,
@@ -1418,6 +1461,13 @@ async function completePerServicePayments(userId, body) {
     num_huespedes = null,
     modalidad_cobro = null,
   } = body ?? {};
+
+  const consentBlock = await assertCheckoutConsentsForComplete(
+    userId,
+    body,
+    request,
+  );
+  if (consentBlock) return consentBlock;
 
   if (!grupo_reserva || typeof grupo_reserva !== "string") {
     return NextResponse.json({ error: "Falta grupo_reserva" }, { status: 400 });
@@ -1877,7 +1927,7 @@ export async function POST(request) {
           { status: 400 },
         );
       }
-      return completePerServicePayments(userId, body);
+      return completePerServicePayments(userId, body, request);
     }
 
     const {
@@ -1894,6 +1944,13 @@ export async function POST(request) {
       num_huespedes = null,
       modalidad_cobro = null,
     } = body ?? {};
+
+    const consentBlock = await assertCheckoutConsentsForComplete(
+      userId,
+      body,
+      request,
+    );
+    if (consentBlock) return consentBlock;
 
     if (!payment_intent_id || typeof payment_intent_id !== "string") {
       return NextResponse.json(
