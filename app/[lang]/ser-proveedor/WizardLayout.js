@@ -54,6 +54,7 @@ export default function WizardLayout({
   visibleSteps,
   currentStepKey,
   verticales,
+  progressOptions = {},
   children,
   footer,
 }) {
@@ -64,6 +65,7 @@ export default function WizardLayout({
   const { current: progressCurrent, total: progressTotal } = getProgressPosition(
     currentStepKey,
     verticales,
+    progressOptions,
   );
   const progressPct =
     progressTotal > 0 ? Math.round((progressCurrent / progressTotal) * 100) : 0;

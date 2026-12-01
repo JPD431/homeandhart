@@ -5,7 +5,6 @@ import { MIN_PASSWORD_LENGTH } from "@/app/lib/password-policy";
 import {
   buildSignupConsentMetadata,
   normalizeRegistrationConsents,
-  validateProviderRegistration,
   validateRequiredRegistrationConsents,
 } from "@/app/lib/registration-consents";
 import { recordLegalConsent } from "@/app/lib/record-legal-consent";
@@ -85,25 +84,6 @@ export async function POST(request) {
     );
   }
 
-  const providerValidation = validateProviderRegistration({
-    role,
-    tipo_proveedor: body.tipo_proveedor,
-    nif_cif: body.nif_cif,
-    veracidad_normativa: consents.veracidad_normativa,
-    stripe_connect: consents.stripe_connect,
-    responsabilidad_fiscal: consents.responsabilidad_fiscal,
-  });
-  if (!providerValidation.ok) {
-    return Response.json(
-      {
-        error: providerValidation.error,
-        missing: providerValidation.missing,
-      },
-      { status: 400 },
-    );
-  }
-
-  // IP solo desde cabeceras del request (nunca del body del navegador).
   const consentIp = getClientIp(request);
 
   const authClient = getAnonAuthClient();
@@ -124,11 +104,7 @@ export async function POST(request) {
         apellido,
         role,
         codigo_referido: codigoTrim || null,
-        ...buildSignupConsentMetadata(consents, consentIp, {
-          role,
-          tipo_proveedor: providerValidation.tipo_proveedor,
-          nif_cif: providerValidation.nif_cif,
-        }),
+        ...buildSignupConsentMetadata(consents, consentIp),
       },
     },
   });
@@ -143,7 +119,6 @@ export async function POST(request) {
     );
   }
 
-  // Si hay sesión (auto-confirm), refuerza profiles + histórico con la misma IP.
   if (data.session?.access_token && data.user?.id) {
     try {
       const cookieClient = await createClient();
@@ -162,9 +137,6 @@ export async function POST(request) {
           source: "registro",
           ipAddress: consentIp,
           consents,
-          role,
-          tipo_proveedor: providerValidation.tipo_proveedor,
-          nif_cif: providerValidation.nif_cif,
         });
       } catch (err) {
         console.error("[register] recordLegalConsent:", err?.message || err);

@@ -125,6 +125,7 @@ import {
   puedeActivarServicio,
   proveedorPuedePublicar,
   providerMissingContactBanner,
+  PROVIDER_DECLARATIONS_REQUIRED_MSG,
   resolveDisponibleForSave,
   REVISION_PENDIENTE_MSG,
   servicioRevisionAprobada,
@@ -139,6 +140,8 @@ import {
   openStripeDashboard,
   startStripeConnectOnboarding,
 } from "@/app/lib/stripe-connect-client";
+import ProviderDeclarationsForm from "@/app/components/ProviderDeclarationsForm";
+import { profileNeedsProviderDeclarations } from "@/app/lib/provider-declarations";
 
 /** Params antiguos de pestañas por vertical → redirigen a ?tab=servicios */
 const LEGACY_VERTICAL_TAB_PARAMS = ["alojamiento", "ninos", "mascotas"];
@@ -1174,6 +1177,9 @@ function EditarPerfilContent() {
   const [services, setServices] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [addingService, setAddingService] = useState(false);
+  const [showProviderDeclarations, setShowProviderDeclarations] = useState(false);
+  const [pendingCreateAfterDeclarations, setPendingCreateAfterDeclarations] =
+    useState(false);
   const [togglingDisponibleId, setTogglingDisponibleId] = useState(null);
   const [newVertical, setNewVertical] = useState("alojamiento");
   const [newServiceDetails, setNewServiceDetails] = useState(emptyServiceDetails());
@@ -1410,11 +1416,37 @@ function EditarPerfilContent() {
   }
 
   function openCreateAnuncio() {
+    if (profileNeedsProviderDeclarations(perfil)) {
+      setPendingCreateAfterDeclarations(true);
+      setShowProviderDeclarations(true);
+      router.replace(buildEditarPerfilTabHref("servicios"), { scroll: false });
+      return;
+    }
     setEditingId(null);
     setNewVertical("alojamiento");
     setNewServiceDetails(emptyServiceDetails());
     setAddingService(true);
     router.replace(buildEditarPerfilTabHref("servicios"), { scroll: false });
+  }
+
+  function handleProviderDeclarationsCompleted(result) {
+    setPerfil((prev) =>
+      prev
+        ? {
+            ...prev,
+            tipo_proveedor: result.tipo_proveedor,
+            nif_cif: result.nif_cif,
+          }
+        : prev,
+    );
+    setShowProviderDeclarations(false);
+    if (pendingCreateAfterDeclarations) {
+      setPendingCreateAfterDeclarations(false);
+      setEditingId(null);
+      setNewVertical("alojamiento");
+      setNewServiceDetails(emptyServiceDetails());
+      setAddingService(true);
+    }
   }
 
   function cancelCreateAnuncio() {
@@ -1485,6 +1517,12 @@ function EditarPerfilContent() {
     const nextDisponible = !target.disponible;
 
     if (nextDisponible) {
+      if (profileNeedsProviderDeclarations(perfil)) {
+        setErrorMessage(PROVIDER_DECLARATIONS_REQUIRED_MSG);
+        setShowProviderDeclarations(true);
+        setPendingCreateAfterDeclarations(false);
+        return;
+      }
       const bloqueo = getActivacionBloqueoMensaje(
         perfil,
         target,
@@ -1569,6 +1607,33 @@ function EditarPerfilContent() {
   function renderMisServiciosCard() {
     return (
       <Card title={t.editarPerfil.misServiciosTitulo}>
+        {showProviderDeclarations ? (
+          <div
+            className="mb-4 rounded-xl border p-4"
+            style={{ borderColor: BRAND.border, background: BRAND.warm }}
+          >
+            <h3
+              className="mb-3 text-lg font-semibold text-[#1a1a1a]"
+              style={{ fontFamily: SERIF }}
+            >
+              {t.providerDeclarations.titulo}
+            </h3>
+            <ProviderDeclarationsForm
+              onCompleted={handleProviderDeclarationsCompleted}
+            />
+            <button
+              type="button"
+              className="mt-3 text-sm font-medium underline"
+              style={{ color: PRIMARY }}
+              onClick={() => {
+                setShowProviderDeclarations(false);
+                setPendingCreateAfterDeclarations(false);
+              }}
+            >
+              {t.providerDeclarations.cancelar}
+            </button>
+          </div>
+        ) : null}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-[#666]">
             {services.length === 0

@@ -18,11 +18,7 @@ import { AuthError, AuthStatus } from "@/app/components/AuthShell";
 import { authErrorMessage } from "@/app/lib/auth-errors";
 import { trackEvent } from "@/app/lib/analytics";
 import { MIN_PASSWORD_LENGTH } from "@/app/lib/password-policy";
-import {
-  validateProviderRegistration,
-  validateRequiredRegistrationConsents,
-} from "@/app/lib/registration-consents";
-import { isValidSpanishNifCif } from "@/app/lib/nif-cif";
+import { validateRequiredRegistrationConsents } from "@/app/lib/registration-consents";
 
 const PRIMARY = "#1d4f91";
 const DARK = "#163a6b";
@@ -294,11 +290,6 @@ function RegistroForm() {
   const [intermediacion, setIntermediacion] = useState(false);
   const [marketingEmail, setMarketingEmail] = useState(false);
   const [autorizacionPublicidad, setAutorizacionPublicidad] = useState(false);
-  const [tipoProveedor, setTipoProveedor] = useState("");
-  const [nifCif, setNifCif] = useState("");
-  const [veracidadNormativa, setVeracidadNormativa] = useState(false);
-  const [stripeConnect, setStripeConnect] = useState(false);
-  const [responsabilidadFiscal, setResponsabilidadFiscal] = useState(false);
   const [mensajeVerificacion, setMensajeVerificacion] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [resendMessage, setResendMessage] = useState("");
@@ -360,34 +351,11 @@ function RegistroForm() {
       intermediacion,
       marketing_email: marketingEmail,
       autorizacion_publicidad: autorizacionPublicidad,
-      veracidad_normativa: veracidadNormativa,
-      stripe_connect: stripeConnect,
-      responsabilidad_fiscal: responsabilidadFiscal,
     };
     const consentCheck = validateRequiredRegistrationConsents(consents);
     if (!consentCheck.ok) {
       setError(t.registro.errorTerminos);
       setErrorField("terminos");
-      return;
-    }
-
-    const providerCheck = validateProviderRegistration({
-      role,
-      tipo_proveedor: tipoProveedor,
-      nif_cif: nifCif,
-      ...consents,
-    });
-    if (!providerCheck.ok) {
-      setError(
-        providerCheck.missing?.includes("nif_cif") &&
-          tipoProveedor === "profesional" &&
-          nifCif.trim()
-          ? t.registro.errorNifCif
-          : t.registro.errorProveedor,
-      );
-      setErrorField(
-        providerCheck.missing?.includes("nif_cif") ? "nifCif" : "proveedor",
-      );
       return;
     }
 
@@ -430,9 +398,6 @@ function RegistroForm() {
         codigo_referido: codigoTrim || null,
         emailRedirectTo,
         ...consents,
-        tipo_proveedor: role === "proveedor" ? tipoProveedor : null,
-        nif_cif:
-          role === "proveedor" && tipoProveedor === "profesional" ? nifCif : null,
       }),
     });
 
@@ -521,20 +486,12 @@ function RegistroForm() {
     setResendMessage(t.registro.reenviado);
   }
 
-  const providerReady =
-    role !== "proveedor" ||
-    (Boolean(tipoProveedor) &&
-      veracidadNormativa &&
-      stripeConnect &&
-      responsabilidadFiscal &&
-      (tipoProveedor !== "profesional" || isValidSpanishNifCif(nifCif)));
   const canSubmit =
     !loading &&
     mayorEdad &&
     terminosCancelaciones &&
     privacidad &&
-    intermediacion &&
-    providerReady;
+    intermediacion;
 
   if (mensajeVerificacion) {
     return (
@@ -930,114 +887,6 @@ function RegistroForm() {
             {t.registro.consentAutorizacionPublicidad}
           </ConsentCheckbox>
         </div>
-
-        {role === "proveedor" && (
-          <div
-            className="mb-5 flex flex-col gap-3 rounded-xl border p-4"
-            style={{ borderColor: BORDER, background: WARM }}
-          >
-            <p
-              style={{
-                fontSize: 8,
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
-                color: "#6b6b6b",
-                fontWeight: 600,
-                margin: 0,
-              }}
-            >
-              {t.registro.tipoProveedorTitulo}
-            </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              {[
-                { id: "particular", label: t.registro.tipoParticular },
-                { id: "profesional", label: t.registro.tipoProfesional },
-              ].map((opt) => {
-                const selected = tipoProveedor === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setTipoProveedor(opt.id);
-                      if (opt.id !== "profesional") setNifCif("");
-                    }}
-                    className="min-h-[44px] flex-1 rounded-lg px-3 py-2 text-left text-sm font-medium"
-                    style={{
-                      border: `1px solid ${selected ? PRIMARY : BORDER}`,
-                      background: selected ? LIGHT : "#fff",
-                      color: selected ? PRIMARY : "#1a1a1a",
-                    }}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {tipoProveedor === "profesional" && (
-              <div>
-                <label htmlFor="nif-cif" style={labelStyle}>
-                  {t.registro.labelNifCif}
-                </label>
-                <input
-                  id="nif-cif"
-                  type="text"
-                  autoComplete="off"
-                  value={nifCif}
-                  onChange={(e) => setNifCif(e.target.value)}
-                  placeholder={t.registro.placeholderNifCif}
-                  aria-invalid={errorField === "nifCif" ? "true" : undefined}
-                  aria-describedby={
-                    errorField === "nifCif" ? "registro-error" : undefined
-                  }
-                  className="min-h-[44px]"
-                  style={inputStyle}
-                  required
-                />
-              </div>
-            )}
-
-            <ConsentCheckbox
-              id="veracidad-normativa"
-              checked={veracidadNormativa}
-              onChange={setVeracidadNormativa}
-              required
-              errorField={errorField === "proveedor" ? "terminos" : ""}
-            >
-              {t.registro.consentVeracidadNormativa}
-            </ConsentCheckbox>
-            <ConsentCheckbox
-              id="stripe-connect"
-              checked={stripeConnect}
-              onChange={setStripeConnect}
-              required
-              errorField={errorField === "proveedor" ? "terminos" : ""}
-            >
-              {t.registro.consentStripeConnect}
-            </ConsentCheckbox>
-            <ConsentCheckbox
-              id="responsabilidad-fiscal"
-              checked={responsabilidadFiscal}
-              onChange={setResponsabilidadFiscal}
-              required
-              errorField={errorField === "proveedor" ? "terminos" : ""}
-            >
-              {t.registro.consentResponsabilidadFiscal}
-            </ConsentCheckbox>
-
-            <p
-              style={{
-                margin: 0,
-                fontSize: 11,
-                lineHeight: 1.6,
-                color: "#5c5c5c",
-              }}
-            >
-              {t.registro.avisoComisionProveedor}
-            </p>
-          </div>
-        )}
 
         {error && (
           <AuthError id="registro-error" style={{ marginBottom: 16 }}>

@@ -97,6 +97,8 @@ import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 import { useModo } from "@/app/lib/ModoContext";
 import { startStripeConnectOnboarding } from "@/app/lib/stripe-connect-client";
+import ProviderDeclarationsForm from "@/app/components/ProviderDeclarationsForm";
+import { profileNeedsProviderDeclarations } from "@/app/lib/provider-declarations";
 
 const DARK_BLUE = "#163a6b";
 
@@ -413,10 +415,18 @@ export default function SerProveedorPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [postOnboardingPending, setPostOnboardingPending] = useState([]);
   const [accountEmail, setAccountEmail] = useState(null);
+  const [needsDeclarations, setNeedsDeclarations] = useState(false);
 
+  const stepOptions = useMemo(
+    () => ({
+      needsDeclarations,
+      declarationsLabel: t.providerDeclarations?.stepLabel || "Declaraciones",
+    }),
+    [needsDeclarations, t],
+  );
   const visibleSteps = useMemo(
-    () => buildVisibleSteps(verticalesSeleccionados),
-    [verticalesSeleccionados],
+    () => buildVisibleSteps(verticalesSeleccionados, stepOptions),
+    [verticalesSeleccionados, stepOptions],
   );
   const documentContext = useMemo(
     () => ({
@@ -501,6 +511,8 @@ export default function SerProveedorPage() {
         setUserId(user.id);
 
         if (profile) {
+          const needsDecl = profileNeedsProviderDeclarations(profile);
+          setNeedsDeclarations(needsDecl);
           setNombre(profile.nombre || "");
           setApellido(profile.apellido || "");
           setCiudad(profile.ciudad || "");
@@ -528,18 +540,20 @@ export default function SerProveedorPage() {
           if (Array.isArray(profile.onboarding_verticales) && profile.onboarding_verticales.length > 0) {
             setVerticalesSeleccionados([...new Set(profile.onboarding_verticales)]);
           }
-          if (profile.onboarding_step) {
-            const verts =
-              Array.isArray(profile.onboarding_verticales) &&
-              profile.onboarding_verticales.length > 0
-                ? profile.onboarding_verticales
-                : verticalesSeleccionados;
-            const stepKey = migrateLegacyOnboardingStep(
-              profile.onboarding_step,
-              verts,
-            );
-            setCurrentStepKey(stepKey);
-          }
+          const verts =
+            Array.isArray(profile.onboarding_verticales) &&
+            profile.onboarding_verticales.length > 0
+              ? profile.onboarding_verticales
+              : [];
+          const stepKey = migrateLegacyOnboardingStep(
+            profile.onboarding_step,
+            verts,
+            { needsDeclarations: needsDecl },
+          );
+          setCurrentStepKey(stepKey);
+        } else {
+          setNeedsDeclarations(true);
+          setCurrentStepKey(STEP_KEY.DECLARACIONES);
         }
 
         if (drafts.length > 0) {
@@ -586,6 +600,10 @@ export default function SerProveedorPage() {
 
   async function persistStepData(stepKey) {
     if (!userId) throw new Error(t.serProveedor.errSesionSimple);
+
+    if (stepKey === STEP_KEY.DECLARACIONES) {
+      return;
+    }
 
     if (stepKey === STEP_KEY.VERTICALES) {
       await saveVerticalesStep(userId, verticalesSeleccionados, stepKey);
@@ -816,6 +834,10 @@ export default function SerProveedorPage() {
 
   function validateStep(stepKey) {
     setErrorMessage("");
+    if (stepKey === STEP_KEY.DECLARACIONES) {
+      setErrorMessage(t.providerDeclarations.errorObligatorias);
+      return false;
+    }
     if (stepKey === STEP_KEY.VERTICALES) {
       if (verticalesSeleccionados.length === 0) {
         setErrorMessage(t.serProveedor.errSeleccionaServicio);
@@ -1074,7 +1096,33 @@ export default function SerProveedorPage() {
   }
 
 
+  async function handleDeclarationsCompleted() {
+    setNeedsDeclarations(false);
+    setErrorMessage("");
+    setCurrentStepKey(STEP_KEY.PERFIL);
+    if (userId) {
+      try {
+        await saveOnboardingStep(userId, STEP_KEY.PERFIL);
+      } catch {
+        /* el avance de UI ya ocurrió */
+      }
+    }
+  }
+
   const renderStep = () => {
+    if (currentStepKey === STEP_KEY.DECLARACIONES) {
+      return (
+        <div>
+          <h2 className="text-2xl text-[#1a1a1a]" style={{ fontFamily: SERIF }}>
+            {t.providerDeclarations.titulo}
+          </h2>
+          <div className="mt-6 rounded-xl border bg-white p-4 sm:p-5" style={{ borderColor: BRAND.border }}>
+            <ProviderDeclarationsForm onCompleted={handleDeclarationsCompleted} />
+          </div>
+        </div>
+      );
+    }
+
     if (currentStepKey === STEP_KEY.VERTICALES) {
       return (
         <div>
@@ -2148,10 +2196,11 @@ export default function SerProveedorPage() {
 
   const isConfirmStep = currentStepKey === STEP_KEY.CONFIRMACION;
   const isLastStep = currentStepKey === STEP_KEY.RESUMEN;
-  const isFirstStep = currentStepKey === STEP_KEY.PERFIL;
+  const isDeclarationsStep = currentStepKey === STEP_KEY.DECLARACIONES;
+  const isFirstStep = getStepIndex(visibleSteps, currentStepKey) <= 0;
 
   const wizardFooter =
-    !isConfirmStep && !isLastStep ? (
+    isDeclarationsStep ? null : !isConfirmStep && !isLastStep ? (
       <div className="flex items-center justify-between gap-4">
         <button
           type="button"
@@ -2208,6 +2257,7 @@ export default function SerProveedorPage() {
         visibleSteps={visibleSteps}
         currentStepKey={currentStepKey}
         verticales={verticalesSeleccionados}
+        progressOptions={stepOptions}
         footer={wizardFooter}
       >
         {errorMessage && !isConfirmStep && (
