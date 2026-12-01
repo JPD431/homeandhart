@@ -86,6 +86,10 @@ import {
   checkoutConsentsPayload,
   checkoutConsentsReady,
 } from "@/app/lib/checkout-consents";
+import {
+  formatFechaDisplay,
+  formatFechasYHorasDisplay,
+} from "@/app/lib/format-fecha-display";
 import { supabase } from "@/app/lib/supabase";
 import {
   cancelOrphanPaymentIntent,
@@ -1376,21 +1380,6 @@ const BUNDLE_TABS = [
   { id: "ninos", label: verticalEmojiLabel("ninos", "Niñera") },
   { id: "mascotas", label: verticalEmojiLabel("mascotas", "Mascotas") },
 ];
-
-function formatFechaDisplay(dateStr, t) {
-  if (!dateStr) return "—";
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const months = t
-    ? t.reservar.mesesCortos
-    : ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-  return `${d} ${months[m - 1]} ${y}`;
-}
-
-function formatFechasRango(inicio, fin, t) {
-  if (!inicio) return t ? t.reservar.seleccionaFechas : "Selecciona fechas";
-  const finStr = fin && fin !== inicio ? ` – ${formatFechaDisplay(fin, t)}` : "";
-  return `${formatFechaDisplay(inicio, t)}${finStr}`;
-}
 
 function hasPetFriendly(service) {
   const desc = (service.descripcion || "").toLowerCase();
@@ -4998,10 +4987,12 @@ export default function ReservarPage() {
                   const fi = entry?.fechaInicio || fechaInicio || "";
                   const ff = entry?.fechaFin || fechaFin || fi;
                   const hr = entry?.hora ?? hora ?? "";
-                  const dur = entry?.duracionHoras ?? duracionHoras ?? "";
-                  const dateBits = [fi, ff && ff !== fi ? `→ ${ff}` : null, hr, dur ? `${dur}h` : null]
-                    .filter(Boolean)
-                    .join(" · ");
+                  const dateBits = formatFechasYHorasDisplay(
+                    fi,
+                    ff,
+                    { horaInicio: hr || null },
+                    t,
+                  );
 
                   return (
                     <div
