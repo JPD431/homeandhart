@@ -91,13 +91,13 @@ describe("validateProviderDeclarations", () => {
 });
 
 describe("buildProviderDeclarationConsentRows", () => {
-  it("crea 3 filas con source registro e IP", () => {
+  it("crea 3 filas con source api e IP", () => {
     const validated = validateProviderDeclarations({
       tipo_proveedor: "particular",
       ...ALL,
     });
     const rows = buildProviderDeclarationConsentRows("u1", validated, {
-      source: "registro",
+      source: "api",
       ipAddress: "203.0.113.1",
       acceptedAt: "2026-12-01T12:00:00.000Z",
     });
@@ -106,7 +106,7 @@ describe("buildProviderDeclarationConsentRows", () => {
       "stripe_connect",
       "responsabilidad_fiscal",
     ]);
-    expect(rows.every((r) => r.source === "registro")).toBe(true);
+    expect(rows.every((r) => r.source === "api")).toBe(true);
     expect(rows.every((r) => r.ip_address === "203.0.113.1")).toBe(true);
     expect(rows.every((r) => r.document_version === LEGAL_DOCS_VERSION)).toBe(
       true,

@@ -103,7 +103,7 @@ export function validateProviderDeclarations(payload = {}) {
  * @param {{ ipAddress?: string | null, acceptedAt?: string, source?: string }} [opts]
  */
 export function buildProviderDeclarationConsentRows(userId, validated, opts = {}) {
-  const source = opts.source || "registro";
+  const source = opts.source || "api";
   const acceptedAt = opts.acceptedAt || new Date().toISOString();
   const ip =
     typeof opts.ipAddress === "string" && opts.ipAddress.trim()

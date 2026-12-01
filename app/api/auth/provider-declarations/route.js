@@ -23,7 +23,7 @@ function getAdmin() {
 /**
  * POST /api/auth/provider-declarations
  * Guarda tipo_proveedor / nif_cif y las 3 declaraciones (user_consents + IP).
- * source = 'registro' (CHECK actual: registro | reaceptacion | api).
+ * source = 'api' (CHECK actual: registro | reaceptacion | api).
  */
 export async function POST(request) {
   const supabase = await createClient();
@@ -78,7 +78,7 @@ export async function POST(request) {
   }
 
   const rows = buildProviderDeclarationConsentRows(user.id, validated, {
-    source: "registro",
+    source: "api",
     ipAddress: consentIp,
     acceptedAt: now,
   });
