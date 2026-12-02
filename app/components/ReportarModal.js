@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BRAND } from "@/app/components/brand";
-import { MOTIVOS_REPORTE_PERFIL } from "@/app/lib/report-reasons";
+import { MOTIVOS_REPORTE_PERFIL } from "@/app/lib/report-severity";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 
