@@ -6,6 +6,7 @@ import { notifyBookingEvent } from "@/app/lib/notifications";
 import { registrarCancelacion } from "@/app/lib/cancelaciones";
 import { buscarAlternativasGarantia } from "@/app/lib/garantia";
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
+import { restaurarCreditoAplicadoCancelProveedor } from "@/app/lib/devolver-credito-cancel-proveedor";
 import { calcularRepartoIndemnizacion } from "@/app/lib/penalizacion-cancel-proveedor";
 import {
   aplicarReembolsoStripeBooking,
@@ -59,25 +60,60 @@ function warnLegacySharedPaymentIntentCancelProveedor(
  * En flujo nuevo (1 PI = 1 línea) tarjeta ≈ importe del PI.
  * En legacy compartido: solo la parte de esta línea; nunca cancela el PI entero
  * si hay otras reservas activas.
+ * Si tarjeta = 0 (p. ej. 100 % crédito), no hay cargo Stripe que reembolsar.
  */
 async function handleStripeForCancellation(booking) {
-  if (!booking?.payment_intent_id) {
-    return { stripe_ok: true, stripe_action: "sin_pi" };
+  const reembolso = calcularReembolsoTotal(booking);
+
+  if (!booking?.payment_intent_id || !(reembolso.tarjeta > 0)) {
+    return {
+      stripe_ok: true,
+      stripe_action: booking?.payment_intent_id
+        ? "sin_cargo_tarjeta"
+        : "sin_pi",
+      reembolso,
+    };
   }
 
-  const { tarjeta } = calcularReembolsoTotal(booking);
   const idempotencyKey = `refund:cancel-proveedor:${booking.id}`;
-
-  return aplicarReembolsoStripeBooking(
+  const result = await aplicarReembolsoStripeBooking(
     stripe,
     booking.payment_intent_id,
-    tarjeta,
+    reembolso.tarjeta,
     {
       idempotencyKey,
       supabaseAdmin,
       bookingId: booking.id,
     },
   );
+
+  return { ...result, reembolso };
+}
+
+/**
+ * Restaura credito_aplicado (no indemnización). Seguro en reintentos.
+ */
+async function restoreAppliedCredit(booking) {
+  try {
+    return await restaurarCreditoAplicadoCancelProveedor(
+      supabaseAdmin,
+      booking,
+      "[bookings/cancel-proveedor]",
+    );
+  } catch (err) {
+    console.error(
+      "[bookings/cancel-proveedor] Error restaurando credito_aplicado:",
+      err?.message ?? err,
+      { bookingId: booking?.id, credito_aplicado: booking?.credito_aplicado },
+    );
+    return {
+      credito_devuelto: 0,
+      skipped: true,
+      reason: "error",
+      reembolso: calcularReembolsoTotal(booking),
+      error: err?.message ?? String(err),
+    };
+  }
 }
 
 /**
@@ -296,14 +332,36 @@ export async function POST(request) {
         .maybeSingle();
 
       if (existingPenalizacion) {
+        // Recovery: reembolso Stripe + crédito aplicado son idempotentes.
+        let stripe_ok = true;
+        let stripe_error = undefined;
+        if (booking.payment_intent_id) {
+          try {
+            const stripeResult = await handleStripeForCancellation(booking);
+            stripe_ok = stripeResult.stripe_ok !== false;
+            stripe_error = stripeResult.stripe_error;
+          } catch (err) {
+            stripe_ok = false;
+            stripe_error = err?.message ?? String(err);
+          }
+        }
+        const creditResult = await restoreAppliedCredit(booking);
+        const reembolso =
+          creditResult.reembolso ?? calcularReembolsoTotal(booking);
+
         return NextResponse.json({
           success: true,
           already_processed: true,
           estado: "cancelada_proveedor",
-          stripe_ok: true,
+          stripe_ok,
+          ...(stripe_error ? { stripe_error } : {}),
           penalizacion_ok: true,
           garantia_ok: true,
           num_alternativas: 0,
+          reembolso_tarjeta: reembolso.tarjeta,
+          reembolso_credito: reembolso.credito,
+          reembolso_bruto: reembolso.bruto,
+          credito_restaurado: creditResult.credito_devuelto,
           indemnizacion: Number(existingPenalizacion.indemnizacion_total) || 0,
           indemnizacion_total:
             Number(existingPenalizacion.indemnizacion_total) || 0,
@@ -327,6 +385,7 @@ export async function POST(request) {
 
   let stripe_ok = true;
   let stripe_error = undefined;
+  let reembolso = calcularReembolsoTotal(booking);
 
   if (booking.payment_intent_id) {
     try {
@@ -350,6 +409,7 @@ export async function POST(request) {
       const stripeResult = await handleStripeForCancellation(booking);
       stripe_ok = stripeResult.stripe_ok !== false;
       stripe_error = stripeResult.stripe_error;
+      if (stripeResult.reembolso) reembolso = stripeResult.reembolso;
     } catch (err) {
       stripe_ok = false;
       stripe_error = err?.message ?? String(err);
@@ -360,6 +420,9 @@ export async function POST(request) {
       );
     }
   }
+
+  const creditResult = await restoreAppliedCredit(booking);
+  if (creditResult.reembolso) reembolso = creditResult.reembolso;
 
   try {
     await registrarCancelacion({
@@ -483,6 +546,10 @@ export async function POST(request) {
     penalizacion_ok,
     garantia_ok,
     num_alternativas,
+    reembolso_tarjeta: reembolso.tarjeta,
+    reembolso_credito: reembolso.credito,
+    reembolso_bruto: reembolso.bruto,
+    credito_restaurado: creditResult.credito_devuelto,
     ...(stripe_error ? { stripe_error } : {}),
     ...(penalizacion_ok
       ? {

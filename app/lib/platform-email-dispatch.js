@@ -2137,13 +2137,13 @@ export async function dispatchPlatformEmail(payload = {}) {
 
       const introHtml = tieneAlternativas
         ? `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
-              Hola ${clienteNombre}, tu proveedor ha cancelado esta reserva. Recibirás el <strong>reembolso del 100&nbsp;%</strong> de lo que pagaste (incluidos los gastos de gestión). Hemos activado la <strong>Garantía Home&Heart</strong> para ayudarte y te proponemos estas alternativas:
+              Hola ${clienteNombre}, tu proveedor ha cancelado esta reserva. Recuperarás el <strong>100&nbsp;%</strong> de lo que pagaste (tarjeta y, si aplica, crédito Home&amp;Heart; incluidos los gastos de gestión). Hemos activado la <strong>Garantía Home&Heart</strong> para ayudarte y te proponemos estas alternativas:
             </p>`
         : `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
               Hola ${clienteNombre}, tu proveedor ha cancelado esta reserva. Lo sentimos mucho. Hemos activado la <strong>Garantía Home&Heart</strong>: no hemos encontrado alternativas disponibles para tus fechas en este momento.
             </p>
             <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
-              Recibirás el <strong>reembolso del 100&nbsp;%</strong> de lo que pagaste por esta reserva (incluidos los gastos de gestión). El importe abonado con tarjeta se devolverá a tu método de pago (suele reflejarse en el extracto en unos días).
+              Recuperarás el <strong>100&nbsp;%</strong> de lo que pagaste por esta reserva (incluidos los gastos de gestión): la parte de tarjeta vuelve a tu método de pago (suele verse en el extracto en unos días) y el crédito Home&amp;Heart usado en la reserva se restaura en tu saldo.
             </p>`;
 
       const footerHtml = tieneAlternativas
