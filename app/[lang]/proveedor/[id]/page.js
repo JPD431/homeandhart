@@ -852,15 +852,16 @@ export default async function ProveedorPage({ params }) {
               color: #aaa !important;
               line-height: 1.4 !important;
             }
-            .proveedor-reportar-wrap p {
+            .proveedor-reportar-wrap > p {
               margin-top: 4px !important;
               text-align: right !important;
-              font-size: 10px !important;
-              color: #bbb !important;
+              font-size: 14px !important;
+              color: #4a4a4a !important;
             }
-            .proveedor-reportar-wrap button {
-              color: #bbb !important;
-              font-size: 10px !important;
+            .proveedor-reportar-wrap > p > button.reportar-perfil-trigger {
+              color: #1d4f91 !important;
+              font-size: 14px !important;
+              text-decoration: underline !important;
             }
           `,
         }}

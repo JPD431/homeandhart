@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { BRAND } from "@/app/components/brand";
-import { MOTIVOS_INCIDENCIA_RESERVA } from "@/app/lib/booking-incidencia";
+import { MOTIVO_INCIDENCIA_MAX_LEN } from "@/app/lib/booking-incidencia";
+import { useLang } from "@/app/lib/LangContext";
+import { useTranslation } from "@/app/lib/i18n";
 
 const inputClass =
   "w-full rounded-lg border px-3 py-2 text-sm text-[#1a1a1a] outline-none focus:ring-2 focus:ring-[#1d4f91]/30";
@@ -13,9 +15,12 @@ export default function ReportarIncidenciaForm({
   buttonLabel = "Reportar incidencia",
   compact = false,
 }) {
+  const { lang } = useLang();
+  const t = useTranslation(lang);
   const [open, setOpen] = useState(false);
-  const [motivo, setMotivo] = useState(MOTIVOS_INCIDENCIA_RESERVA[0]);
+  const [motivo, setMotivo] = useState("");
   const [comentario, setComentario] = useState("");
+  const [declaracion, setDeclaracion] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
@@ -50,8 +55,22 @@ export default function ReportarIncidenciaForm({
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (!motivo.trim()) {
+      setError(
+        t?.declaraciones?.motivoRequerido ||
+          "Indica el motivo de la incidencia.",
+      );
+      return;
+    }
     if (!comentario.trim()) {
       setError("Describe el problema antes de enviar.");
+      return;
+    }
+    if (!declaracion) {
+      setError(
+        t?.declaraciones?.requerida ||
+          "Debes marcar la declaración obligatoria antes de enviar.",
+      );
       return;
     }
 
@@ -61,7 +80,12 @@ export default function ReportarIncidenciaForm({
     const res = await fetch("/api/bookings/reportar-incidencia", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bookingId, motivo, comentario: comentario.trim() }),
+      body: JSON.stringify({
+        bookingId,
+        motivo: motivo.trim(),
+        comentario: comentario.trim(),
+        declaracion_incidencia: true,
+      }),
     });
 
     const data = await res.json().catch(() => ({}));
@@ -77,6 +101,12 @@ export default function ReportarIncidenciaForm({
     onSuccess?.();
   }
 
+  const canSubmit =
+    Boolean(motivo.trim()) &&
+    Boolean(comentario.trim()) &&
+    declaracion &&
+    !submitting;
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -84,28 +114,36 @@ export default function ReportarIncidenciaForm({
       style={{ borderColor: BRAND.border, backgroundColor: "#f7f5f2" }}
     >
       <p className="text-sm font-semibold text-[#1a1a1a]">Reportar incidencia</p>
-      <p className="mt-1 text-xs text-[#666]">
+      <p className="mt-1 text-[13px] font-normal not-italic text-[#4a4a4a]">
         Cuéntanos qué ha ocurrido con el servicio. El pago quedará retenido hasta
         resolver la incidencia y nuestro equipo lo revisará.
       </p>
 
       <div className="mt-3">
-        <label htmlFor={`incidencia-motivo-${bookingId}`} className="mb-1 block text-xs font-medium text-[#444]">
-          Motivo
+        <label
+          htmlFor={`incidencia-motivo-${bookingId}`}
+          className="mb-1 block text-xs font-medium text-[#444]"
+        >
+          {t?.declaraciones?.motivoLabel || "Motivo:"}
         </label>
-        <select
+        <input
           id={`incidencia-motivo-${bookingId}`}
+          type="text"
           value={motivo}
+          maxLength={MOTIVO_INCIDENCIA_MAX_LEN}
           onChange={(e) => setMotivo(e.target.value)}
+          placeholder={
+            t?.declaraciones?.motivoAyuda ||
+            "Resume en pocas palabras qué ha pasado"
+          }
           className={inputClass}
           style={{ borderColor: BRAND.border }}
-        >
-          {MOTIVOS_INCIDENCIA_RESERVA.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
+          required
+        />
+        <p className="mt-1 text-[13px] font-normal not-italic text-[#4a4a4a]">
+          {t?.declaraciones?.motivoAyuda ||
+            "Resume en pocas palabras qué ha pasado"}
+        </p>
       </div>
 
       <div className="mt-3">
@@ -124,6 +162,23 @@ export default function ReportarIncidenciaForm({
         />
       </div>
 
+      <label
+        htmlFor={`incidencia-declaracion-${bookingId}`}
+        className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-[#444]"
+      >
+        <input
+          id={`incidencia-declaracion-${bookingId}`}
+          type="checkbox"
+          checked={declaracion}
+          onChange={(e) => setDeclaracion(e.target.checked)}
+          className="mt-0.5 h-4 w-4 shrink-0"
+        />
+        <span>
+          {t?.declaraciones?.incidencia ||
+            "Declaro que lo que cuento es veraz y que puedo aportar pruebas si me las piden."}
+        </span>
+      </label>
+
       {error && (
         <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
       )}
@@ -131,7 +186,7 @@ export default function ReportarIncidenciaForm({
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="submit"
-          disabled={submitting || !comentario.trim()}
+          disabled={!canSubmit}
           className="rounded-lg bg-[#c47d1a] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {submitting ? "Enviando…" : "Enviar reporte"}
@@ -142,6 +197,8 @@ export default function ReportarIncidenciaForm({
           onClick={() => {
             setOpen(false);
             setError("");
+            setMotivo("");
+            setDeclaracion(false);
           }}
           className="rounded-lg border px-4 py-2 text-sm font-semibold text-[#666] transition-colors hover:bg-white disabled:opacity-60"
           style={{ borderColor: BRAND.border }}

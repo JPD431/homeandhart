@@ -1,20 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { BRAND } from "@/app/components/brand";
 import { MOTIVOS_REPORTE_PERFIL } from "@/app/lib/report-severity";
-
-// -- CREATE TABLE reports (
-// --   id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
-// --   reporter_id uuid REFERENCES profiles(id),
-// --   reported_id uuid REFERENCES profiles(id),
-// --   booking_id uuid REFERENCES bookings(id),
-// --   tipo text CHECK (tipo IN ('proveedor', 'cliente', 'servicio')),
-// --   motivo text NOT NULL,
-// --   descripcion text,
-// --   estado text DEFAULT 'pendiente',
-// --   created_at timestamp with time zone DEFAULT now()
-// -- );
+import { useLang } from "@/app/lib/LangContext";
+import { useTranslation } from "@/app/lib/i18n";
 
 const MOTIVOS = MOTIVOS_REPORTE_PERFIL;
 
@@ -31,27 +22,47 @@ export default function ReportarModal({
   fechaInicio = null,
   fechaFin = null,
 }) {
-  const [motivo, setMotivo] = useState(MOTIVOS[0]);
+  const { lang } = useLang();
+  const t = useTranslation(lang);
+  const [motivo, setMotivo] = useState("");
   const [descripcion, setDescripcion] = useState("");
+  const [declaracion, setDeclaracion] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
-    setMotivo(MOTIVOS[0]);
+    setMotivo("");
     setDescripcion("");
+    setDeclaracion(false);
     setSubmitting(false);
     setError("");
     setSuccess(false);
   }, [open]);
 
-  if (!open) return null;
-
   async function handleSubmit(e) {
     e.preventDefault();
+    if (!motivo) {
+      setError(
+        t?.declaraciones?.eligeMotivo || "Elige un motivo…",
+      );
+      return;
+    }
     if (!descripcion.trim()) {
       setError("Describe el problema antes de enviar.");
+      return;
+    }
+    if (!declaracion) {
+      setError(
+        t?.declaraciones?.requerida ||
+          "Debes marcar la declaración obligatoria antes de enviar.",
+      );
       return;
     }
 
@@ -71,6 +82,7 @@ export default function ReportarModal({
           descripcion: descripcion.trim(),
           fecha_inicio: fechaInicio || null,
           fecha_fin: fechaFin || null,
+          declaracion_reporte: true,
         }),
       });
       const payload = await res.json().catch(() => ({}));
@@ -91,7 +103,15 @@ export default function ReportarModal({
     onClose();
   }
 
-  return (
+  const canSubmit =
+    Boolean(motivo) &&
+    Boolean(descripcion.trim()) &&
+    declaracion &&
+    !submitting;
+
+  if (!open || !mounted) return null;
+
+  const modal = (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
       <div
         className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-lg"
@@ -107,8 +127,12 @@ export default function ReportarModal({
             <button
               type="button"
               onClick={handleClose}
-              className="mt-6 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-              style={{ backgroundColor: BRAND.primary }}
+              className="mt-6 rounded-xl px-5 py-2.5 text-sm font-semibold text-white no-underline transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: BRAND.primary,
+                color: "#fff",
+                textDecoration: "none",
+              }}
             >
               Cerrar
             </button>
@@ -132,10 +156,14 @@ export default function ReportarModal({
               <select
                 id="report-motivo"
                 value={motivo}
+                required
                 onChange={(e) => setMotivo(e.target.value)}
                 className={inputClass}
                 style={{ borderColor: BRAND.border }}
               >
+                <option value="">
+                  {t?.declaraciones?.eligeMotivo || "Elige un motivo…"}
+                </option>
                 {MOTIVOS.map((option) => (
                   <option key={option} value={option}>
                     {option}
@@ -163,6 +191,23 @@ export default function ReportarModal({
               />
             </div>
 
+            <label
+              htmlFor="report-declaracion"
+              className="mt-4 flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-[#444]"
+            >
+              <input
+                id="report-declaracion"
+                type="checkbox"
+                checked={declaracion}
+                onChange={(e) => setDeclaracion(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0"
+              />
+              <span>
+                {t?.declaraciones?.reporte ||
+                  "Declaro que presento este reporte de buena fe."}
+              </span>
+            </label>
+
             {error && (
               <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
                 {error}
@@ -174,15 +219,25 @@ export default function ReportarModal({
                 type="button"
                 disabled={submitting}
                 onClick={handleClose}
-                className="rounded-xl border px-4 py-2.5 text-sm font-semibold text-[#666] transition-colors hover:bg-[#f7f5f2] disabled:opacity-60"
-                style={{ borderColor: BRAND.border }}
+                className="rounded-xl border px-4 py-2.5 text-sm font-semibold text-[#666] no-underline transition-colors hover:bg-[#f7f5f2] disabled:opacity-60"
+                style={{
+                  borderColor: BRAND.border,
+                  color: "#666",
+                  textDecoration: "none",
+                  backgroundColor: "#fff",
+                }}
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                disabled={submitting || !descripcion.trim()}
-                className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={!canSubmit}
+                className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white no-underline transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                style={{
+                  color: "#fff",
+                  textDecoration: "none",
+                  backgroundColor: "#dc2626",
+                }}
               >
                 {submitting ? "Enviando…" : "Enviar reporte"}
               </button>
@@ -192,4 +247,6 @@ export default function ReportarModal({
       </div>
     </div>
   );
+
+  return createPortal(modal, document.body);
 }

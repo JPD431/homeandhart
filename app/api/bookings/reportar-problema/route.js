@@ -7,6 +7,11 @@ import {
 import {
   registrarIncidenciaReserva,
 } from "@/app/lib/booking-incidencia";
+import {
+  DECLARACION_CONSENT_TYPES,
+  validateAndRecordDeclaracionConsent,
+} from "@/app/lib/declaracion-consents";
+import { getClientIp } from "@/app/lib/rate-limit";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -25,7 +30,9 @@ export async function POST(request) {
     return NextResponse.json({ error: "Body inválido" }, { status: 400 });
   }
 
-  const { bookingId, token, comentario } = body ?? {};
+  const { bookingId, token, comentario, motivo } = body ?? {};
+  const declaracion =
+    body?.declaracion_incidencia ?? body?.declaracionIncidencia;
 
   if (!bookingId || !token) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -68,7 +75,28 @@ export async function POST(request) {
   }
 
   const service = booking.services ?? {};
-  const motivo = "Incidencia reportada tras el servicio (email)";
+
+  const consentResult = await validateAndRecordDeclaracionConsent(
+    supabaseAdmin,
+    {
+      userId: booking.cliente_id,
+      documentType: DECLARACION_CONSENT_TYPES.incidencia,
+      declared: declaracion,
+      bookingId: booking.id,
+      ipAddress: getClientIp(request),
+      source: "api",
+    },
+  );
+  if (!consentResult.ok) {
+    return NextResponse.json(
+      {
+        error: consentResult.error,
+        code: consentResult.code,
+        missing: consentResult.missing,
+      },
+      { status: consentResult.status || 400 },
+    );
+  }
 
   const result = await registrarIncidenciaReserva(supabaseAdmin, {
     booking,

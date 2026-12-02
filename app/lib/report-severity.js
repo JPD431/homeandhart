@@ -28,13 +28,39 @@ const GRAVES_SET = new Set(MOTIVOS_GRAVES);
 
 /**
  * ¿El motivo está catalogado como grave?
- * "Otro" y motivos desconocidos → false (no auto-suspender).
+ * "Otro", motivos desconocidos y texto libre de incidencias → false
+ * (gravedad normal; revisión manual; no auto-suspender).
  * @param {string | null | undefined} motivo
  * @returns {boolean}
  */
 export function isMotivoGrave(motivo) {
   if (typeof motivo !== "string") return false;
   return GRAVES_SET.has(motivo.trim());
+}
+
+/**
+ * Valida el motivo del modal "Reportar perfil" (catálogo cerrado).
+ * Vacío o desconocido → rechazo.
+ * @param {unknown} motivo
+ * @returns {{ ok: true, motivo: string } | { ok: false, error: string, status: number }}
+ */
+export function normalizeMotivoReportePerfil(motivo) {
+  if (typeof motivo !== "string" || !motivo.trim()) {
+    return {
+      ok: false,
+      error: "Elige un motivo.",
+      status: 400,
+    };
+  }
+  const trimmed = motivo.trim();
+  if (!MOTIVOS_REPORTE_PERFIL.includes(trimmed)) {
+    return {
+      ok: false,
+      error: "Motivo no válido",
+      status: 400,
+    };
+  }
+  return { ok: true, motivo: trimmed };
 }
 
 /**
@@ -53,7 +79,8 @@ export const MOTIVOS_REPORTE_PERFIL = Object.freeze([
 ]);
 
 /**
- * Motivos del formulario de incidencia de reserva (orden UI).
+ * @deprecated La incidencia usa motivo en texto libre (normalizeMotivoIncidencia).
+ * Conservado solo por compatibilidad con imports antiguos.
  */
 export const MOTIVOS_INCIDENCIA_RESERVA = Object.freeze([
   "Riesgo o seguridad del menor",

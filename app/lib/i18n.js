@@ -12,6 +12,22 @@ export const translations = {
       texto404: "Puede que el enlace esté mal o que el contenido ya no esté disponible. Te ayudamos a encontrar lo que buscas.",
       buscarServicios: "Buscar servicios",
     },
+    declaraciones: {
+      incidencia:
+        "Declaro que lo que cuento es veraz y que puedo aportar pruebas si me las piden.",
+      reporte: "Declaro que presento este reporte de buena fe.",
+      resena:
+        "Declaro que esta reseña se basa en mi experiencia real con este servicio.",
+      requerida: "Debes marcar la declaración obligatoria antes de enviar.",
+      avisoMensajeLibre:
+        "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio.",
+      reportarBtn: "Reportar",
+      reportarPrefijo: "¿Algo va mal?",
+      motivoLabel: "Motivo:",
+      motivoAyuda: "Resume en pocas palabras qué ha pasado",
+      motivoRequerido: "Indica el motivo de la incidencia.",
+      eligeMotivo: "Elige un motivo…",
+    },
     cookieBanner: {
       titulo: "Tu privacidad, tu elección",
       texto:
@@ -1769,6 +1785,22 @@ export const translations = {
       titulo404: "This page doesn't exist",
       texto404: "The link may be wrong or the content may no longer be available. Let us help you find what you need.",
       buscarServicios: "Search services",
+    },
+    declaraciones: {
+      incidencia:
+        "I declare that what I describe is truthful and that I can provide evidence if asked.",
+      reporte: "I declare that I am submitting this report in good faith.",
+      resena:
+        "I declare that this review is based on my real experience with this service.",
+      requerida: "You must tick the required declaration before submitting.",
+      avisoMensajeLibre:
+        "Do not include health data or other people's personal data unless essential for the service.",
+      reportarBtn: "Report",
+      reportarPrefijo: "Something wrong?",
+      motivoLabel: "Reason:",
+      motivoAyuda: "Summarise in a few words what happened",
+      motivoRequerido: "Please enter the reason for the incident.",
+      eligeMotivo: "Choose a reason…",
     },
     cookieBanner: {
       titulo: "Your privacy, your choice",

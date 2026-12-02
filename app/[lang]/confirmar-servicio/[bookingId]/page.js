@@ -15,7 +15,9 @@ export default function ConfirmarServicioPage() {
   const token = searchParams.get("token");
   const router = useRouter();
   const [estado, setEstado] = useState("cargando");
+  const [motivo, setMotivo] = useState("");
   const [comentario, setComentario] = useState("");
+  const [declaracion, setDeclaracion] = useState(false);
 
   useEffect(() => {
     if (!token) {
@@ -51,6 +53,7 @@ export default function ConfirmarServicioPage() {
   }
 
   async function reportarProblema() {
+    if (!declaracion || !motivo.trim() || !comentario.trim()) return;
     try {
       const res = await fetch("/api/bookings/reportar-problema", {
         method: "POST",
@@ -58,7 +61,9 @@ export default function ConfirmarServicioPage() {
         body: JSON.stringify({
           bookingId,
           token,
+          motivo: motivo.trim(),
           comentario,
+          declaracion_incidencia: true,
         }),
       });
 
@@ -165,6 +170,51 @@ export default function ConfirmarServicioPage() {
             <p style={{ fontSize: 13, color: "#6b6b6b", marginBottom: 16 }}>
               {tc.equipoContactara}
             </p>
+            <label
+              htmlFor="motivo-incidencia-email"
+              style={{
+                display: "block",
+                textAlign: "left",
+                fontSize: 12,
+                fontWeight: 600,
+                color: "#444",
+                marginBottom: 6,
+              }}
+            >
+              {t?.declaraciones?.motivoLabel || "Motivo:"}
+            </label>
+            <input
+              id="motivo-incidencia-email"
+              type="text"
+              value={motivo}
+              maxLength={120}
+              onChange={(e) => setMotivo(e.target.value)}
+              placeholder={
+                t?.declaraciones?.motivoAyuda ||
+                "Resume en pocas palabras qué ha pasado"
+              }
+              style={{
+                width: "100%",
+                padding: 12,
+                borderRadius: 8,
+                border: "1px solid #e8e4de",
+                fontSize: 13,
+                marginBottom: 6,
+              }}
+            />
+            <p
+              style={{
+                textAlign: "left",
+                fontSize: 13,
+                fontWeight: 400,
+                fontStyle: "normal",
+                color: "#4a4a4a",
+                marginBottom: 12,
+              }}
+            >
+              {t?.declaraciones?.motivoAyuda ||
+                "Resume en pocas palabras qué ha pasado"}
+            </p>
             <textarea
               value={comentario}
               onChange={(e) => setComentario(e.target.value)}
@@ -176,11 +226,39 @@ export default function ConfirmarServicioPage() {
                 borderRadius: 8,
                 border: "1px solid #e8e4de",
                 fontSize: 13,
-                marginBottom: 16,
+                marginBottom: 12,
               }}
             />
+            <label
+              htmlFor="declaracion-incidencia-email"
+              style={{
+                display: "flex",
+                gap: 8,
+                alignItems: "flex-start",
+                textAlign: "left",
+                fontSize: 12,
+                color: "#444",
+                marginBottom: 16,
+                cursor: "pointer",
+              }}
+            >
+              <input
+                id="declaracion-incidencia-email"
+                type="checkbox"
+                checked={declaracion}
+                onChange={(e) => setDeclaracion(e.target.checked)}
+                style={{ marginTop: 2 }}
+              />
+              <span>
+                {t?.declaraciones?.incidencia ||
+                  "Declaro que lo que cuento es veraz y que puedo aportar pruebas si me las piden."}
+              </span>
+            </label>
             <button
               onClick={reportarProblema}
+              disabled={
+                !declaracion || !comentario.trim() || !motivo.trim()
+              }
               style={{
                 width: "100%",
                 background: "#c47d1a",
@@ -189,7 +267,14 @@ export default function ConfirmarServicioPage() {
                 padding: "12px 24px",
                 borderRadius: 6,
                 fontSize: 14,
-                cursor: "pointer",
+                cursor:
+                  !declaracion || !comentario.trim() || !motivo.trim()
+                    ? "not-allowed"
+                    : "pointer",
+                opacity:
+                  !declaracion || !comentario.trim() || !motivo.trim()
+                    ? 0.5
+                    : 1,
               }}
             >
               {tc.enviarReporte}
