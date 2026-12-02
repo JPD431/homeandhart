@@ -205,8 +205,10 @@ export default function ConfirmarServicioPage() {
             <p
               style={{
                 textAlign: "left",
-                fontSize: 11,
-                color: "#888",
+                fontSize: 13,
+                fontWeight: 400,
+                fontStyle: "normal",
+                color: "#4a4a4a",
                 marginBottom: 12,
               }}
             >

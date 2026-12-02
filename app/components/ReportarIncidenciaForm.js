@@ -114,7 +114,7 @@ export default function ReportarIncidenciaForm({
       style={{ borderColor: BRAND.border, backgroundColor: "#f7f5f2" }}
     >
       <p className="text-sm font-semibold text-[#1a1a1a]">Reportar incidencia</p>
-      <p className="mt-1 text-xs text-[#666]">
+      <p className="mt-1 text-[13px] font-normal not-italic text-[#4a4a4a]">
         Cuéntanos qué ha ocurrido con el servicio. El pago quedará retenido hasta
         resolver la incidencia y nuestro equipo lo revisará.
       </p>
@@ -140,7 +140,7 @@ export default function ReportarIncidenciaForm({
           style={{ borderColor: BRAND.border }}
           required
         />
-        <p className="mt-1 text-[11px] text-[#888]">
+        <p className="mt-1 text-[13px] font-normal not-italic text-[#4a4a4a]">
           {t?.declaraciones?.motivoAyuda ||
             "Resume en pocas palabras qué ha pasado"}
         </p>
