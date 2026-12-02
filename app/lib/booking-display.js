@@ -10,6 +10,11 @@ import {
   getEstanciaUnit,
 } from "@/app/lib/pricing-reserva";
 import { puedeReportarIncidencia } from "@/app/lib/booking-incidencia";
+import {
+  getClientCommissionForCancelAviso,
+  shouldRetainClientCommission,
+} from "@/app/lib/cancelacion-cliente-reparto";
+import { hoursUntilBookingStart } from "@/app/lib/penalizacion-cancel-proveedor";
 
 /**
  * Catálogo central de estados: etiqueta humana, color y significado.
@@ -487,14 +492,31 @@ export function getBookingDateRangeLabel(booking) {
 }
 
 /**
- * ¿Se retuvo la comisión de cliente al cancelar? (reembolso < pct × total).
+ * ¿Se retuvo la comisión de cliente al cancelar?
+ * No aplica si la comisión cliente de la reserva es 0 €.
  */
 export function wasClientCommissionRetainedOnCancel(booking) {
-  const total = Number(booking?.precio_total) || 0;
-  const base = getBookingPrecioBase(booking);
-  const comision = roundMoney(Math.max(0, total - base));
+  const comision = getClientCommissionForCancelAviso(booking);
   if (comision <= 0) return false;
   if (booking?.reembolso_cliente_total == null) return false;
+
+  // Si conocemos la antelación al cancelar, exige ≤ 7 días.
+  // cancelado_at puede faltar en filas antiguas → seguir con comparación de importes.
+  if (booking.cancelado_at && (booking.fecha_inicio || booking.hora)) {
+    const hoursAtCancel = hoursUntilBookingStart(
+      booking,
+      booking.services?.vertical,
+      new Date(booking.cancelado_at),
+    );
+    if (
+      hoursAtCancel != null &&
+      !shouldRetainClientCommission(hoursAtCancel)
+    ) {
+      return false;
+    }
+  }
+
+  const total = Number(booking?.precio_total) || 0;
   const pct = Number(booking.reembolso_cliente_pct) || 0;
   const expectedFullPool = roundMoney((total * pct) / 100);
   const actual = roundMoney(Number(booking.reembolso_cliente_total) || 0);

@@ -81,7 +81,10 @@ import {
   hoursUntilServiceStart,
   normalizeCancelPolicy,
 } from "@/app/lib/cancelacion-politica";
-import { calcularCancelacionCliente } from "@/app/lib/cancelacion-cliente-reparto";
+import {
+  calcularCancelacionCliente,
+  shouldShowComisionGestionNoDevueltaAviso,
+} from "@/app/lib/cancelacion-cliente-reparto";
 import { formatPenalizacionImporteLabel } from "@/app/lib/penalizacion-cancel-proveedor";
 import {
   EMPTY_CHECKOUT_CONSENTS,
@@ -5093,7 +5096,17 @@ export default function ReservarPage() {
                                         : null,
                                       {
                                         comisionNoDevuelta:
-                                          !!cancelPreviewNow?.retain_full_commission,
+                                          !!cancelPreviewNow &&
+                                          shouldShowComisionGestionNoDevueltaAviso(
+                                            {
+                                              comision_cliente:
+                                                cancelPreviewNow.comision_cliente,
+                                              hoursUntilStart:
+                                                hoursUntilServiceStart(
+                                                  serviceStartAt,
+                                                ),
+                                            },
+                                          ),
                                       },
                                     )
                                   : `Si cancelaras ahora: ${refundPercentNow}% de reembolso`}

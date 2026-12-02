@@ -21,7 +21,10 @@ import {
   formatPenalizacionImporteLabel,
   hoursUntilBookingStart,
 } from "@/app/lib/penalizacion-cancel-proveedor";
-import { calcularCancelacionCliente } from "@/app/lib/cancelacion-cliente-reparto";
+import {
+  calcularCancelacionCliente,
+  shouldShowComisionGestionNoDevueltaAviso,
+} from "@/app/lib/cancelacion-cliente-reparto";
 import {
   getRefundPercent,
   getServiceStartDateTime,
@@ -470,7 +473,11 @@ export default function HistorialPage() {
     const confirmMsg =
       typeof t.historial.confirmarCancelar === "function"
         ? t.historial.confirmarCancelar(importeLabel, {
-            comisionNoDevuelta: preview.retain_full_commission,
+            comisionNoDevuelta: shouldShowComisionGestionNoDevueltaAviso({
+              booking,
+              vertical,
+              hoursUntilStart: hoursUntilBookingStart(booking, vertical),
+            }),
           })
         : t.historial.confirmarCancelar;
     if (!window.confirm(confirmMsg)) return;
