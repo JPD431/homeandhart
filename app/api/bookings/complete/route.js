@@ -44,6 +44,7 @@ import {
   claimReservaSinComision,
   releaseReservaSinComision,
 } from "@/app/lib/sin-comision-claim";
+import { sinComisionClienteIdempotencyKey } from "@/app/lib/devolver-sin-comision-cancel";
 import { CANCELABLE_PI_STATUSES } from "@/app/lib/stripe-reembolso";
 import {
   COMPLETE_INSERT_SELECT,
@@ -80,10 +81,6 @@ function buildProveedorIngresoEmailFields(booking, proveedorProfile) {
     tasa_comision_proveedor: booking.tasa_comision_proveedor,
     sinComisionProveedor: getReservasSinComisionProveedor(proveedorProfile) > 0,
   };
-}
-
-function sinComisionClienteIdempotencyKey(grupoReserva) {
-  return `sin-comision:cliente:grupo:${grupoReserva}`;
 }
 
 const supabaseAdmin = createServiceClient(

@@ -7,6 +7,7 @@ import { registrarCancelacion } from "@/app/lib/cancelaciones";
 import { buscarAlternativasGarantia } from "@/app/lib/garantia";
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
 import { restaurarCreditoAplicadoCancelProveedor } from "@/app/lib/devolver-credito-cancel-proveedor";
+import { restaurarReservaSinComisionClienteCancel } from "@/app/lib/devolver-sin-comision-cancel";
 import { calcularRepartoIndemnizacion } from "@/app/lib/penalizacion-cancel-proveedor";
 import {
   aplicarReembolsoStripeBooking,
@@ -260,7 +261,7 @@ export async function POST(request) {
   const { data: booking, error: bookingError } = await supabaseAdmin
     .from("bookings")
     .select(
-      "id, service_id, cliente_id, payment_intent_id, estado, precio_total, precio_base, credito_aplicado, cliente_sin_comision, tasa_comision_cliente, tasa_comision_proveedor, fecha_inicio, fecha_fin, hora",
+      "id, service_id, cliente_id, payment_intent_id, estado, precio_total, precio_base, credito_aplicado, cliente_sin_comision, tasa_comision_cliente, tasa_comision_proveedor, fecha_inicio, fecha_fin, hora, grupo_reserva",
     )
     .eq("id", bookingId)
     .maybeSingle();
@@ -349,6 +350,21 @@ export async function POST(request) {
         const reembolso =
           creditResult.reembolso ?? calcularReembolsoTotal(booking);
 
+        let sinComisionRestore = { restored: false, skipped: true };
+        try {
+          sinComisionRestore = await restaurarReservaSinComisionClienteCancel(
+            supabaseAdmin,
+            booking,
+            "[bookings/cancel-proveedor]",
+          );
+        } catch (sinErr) {
+          console.error(
+            "[bookings/cancel-proveedor] Error restaurando cupo sin comisión:",
+            sinErr?.message ?? sinErr,
+            { bookingId },
+          );
+        }
+
         return NextResponse.json({
           success: true,
           already_processed: true,
@@ -362,6 +378,7 @@ export async function POST(request) {
           reembolso_credito: reembolso.credito,
           reembolso_bruto: reembolso.bruto,
           credito_restaurado: creditResult.credito_devuelto,
+          sin_comision_cliente: sinComisionRestore,
           indemnizacion: Number(existingPenalizacion.indemnizacion_total) || 0,
           indemnizacion_total:
             Number(existingPenalizacion.indemnizacion_total) || 0,
@@ -381,6 +398,21 @@ export async function POST(request) {
         { status: 409 },
       );
     }
+  }
+
+  let sinComisionRestore = { restored: false, skipped: true };
+  try {
+    sinComisionRestore = await restaurarReservaSinComisionClienteCancel(
+      supabaseAdmin,
+      booking,
+      "[bookings/cancel-proveedor]",
+    );
+  } catch (sinErr) {
+    console.error(
+      "[bookings/cancel-proveedor] Error restaurando cupo sin comisión:",
+      sinErr?.message ?? sinErr,
+      { bookingId },
+    );
   }
 
   let stripe_ok = true;
@@ -550,6 +582,7 @@ export async function POST(request) {
     reembolso_credito: reembolso.credito,
     reembolso_bruto: reembolso.bruto,
     credito_restaurado: creditResult.credito_devuelto,
+    sin_comision_cliente: sinComisionRestore,
     ...(stripe_error ? { stripe_error } : {}),
     ...(penalizacion_ok
       ? {

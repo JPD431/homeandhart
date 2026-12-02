@@ -22,6 +22,7 @@ import {
 import { notifyBookingEvent } from "@/app/lib/notifications";
 import { registrarCancelacion } from "@/app/lib/cancelaciones";
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
+import { restaurarReservaSinComisionClienteCancel } from "@/app/lib/devolver-sin-comision-cancel";
 
 const supabaseAdmin = createServiceClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -738,6 +739,20 @@ export async function POST(request) {
     if (current?.estado === "cancelada") {
       // Ya cancelada: si el reembolso quedó persistido, no repetir side-effects.
       if (current.reembolso_cliente_pct != null) {
+        let sinComisionRestore = { restored: false, skipped: true };
+        try {
+          sinComisionRestore = await restaurarReservaSinComisionClienteCancel(
+            supabaseAdmin,
+            booking,
+            "[bookings/cancelar-cliente]",
+          );
+        } catch (sinErr) {
+          console.error(
+            "[bookings/cancelar-cliente] Error restaurando cupo sin comisión:",
+            sinErr?.message ?? sinErr,
+            { bookingId },
+          );
+        }
         return NextResponse.json({
           ok: true,
           already_processed: true,
@@ -761,6 +776,7 @@ export async function POST(request) {
                 ? Number(current.compensacion_cancelacion)
                 : null,
           },
+          sin_comision_cliente: sinComisionRestore,
         });
       }
 
@@ -772,6 +788,21 @@ export async function POST(request) {
         { status: 409 },
       );
     }
+  }
+
+  let sinComisionRestore = { restored: false, skipped: true };
+  try {
+    sinComisionRestore = await restaurarReservaSinComisionClienteCancel(
+      supabaseAdmin,
+      booking,
+      "[bookings/cancelar-cliente]",
+    );
+  } catch (sinErr) {
+    console.error(
+      "[bookings/cancelar-cliente] Error restaurando cupo sin comisión:",
+      sinErr?.message ?? sinErr,
+      { bookingId },
+    );
   }
 
   try {
@@ -860,5 +891,6 @@ export async function POST(request) {
     already_processed: !wonClaim,
     reembolso,
     compensacion,
+    sin_comision_cliente: sinComisionRestore,
   });
 }
