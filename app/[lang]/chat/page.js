@@ -1579,6 +1579,10 @@ export default function ChatPage() {
                     {sending ? tc.enviando : tc.enviarBtn}
                   </button>
                 </form>
+                <p className="mt-2 text-[10px] leading-relaxed text-[#888]">
+                  {t?.declaraciones?.avisoMensajeLibre ||
+                    "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio."}
+                </p>
                 {contactNotice ? (
                   <p
                     className="mt-2 text-[11px] leading-relaxed"

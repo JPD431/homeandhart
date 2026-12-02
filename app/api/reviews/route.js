@@ -5,7 +5,11 @@ import {
   canLeaveReview,
   reviewEligibilityMessage,
 } from "@/app/lib/reviews";
-import { enforceRateLimit } from "@/app/lib/rate-limit";
+import { enforceRateLimit, getClientIp } from "@/app/lib/rate-limit";
+import {
+  DECLARACION_CONSENT_TYPES,
+  validateAndRecordDeclaracionConsent,
+} from "@/app/lib/declaracion-consents";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -51,9 +55,32 @@ export async function POST(request) {
   const valoracion = Number(valoracionRaw);
   const comentario =
     typeof body?.comentario === "string" ? body.comentario.trim() : "";
+  const declaracion = body?.declaracion_resena ?? body?.declaracionResena;
 
   if (!bookingId) {
     return NextResponse.json({ error: "Falta booking_id" }, { status: 400 });
+  }
+
+  const consentResult = await validateAndRecordDeclaracionConsent(
+    supabaseAdmin,
+    {
+      userId: user.id,
+      documentType: DECLARACION_CONSENT_TYPES.resena,
+      declared: declaracion,
+      bookingId,
+      ipAddress: getClientIp(request),
+      source: "api",
+    },
+  );
+  if (!consentResult.ok) {
+    return NextResponse.json(
+      {
+        error: consentResult.error,
+        code: consentResult.code,
+        missing: consentResult.missing,
+      },
+      { status: consentResult.status || 400 },
+    );
   }
   if (
     !Number.isInteger(valoracion) ||

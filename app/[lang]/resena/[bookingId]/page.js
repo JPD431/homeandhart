@@ -161,6 +161,7 @@ export default function ResenaPage() {
   const [valoracion, setValoracion] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [comentario, setComentario] = useState("");
+  const [declaracion, setDeclaracion] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -295,6 +296,14 @@ export default function ResenaPage() {
       return;
     }
 
+    if (!declaracion) {
+      setErrorMessage(
+        t.declaraciones?.requerida ||
+          "Debes marcar la declaración obligatoria antes de enviar.",
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -305,6 +314,7 @@ export default function ResenaPage() {
           booking_id: bookingId,
           valoracion,
           comentario: comentario.trim() || undefined,
+          declaracion_resena: true,
         }),
       });
       const payload = await res.json().catch(() => ({}));
@@ -450,6 +460,23 @@ export default function ResenaPage() {
                 />
               </div>
 
+              <label
+                htmlFor="declaracion-resena"
+                className="flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-[#444]"
+              >
+                <input
+                  id="declaracion-resena"
+                  type="checkbox"
+                  checked={declaracion}
+                  onChange={(e) => setDeclaracion(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                />
+                <span>
+                  {t.declaraciones?.resena ||
+                    "Declaro que esta reseña se basa en mi experiencia real con este servicio."}
+                </span>
+              </label>
+
               {successMessage && (
                 <p className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">
                   {successMessage}
@@ -464,7 +491,7 @@ export default function ResenaPage() {
 
               <button
                 type="submit"
-                disabled={submitting || !!successMessage}
+                disabled={submitting || !!successMessage || !declaracion}
                 className="w-full rounded-xl py-3.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                 style={{ backgroundColor: BRAND.primary }}
               >

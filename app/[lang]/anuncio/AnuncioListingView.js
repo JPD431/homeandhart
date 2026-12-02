@@ -4,6 +4,7 @@ import { AnuncioBackLink, AnuncioHeading } from "@/app/[lang]/anuncio/AnuncioHea
 import AnuncioBookingPanel from "@/app/components/AnuncioBookingPanel";
 import AnuncioPreviewBanner from "@/app/components/AnuncioPreviewBanner";
 import AnuncioProveedorBlock from "@/app/components/AnuncioProveedorBlock";
+import ReportarPerfilButton from "@/app/components/ReportarPerfilButton";
 import ServicePhotoGalleryHero from "@/app/components/ServicePhotoGalleryHero";
 import ServiceAnuncioContent from "@/app/components/ServiceAnuncioContent";
 import { SERIF } from "@/app/components/brand";
@@ -108,6 +109,20 @@ export default function AnuncioListingView({
             isOwnerPreview={isOwnerPreview}
           />
         </div>
+
+        {!isOwnerPreview && service.proveedor_id ? (
+          <div className="mt-6 flex justify-center">
+            <ReportarPerfilButton
+              proveedorId={service.proveedor_id}
+              proveedorNombre={
+                [profile?.nombre, profile?.apellido].filter(Boolean).join(" ") ||
+                "Proveedor"
+              }
+              variant="plain"
+              className="text-xs text-[#6b6b6b] underline transition-colors hover:text-[#1d4f91]"
+            />
+          </div>
+        ) : null}
       </main>
     </div>
   );

@@ -2,19 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { BRAND } from "@/app/components/brand";
-import { MOTIVOS_REPORTE_PERFIL } from "@/app/lib/report-severity";
-
-// -- CREATE TABLE reports (
-// --   id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
-// --   reporter_id uuid REFERENCES profiles(id),
-// --   reported_id uuid REFERENCES profiles(id),
-// --   booking_id uuid REFERENCES bookings(id),
-// --   tipo text CHECK (tipo IN ('proveedor', 'cliente', 'servicio')),
-// --   motivo text NOT NULL,
-// --   descripcion text,
-// --   estado text DEFAULT 'pendiente',
-// --   created_at timestamp with time zone DEFAULT now()
-// -- );
+import { MOTIVOS_REPORTE_PERFIL } from "@/app/lib/report-reasons";
+import { useLang } from "@/app/lib/LangContext";
+import { useTranslation } from "@/app/lib/i18n";
 
 const MOTIVOS = MOTIVOS_REPORTE_PERFIL;
 
@@ -31,8 +21,11 @@ export default function ReportarModal({
   fechaInicio = null,
   fechaFin = null,
 }) {
+  const { lang } = useLang();
+  const t = useTranslation(lang);
   const [motivo, setMotivo] = useState(MOTIVOS[0]);
   const [descripcion, setDescripcion] = useState("");
+  const [declaracion, setDeclaracion] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
@@ -41,6 +34,7 @@ export default function ReportarModal({
     if (!open) return;
     setMotivo(MOTIVOS[0]);
     setDescripcion("");
+    setDeclaracion(false);
     setSubmitting(false);
     setError("");
     setSuccess(false);
@@ -52,6 +46,13 @@ export default function ReportarModal({
     e.preventDefault();
     if (!descripcion.trim()) {
       setError("Describe el problema antes de enviar.");
+      return;
+    }
+    if (!declaracion) {
+      setError(
+        t?.declaraciones?.requerida ||
+          "Debes marcar la declaración obligatoria antes de enviar.",
+      );
       return;
     }
 
@@ -71,6 +72,7 @@ export default function ReportarModal({
           descripcion: descripcion.trim(),
           fecha_inicio: fechaInicio || null,
           fecha_fin: fechaFin || null,
+          declaracion_reporte: true,
         }),
       });
       const payload = await res.json().catch(() => ({}));
@@ -90,6 +92,8 @@ export default function ReportarModal({
   function handleClose() {
     onClose();
   }
+
+  const canSubmit = Boolean(descripcion.trim()) && declaracion && !submitting;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
@@ -163,6 +167,23 @@ export default function ReportarModal({
               />
             </div>
 
+            <label
+              htmlFor="report-declaracion"
+              className="mt-4 flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-[#444]"
+            >
+              <input
+                id="report-declaracion"
+                type="checkbox"
+                checked={declaracion}
+                onChange={(e) => setDeclaracion(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0"
+              />
+              <span>
+                {t?.declaraciones?.reporte ||
+                  "Declaro que presento este reporte de buena fe."}
+              </span>
+            </label>
+
             {error && (
               <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
                 {error}
@@ -181,7 +202,7 @@ export default function ReportarModal({
               </button>
               <button
                 type="submit"
-                disabled={submitting || !descripcion.trim()}
+                disabled={!canSubmit}
                 className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? "Enviando…" : "Enviar reporte"}

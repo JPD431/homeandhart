@@ -4949,6 +4949,10 @@ export default function ReservarPage() {
                 className="mt-4 w-full resize-y rounded-lg border px-3 py-2.5 text-[12px] text-[#1a1a1a] outline-none focus:ring-2 focus:ring-[#1d4f91]/20"
                 style={{ borderColor: "#e8e4de" }}
               />
+              <p className="mt-1.5 text-[11px] leading-snug text-[#888]">
+                {t?.declaraciones?.avisoMensajeLibre ||
+                  "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio."}
+              </p>
 
               {precioListo && priceSummary.total > 0 && familiaInfo && (
                 <div

@@ -2,22 +2,47 @@
 
 import { useState } from "react";
 import ReportarModal from "@/app/components/ReportarModal";
+import { useLang } from "@/app/lib/LangContext";
+import { useTranslation } from "@/app/lib/i18n";
 
-export default function ReportarPerfilButton({ proveedorId, proveedorNombre }) {
+export default function ReportarPerfilButton({
+  proveedorId,
+  proveedorNombre,
+  label = null,
+  className = "",
+  variant = "link",
+}) {
+  const { lang } = useLang();
+  const t = useTranslation(lang);
   const [open, setOpen] = useState(false);
+  const buttonLabel =
+    label || t?.declaraciones?.reportarBtn || "Reportar";
 
   return (
     <>
-      <p className="mt-10 text-center text-xs text-[#6b6b6b]">
-        ¿Algo va mal?{" "}
+      {variant === "plain" ? (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="text-[#6b6b6b] underline transition-colors hover:text-[#1d4f91]"
+          className={
+            className ||
+            "text-xs text-[#6b6b6b] underline transition-colors hover:text-[#1d4f91]"
+          }
         >
-          Reportar este perfil
+          {buttonLabel}
         </button>
-      </p>
+      ) : (
+        <p className={`mt-10 text-center text-xs text-[#6b6b6b] ${className}`}>
+          {t?.declaraciones?.reportarPrefijo || "¿Algo va mal?"}{" "}
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="text-[#6b6b6b] underline transition-colors hover:text-[#1d4f91]"
+          >
+            {buttonLabel}
+          </button>
+        </p>
+      )}
 
       <ReportarModal
         open={open}

@@ -16,6 +16,7 @@ export default function ConfirmarServicioPage() {
   const router = useRouter();
   const [estado, setEstado] = useState("cargando");
   const [comentario, setComentario] = useState("");
+  const [declaracion, setDeclaracion] = useState(false);
 
   useEffect(() => {
     if (!token) {
@@ -51,6 +52,7 @@ export default function ConfirmarServicioPage() {
   }
 
   async function reportarProblema() {
+    if (!declaracion) return;
     try {
       const res = await fetch("/api/bookings/reportar-problema", {
         method: "POST",
@@ -59,6 +61,7 @@ export default function ConfirmarServicioPage() {
           bookingId,
           token,
           comentario,
+          declaracion_incidencia: true,
         }),
       });
 
@@ -176,11 +179,37 @@ export default function ConfirmarServicioPage() {
                 borderRadius: 8,
                 border: "1px solid #e8e4de",
                 fontSize: 13,
-                marginBottom: 16,
+                marginBottom: 12,
               }}
             />
+            <label
+              htmlFor="declaracion-incidencia-email"
+              style={{
+                display: "flex",
+                gap: 8,
+                alignItems: "flex-start",
+                textAlign: "left",
+                fontSize: 12,
+                color: "#444",
+                marginBottom: 16,
+                cursor: "pointer",
+              }}
+            >
+              <input
+                id="declaracion-incidencia-email"
+                type="checkbox"
+                checked={declaracion}
+                onChange={(e) => setDeclaracion(e.target.checked)}
+                style={{ marginTop: 2 }}
+              />
+              <span>
+                {t?.declaraciones?.incidencia ||
+                  "Declaro que lo que cuento es veraz y que puedo aportar pruebas si me las piden."}
+              </span>
+            </label>
             <button
               onClick={reportarProblema}
+              disabled={!declaracion || !comentario.trim()}
               style={{
                 width: "100%",
                 background: "#c47d1a",
@@ -189,7 +218,11 @@ export default function ConfirmarServicioPage() {
                 padding: "12px 24px",
                 borderRadius: 6,
                 fontSize: 14,
-                cursor: "pointer",
+                cursor:
+                  !declaracion || !comentario.trim()
+                    ? "not-allowed"
+                    : "pointer",
+                opacity: !declaracion || !comentario.trim() ? 0.5 : 1,
               }}
             >
               {tc.enviarReporte}
