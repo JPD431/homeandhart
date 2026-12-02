@@ -2,16 +2,14 @@ import { createClient as createServiceClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getBookingPrecioBase } from "@/app/lib/ingresos-proveedor";
 import { notifyBookingEvent } from "@/app/lib/notifications";
 import { registrarCancelacion } from "@/app/lib/cancelaciones";
 import { buscarAlternativasGarantia } from "@/app/lib/garantia";
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
+import { calcularRepartoIndemnizacion } from "@/app/lib/penalizacion-cancel-proveedor";
 import {
   aplicarReembolsoStripeBooking,
   calcularReembolsoTotal,
-  devolverCreditoCliente,
-  roundMoney,
 } from "@/app/lib/stripe-reembolso";
 
 const supabaseAdmin = createServiceClient(
@@ -82,53 +80,12 @@ async function handleStripeForCancellation(booking) {
   );
 }
 
-function calcularRepartoIndemnizacion(fechaInicio, booking) {
-  const base_indemnizacion = getBookingPrecioBase(booking);
-
-  let totalRate;
-  let clientRate;
-  let platformRate;
-
-  if (!fechaInicio) {
-    totalRate = 0.5;
-    clientRate = 0.2;
-    platformRate = 0.3;
-  } else {
-    const start = new Date(`${fechaInicio}T12:00:00`);
-    const hoursUntil = (start.getTime() - Date.now()) / (1000 * 60 * 60);
-    if (hoursUntil > 48) {
-      totalRate = 0.2;
-      clientRate = 0.1;
-      platformRate = 0.1;
-    } else {
-      totalRate = 0.5;
-      clientRate = 0.2;
-      platformRate = 0.3;
-    }
-  }
-
-  const indemnizacion_total = roundMoney(base_indemnizacion * totalRate);
-  let parte_cliente = roundMoney(base_indemnizacion * clientRate);
-  let parte_plataforma = roundMoney(base_indemnizacion * platformRate);
-
-  const sumPartes = roundMoney(parte_cliente + parte_plataforma);
-  if (sumPartes !== indemnizacion_total) {
-    parte_plataforma = roundMoney(indemnizacion_total - parte_cliente);
-  }
-
-  return {
-    base_indemnizacion,
-    indemnizacion_total,
-    parte_cliente,
-    parte_plataforma,
-  };
-}
-
 /**
- * Deuda/penalización al proveedor (RPC ledger) + crédito indemnización al cliente (F4 RPC).
+ * Deuda/penalización al proveedor (RPC ledger).
+ * Toda la indemnización es de plataforma (parte_cliente = 0); no se concede crédito al cliente.
  */
-async function aplicarPenalizacionProveedor(proveedorId, booking) {
-  const reparto = calcularRepartoIndemnizacion(booking.fecha_inicio, booking);
+async function aplicarPenalizacionProveedor(proveedorId, booking, vertical) {
+  const reparto = calcularRepartoIndemnizacion(booking, { vertical });
   const {
     base_indemnizacion,
     indemnizacion_total,
@@ -155,33 +112,22 @@ async function aplicarPenalizacionProveedor(proveedorId, booking) {
 
   const result = data && typeof data === "object" ? data : {};
 
-  let credito_cliente_nuevo = null;
-  if (parte_cliente > 0) {
-    await devolverCreditoCliente(
-      supabaseAdmin,
-      booking.cliente_id,
-      parte_cliente,
-      "[bookings/cancel-proveedor]",
-      { idempotencyKey: `credit:cancel-proveedor:${booking.id}` },
-    );
-
-    const { data: clienteProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("credito_disponible")
-      .eq("id", booking.cliente_id)
-      .maybeSingle();
-    credito_cliente_nuevo =
-      clienteProfile?.credito_disponible != null
-        ? roundMoney(clienteProfile.credito_disponible)
-        : null;
-  }
-
   return {
-    base_indemnizacion: Number(result.base_indemnizacion) || base_indemnizacion,
-    indemnizacion_total: Number(result.indemnizacion_total) || indemnizacion_total,
-    parte_cliente: Number(result.parte_cliente) || parte_cliente,
-    parte_plataforma: Number(result.parte_plataforma) || parte_plataforma,
-    credito_cliente_nuevo,
+    base_indemnizacion:
+      result.base_indemnizacion != null
+        ? Number(result.base_indemnizacion)
+        : base_indemnizacion,
+    indemnizacion_total:
+      result.indemnizacion_total != null
+        ? Number(result.indemnizacion_total)
+        : indemnizacion_total,
+    parte_cliente:
+      result.parte_cliente != null ? Number(result.parte_cliente) : parte_cliente,
+    parte_plataforma:
+      result.parte_plataforma != null
+        ? Number(result.parte_plataforma)
+        : parte_plataforma,
+    credito_cliente_nuevo: null,
     nueva_deuda:
       result.nueva_deuda != null ? Number(result.nueva_deuda) : undefined,
     cancelaciones_count: Number(result.cancelaciones_count) || 0,
@@ -278,7 +224,7 @@ export async function POST(request) {
   const { data: booking, error: bookingError } = await supabaseAdmin
     .from("bookings")
     .select(
-      "id, service_id, cliente_id, payment_intent_id, estado, precio_total, precio_base, credito_aplicado, cliente_sin_comision, tasa_comision_cliente, tasa_comision_proveedor, fecha_inicio, fecha_fin",
+      "id, service_id, cliente_id, payment_intent_id, estado, precio_total, precio_base, credito_aplicado, cliente_sin_comision, tasa_comision_cliente, tasa_comision_proveedor, fecha_inicio, fecha_fin, hora",
     )
     .eq("id", bookingId)
     .maybeSingle();
@@ -457,6 +403,7 @@ export async function POST(request) {
     penalizacionData = await aplicarPenalizacionProveedor(
       service.proveedor_id,
       booking,
+      service.vertical,
     );
   } catch (err) {
     penalizacion_ok = false;

@@ -1,0 +1,149 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  PENALIZACION_MIN_EUR,
+  PENALIZACION_RATE_EARLY,
+  PENALIZACION_RATE_LATE,
+  calcularRepartoIndemnizacion,
+} from "@/app/lib/penalizacion-cancel-proveedor";
+
+describe("calcularRepartoIndemnizacion", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("más de 48 h con base 100 € → 10 €", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 1, 12, 0, 0));
+    const reparto = calcularRepartoIndemnizacion(
+      {
+        precio_base: 100,
+        precio_total: 111,
+        tasa_comision_cliente: 0.11,
+        fecha_inicio: "2026-06-10",
+        hora: null,
+      },
+      { vertical: "alojamiento" },
+    );
+    expect(reparto.rate).toBe(PENALIZACION_RATE_EARLY);
+    expect(reparto.indemnizacion_total).toBe(10);
+    expect(reparto.parte_cliente).toBe(0);
+    expect(reparto.parte_plataforma).toBe(10);
+  });
+
+  it("más de 48 h con base 20 € → mínimo 5 €", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 1, 12, 0, 0));
+    const reparto = calcularRepartoIndemnizacion(
+      {
+        precio_base: 20,
+        precio_total: 20,
+        tasa_comision_cliente: 0,
+        fecha_inicio: "2026-06-10",
+      },
+      { vertical: "alojamiento" },
+    );
+    expect(reparto.indemnizacion_total).toBe(PENALIZACION_MIN_EUR);
+    expect(reparto.parte_cliente).toBe(0);
+    expect(reparto.parte_plataforma).toBe(5);
+  });
+
+  it("menos de 48 h con base 100 € → 25 €", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 9, 12, 0, 0));
+    const reparto = calcularRepartoIndemnizacion(
+      {
+        precio_base: 100,
+        precio_total: 114,
+        tasa_comision_cliente: 0.14,
+        fecha_inicio: "2026-06-10",
+      },
+      { vertical: "alojamiento" },
+    );
+    expect(reparto.rate).toBe(PENALIZACION_RATE_LATE);
+    expect(reparto.indemnizacion_total).toBe(25);
+    expect(reparto.parte_cliente).toBe(0);
+    expect(reparto.parte_plataforma).toBe(25);
+  });
+
+  it("menos de 48 h con base 10 € → mínimo 5 €", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 9, 18, 0, 0));
+    const reparto = calcularRepartoIndemnizacion(
+      {
+        precio_base: 10,
+        precio_total: 11,
+        tasa_comision_cliente: 0.1,
+        fecha_inicio: "2026-06-10",
+        hora: "10:00",
+      },
+      { vertical: "ninos" },
+    );
+    expect(reparto.rate).toBe(PENALIZACION_RATE_LATE);
+    expect(reparto.indemnizacion_total).toBe(PENALIZACION_MIN_EUR);
+    expect(reparto.parte_cliente).toBe(0);
+    expect(reparto.parte_plataforma).toBe(5);
+  });
+
+  it("sin fecha de inicio → 25 % (o mínimo) y parte_cliente 0", () => {
+    const reparto = calcularRepartoIndemnizacion(
+      { precio_base: 100, precio_total: 100, tasa_comision_cliente: 0 },
+      { vertical: "alojamiento" },
+    );
+    expect(reparto.rate).toBe(PENALIZACION_RATE_LATE);
+    expect(reparto.indemnizacion_total).toBe(25);
+    expect(reparto.parte_cliente).toBe(0);
+    expect(reparto.parte_plataforma).toBe(reparto.indemnizacion_total);
+  });
+
+  it("niñera usa hora real (getServiceStartDateTime), no 12:00 fijas", () => {
+    vi.useFakeTimers();
+    // 10:00 del día anterior → 26 h hasta las 12:00, pero 24 h hasta las 10:00
+    vi.setSystemTime(new Date(2026, 5, 9, 10, 0, 0));
+    const conHora = calcularRepartoIndemnizacion(
+      {
+        precio_base: 100,
+        precio_total: 111,
+        tasa_comision_cliente: 0.11,
+        fecha_inicio: "2026-06-10",
+        hora: "10:00",
+      },
+      { vertical: "ninos" },
+    );
+    expect(conHora.hours_until).toBe(24);
+    expect(conHora.rate).toBe(PENALIZACION_RATE_LATE);
+    expect(conHora.indemnizacion_total).toBe(25);
+
+    // Misma fecha a las 12:00 locales de alojamiento (≥ 48 h desde 1 junio)
+    vi.setSystemTime(new Date(2026, 5, 1, 0, 0, 0));
+    const earlyNinos = calcularRepartoIndemnizacion(
+      {
+        precio_base: 100,
+        precio_total: 111,
+        tasa_comision_cliente: 0.11,
+        fecha_inicio: "2026-06-10",
+        hora: "18:00",
+      },
+      { vertical: "ninos" },
+    );
+    expect(earlyNinos.hours_until).toBeGreaterThanOrEqual(48);
+    expect(earlyNinos.rate).toBe(PENALIZACION_RATE_EARLY);
+    expect(earlyNinos.indemnizacion_total).toBe(10);
+  });
+
+  it("nunca supera la base (base < mínimo)", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 9, 12, 0, 0));
+    const reparto = calcularRepartoIndemnizacion(
+      {
+        precio_base: 3,
+        precio_total: 3,
+        tasa_comision_cliente: 0,
+        fecha_inicio: "2026-06-10",
+      },
+      { vertical: "alojamiento" },
+    );
+    expect(reparto.indemnizacion_total).toBe(3);
+    expect(reparto.parte_cliente).toBe(0);
+    expect(reparto.parte_plataforma).toBe(3);
+  });
+});

@@ -123,9 +123,9 @@ const BOOKING_STATUS_CATALOG = {
     bg: "#fee2e2",
     color: "#dc2626",
     descriptionCliente:
-      "El proveedor canceló la reserva. Busca otra opción o contacta con soporte si lo necesitas.",
+      "El proveedor canceló la reserva. Recibes el reembolso del 100 % de lo pagado (incluido gastos de gestión). Busca otra opción o contacta con soporte si lo necesitas.",
     descriptionProveedor:
-      "Cancelaste esta reserva. El cliente recibe el reembolso según la política.",
+      "Cancelaste esta reserva. El cliente recibe el reembolso del 100 %. La penalización se descuenta de tus próximos pagos.",
     labelProveedor: "Cancelada por ti",
     actionsCliente: ["ver_detalle", "buscar"],
     actionsProveedor: ["ver_detalle"],

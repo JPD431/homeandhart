@@ -2137,13 +2137,13 @@ export async function dispatchPlatformEmail(payload = {}) {
 
       const introHtml = tieneAlternativas
         ? `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
-              Hola ${clienteNombre}, tu proveedor ha cancelado esta reserva. Hemos activado la <strong>Garantía Home&Heart</strong> para ayudarte y te proponemos estas alternativas:
+              Hola ${clienteNombre}, tu proveedor ha cancelado esta reserva. Recibirás el <strong>reembolso del 100&nbsp;%</strong> de lo que pagaste (incluidos los gastos de gestión). Hemos activado la <strong>Garantía Home&Heart</strong> para ayudarte y te proponemos estas alternativas:
             </p>`
         : `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
               Hola ${clienteNombre}, tu proveedor ha cancelado esta reserva. Lo sentimos mucho. Hemos activado la <strong>Garantía Home&Heart</strong>: no hemos encontrado alternativas disponibles para tus fechas en este momento.
             </p>
             <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
-              El importe que abonaste con tarjeta se devolverá a tu método de pago (suele reflejarse en el extracto en unos días). Además, hemos añadido un <strong>crédito de indemnización</strong> a tu cuenta Home&amp;Heart para que puedas usarlo en tu próxima reserva.
+              Recibirás el <strong>reembolso del 100&nbsp;%</strong> de lo que pagaste por esta reserva (incluidos los gastos de gestión). El importe abonado con tarjeta se devolverá a tu método de pago (suele reflejarse en el extracto en unos días).
             </p>`;
 
       const footerHtml = tieneAlternativas
