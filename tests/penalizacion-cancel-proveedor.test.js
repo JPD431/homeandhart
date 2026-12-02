@@ -6,7 +6,10 @@ import {
   calcularRepartoIndemnizacion,
   formatPenalizacionImporteLabel,
 } from "@/app/lib/penalizacion-cancel-proveedor";
-import { shouldShowProveedorImporteReserva } from "@/app/lib/booking-display";
+import {
+  shouldShowProveedorImporteReserva,
+  shouldShowProveedorIngresoDetalle,
+} from "@/app/lib/booking-display";
 import { translations } from "@/app/lib/i18n";
 
 describe("calcularRepartoIndemnizacion", () => {
@@ -193,6 +196,40 @@ describe("shouldShowProveedorImporteReserva", () => {
     ).toBe(false);
     expect(shouldShowProveedorImporteReserva({ estado: "incidencia" })).toBe(
       false,
+    );
+  });
+});
+
+describe("shouldShowProveedorIngresoDetalle", () => {
+  it("oculta ingreso en canceladas (cliente o proveedor)", () => {
+    expect(shouldShowProveedorIngresoDetalle({ estado: "confirmada" })).toBe(
+      true,
+    );
+    expect(shouldShowProveedorIngresoDetalle({ estado: "cancelada" })).toBe(
+      false,
+    );
+    expect(
+      shouldShowProveedorIngresoDetalle({ estado: "cancelada_proveedor" }),
+    ).toBe(false);
+    expect(
+      shouldShowProveedorIngresoDetalle({ estado: "cancelada_garantia" }),
+    ).toBe(false);
+  });
+});
+
+describe("i18n penalización en detalle", () => {
+  it("incluye importe o mensaje sin importe", () => {
+    expect(translations.es.reserva.penalizacionAplicada("5,00 €")).toBe(
+      "Penalización aplicada: 5,00 €, que se descontará de tus próximos pagos",
+    );
+    expect(translations.en.reserva.penalizacionAplicada("5.00 €")).toContain(
+      "5.00 €",
+    );
+    expect(translations.es.reserva.penalizacionAplicadaSinImporte).toMatch(
+      /penalización/i,
+    );
+    expect(translations.en.reserva.penalizacionAplicadaSinImporte).toMatch(
+      /penalty/i,
     );
   });
 });

@@ -1338,6 +1338,11 @@ export const translations = {
       baseServicio: "Base del servicio",
       recibes: "Recibes",
       sinComisionProveedor: "🎁 Reserva sin comisión de proveedor",
+      penalizacionTitulo: "Penalización",
+      penalizacionAplicada: (importe) =>
+        `Penalización aplicada: ${importe}, que se descontará de tus próximos pagos`,
+      penalizacionAplicadaSinImporte:
+        "Se aplicó una penalización que se descontará de tus próximos pagos",
       pagoLiberado: "Pago liberado el",
       completadaPagoProveedor: (importe) =>
         `Servicio completado. Tu pago de ${importe} ya está liberado. Lo enviaremos a tu cuenta bancaria: el primer cobro puede tardar entre 7 y 14 días; los siguientes, unos 3 días hábiles. Puedes ver tus cobros en Ver estadísticas, dentro de tu panel de proveedor.`,
@@ -3054,6 +3059,11 @@ export const translations = {
       baseServicio: "Service base",
       recibes: "You receive",
       sinComisionProveedor: "🎁 No-commission booking",
+      penalizacionTitulo: "Penalty",
+      penalizacionAplicada: (importe) =>
+        `Penalty applied: ${importe}, which will be deducted from your future payouts`,
+      penalizacionAplicadaSinImporte:
+        "A penalty was applied and will be deducted from your future payouts",
       pagoLiberado: "Payment released on",
       completadaPagoProveedor: (importe) =>
         `Service completed. Your payment of ${importe} has been released. We will send it to your bank account: the first payout may take 7 to 14 days; later ones about 3 business days. You can see your payouts in View stats, inside your provider panel.`,

@@ -309,6 +309,17 @@ export function isCanceladoEstado(estado) {
 }
 
 /**
+ * ¿Mostrar bloque "Tu ingreso" / "Recibes" en el detalle de reserva (proveedor)?
+ * En canceladas no: ni estimado ni badge sin comisión.
+ */
+export function shouldShowProveedorIngresoDetalle(booking) {
+  const estado = getBookingEstado(booking);
+  if (!estado || isCanceladoEstado(estado)) return false;
+  if (estado === "cancelada_proveedor") return false;
+  return true;
+}
+
+/**
  * Importe de gastos de gestión de una reserva ya creada (€).
  * @param {object | null | undefined} booking
  */

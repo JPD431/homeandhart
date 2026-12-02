@@ -18,6 +18,7 @@ import {
   getCancelRefundBreakdown,
   getClientPriceBreakdown,
   getLugarServicioLabel,
+  shouldShowProveedorIngresoDetalle,
 } from "@/app/lib/booking-display";
 import { getIngresoProveedorFromBooking } from "@/app/lib/ingresos-proveedor";
 import {
@@ -105,6 +106,7 @@ export default function ReservaDetallePage() {
   const [clienteProfile, setClienteProfile] = useState(null);
   const [sinComisionProveedorPerfil, setSinComisionProveedorPerfil] =
     useState(false);
+  const [penalizacionTotal, setPenalizacionTotal] = useState(null);
   const [reviewed, setReviewed] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [completing, setCompleting] = useState(false);
@@ -225,6 +227,25 @@ export default function ReservaDetallePage() {
                 );
               }
 
+              if (row.estado === "cancelada_proveedor") {
+                try {
+                  const penRes = await fetch(
+                    `/api/bookings/penalizacion?bookingId=${encodeURIComponent(bookingId)}`,
+                  );
+                  const penData = await penRes.json().catch(() => ({}));
+                  if (!cancelled) {
+                    const n = Number(penData?.indemnizacion_total);
+                    setPenalizacionTotal(
+                      penRes.ok && Number.isFinite(n) ? n : null,
+                    );
+                  }
+                } catch {
+                  if (!cancelled) setPenalizacionTotal(null);
+                }
+              } else if (!cancelled) {
+                setPenalizacionTotal(null);
+              }
+
               if (canShowProviderContact(row.estado)) {
                 const res = await fetch(
                   `/api/bookings/cliente-contacto?ids=${row.id}`,
@@ -318,6 +339,8 @@ export default function ReservaDetallePage() {
         ...prev,
         estado: data.estado || "cancelada_proveedor",
       }));
+      const pen = Number(data.indemnizacion_total ?? data.indemnizacion);
+      setPenalizacionTotal(Number.isFinite(pen) ? pen : null);
       setSuccessMessage(t.reserva.canceladaOk);
     } else {
       setErrorMessage(data.error || t.reserva.canceladaError);
@@ -477,19 +500,25 @@ export default function ReservaDetallePage() {
   const refundBreakdown = getCancelRefundBreakdown(booking);
   const priceBreakdown = getClientPriceBreakdown(booking, { lang });
   const pendingPago = !booking.pago_liberado_at;
-  const ingresoProveedor =
-    viewerRole === "proveedor" && pendingPago
+  const showProveedorIngreso =
+    viewerRole === "proveedor" && shouldShowProveedorIngresoDetalle(booking);
+  const showProveedorPenalizacion =
+    viewerRole === "proveedor" &&
+    (booking.estado === "cancelada_proveedor" ||
+      getBookingEstado(booking) === "cancelada_proveedor");
+  const ingresoProveedor = showProveedorIngreso
+    ? pendingPago
       ? getIngresoProveedorFromBooking(booking, {
           sinComisionProveedor:
             sinComisionProveedorPerfil ||
             booking.proveedor_sin_comision === true,
         })
-      : getIngresoProveedorFromBooking(booking);
+      : getIngresoProveedorFromBooking(booking)
+    : null;
   const showSinComisionBadge =
-    booking.proveedor_sin_comision === true ||
-    (viewerRole === "proveedor" &&
-      pendingPago &&
-      sinComisionProveedorPerfil);
+    showProveedorIngreso &&
+    (booking.proveedor_sin_comision === true ||
+      (pendingPago && sinComisionProveedorPerfil));
   const statusDescription =
     estado === "completada" &&
     viewerRole === "proveedor" &&
@@ -657,12 +686,8 @@ export default function ReservaDetallePage() {
               )}
             </Section>
 
-            <Section
-              title={
-                viewerRole === "proveedor" ? t.reserva.tuIngreso : t.reserva.precio
-              }
-            >
-              {viewerRole === "cliente" ? (
+            {viewerRole === "cliente" ? (
+              <Section title={t.reserva.precio}>
                 <div className="space-y-1.5 text-sm">
                   {priceBreakdown.lines.map((line) => (
                     <div
@@ -730,7 +755,9 @@ export default function ReservaDetallePage() {
                     </div>
                   )}
                 </div>
-              ) : (
+              </Section>
+            ) : showProveedorIngreso ? (
+              <Section title={t.reserva.tuIngreso}>
                 <div className="space-y-1.5 text-sm">
                   <div className="flex justify-between gap-4 text-[#444]">
                     <span>{t.reserva.baseServicio}</span>
@@ -761,8 +788,22 @@ export default function ReservaDetallePage() {
                     </p>
                   )}
                 </div>
-              )}
-            </Section>
+              </Section>
+            ) : showProveedorPenalizacion ? (
+              <Section title={t.reserva.penalizacionTitulo}>
+                <p
+                  className="text-sm leading-relaxed"
+                  style={{ color: "#b91c1c" }}
+                >
+                  {penalizacionTotal != null &&
+                  Number.isFinite(Number(penalizacionTotal))
+                    ? t.reserva.penalizacionAplicada(
+                        formatPenalizacionImporteLabel(penalizacionTotal, lang),
+                      )
+                    : t.reserva.penalizacionAplicadaSinImporte}
+                </p>
+              </Section>
+            ) : null}
 
             {grupoSiblings.length > 0 && (
               <Section title={t.reserva.reservaAgrupada}>
