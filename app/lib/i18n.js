@@ -365,7 +365,16 @@ export const translations = {
       cancelar: "Cancelar",
       problemaReserva: "Problema con esta reserva",
       ayudaGeneral: "Ayuda general",
-      confirmarCancelar: "¿Seguro que quieres cancelar esta reserva?",
+      confirmarCancelar: (importe, opts = {}) => {
+        let msg = `¿Seguro que quieres cancelar esta reserva? Recuperarás ${importe}.`;
+        if (opts.comisionNoDevuelta) {
+          msg +=
+            " La comisión de gestión no se devuelve por cancelar con menos de 7 días de antelación.";
+        }
+        return msg;
+      },
+      notaComisionNoDevuelta:
+        "La comisión de gestión no se devolvió por cancelar con menos de 7 días de antelación.",
       canceladaOk: "Reserva cancelada correctamente.",
       canceladaError: "No se pudo cancelar la reserva.",
       incidenciaEnviada: "Incidencia enviada. Nuestro equipo la revisará y te contactará.",
@@ -1335,6 +1344,8 @@ export const translations = {
       devolucion: "Devolución:",
       aTuCredito: "a tu crédito",
       pagasFinalmente: "Pagas finalmente:",
+      notaComisionNoDevuelta:
+        "La comisión de gestión no se devolvió por cancelar con menos de 7 días de antelación.",
       baseServicio: "Base del servicio",
       recibes: "Recibes",
       sinComisionProveedor: "🎁 Reserva sin comisión de proveedor",
@@ -1343,6 +1354,11 @@ export const translations = {
         `Penalización aplicada: ${importe}, que se descontará de tus próximos pagos`,
       penalizacionAplicadaSinImporte:
         "Se aplicó una penalización que se descontará de tus próximos pagos",
+      compensacionCancelacionTitulo: "Compensación por cancelación",
+      compensacionCancelacionCliente: (importe) =>
+        `El cliente canceló. Tu compensación: ${importe}.`,
+      compensacionCancelacionSinImporte:
+        "El cliente canceló. No corresponde compensación en esta reserva.",
       pagoLiberado: "Pago liberado el",
       completadaPagoProveedor: (importe) =>
         `Servicio completado. Tu pago de ${importe} ya está liberado. Lo enviaremos a tu cuenta bancaria: el primer cobro puede tardar entre 7 y 14 días; los siguientes, unos 3 días hábiles. Puedes ver tus cobros en Ver estadísticas, dentro de tu panel de proveedor.`,
@@ -1372,7 +1388,14 @@ export const translations = {
       dejarResena: "Deja tu reseña",
       buscarAlternativas: "Buscar alternativas",
       verAnuncio: "Ver anuncio",
-      confirmarCancelarCliente: "¿Seguro que quieres cancelar esta reserva?",
+      confirmarCancelarCliente: (importe, opts = {}) => {
+        let msg = `¿Seguro que quieres cancelar esta reserva? Recuperarás ${importe}.`;
+        if (opts.comisionNoDevuelta) {
+          msg +=
+            " La comisión de gestión no se devuelve por cancelar con menos de 7 días de antelación.";
+        }
+        return msg;
+      },
       confirmarCancelarProveedor: (importe) =>
         `¿Cancelar esta reserva? El cliente recuperará el 100 % (tarjeta y crédito). Se te aplicará una penalización de ${importe} que se descontará de tus próximos pagos.`,
       confirmarCompletar: "¿Confirmas que el servicio se realizó correctamente? Se marcará como completado y se liberará el pago al proveedor.",
@@ -1586,19 +1609,30 @@ export const translations = {
       mensajePlaceholder: (nombre) => `Mensaje para ${nombre} (opcional)...`,
       reservarBajoGrupo: (nombre) => `Reservar bajo el grupo familiar ${nombre}`,
       ofertaActiva: (precio, sufijo) => `Oferta activa: ${precio}€${sufijo}`,
-      siCancelarasAhora: (pct) => `Si cancelaras ahora: ${pct}% de reembolso`,
+      siCancelarasAhora: (pct, importe, opts = {}) => {
+        if (importe != null && importe !== "") {
+          let msg = `Si cancelaras ahora: recuperarías ${importe}`;
+          if (pct != null) msg += ` (${pct}%)`;
+          if (opts.comisionNoDevuelta) {
+            msg +=
+              ". La comisión de gestión no se devuelve con menos de 7 días de antelación";
+          }
+          return msg;
+        }
+        return `Si cancelaras ahora: ${pct}% de reembolso`;
+      },
       cancelFlexibleName: "Flexible",
-      cancelFlexibleDesc: "Cancelación gratuita hasta 24h antes · 50% de reembolso dentro de las 24h previas",
+      cancelFlexibleDesc: "Cancelación gratuita hasta 24h antes · 50% de reembolso dentro de las 24h previas · la comisión de gestión no se devuelve con ≤7 días",
       cancelFlexibleTier0: "Más de 24h antes del inicio",
       cancelFlexibleTier1: "Menos de 24h antes del inicio",
       cancelFlexibleTier2: "Tras el inicio del servicio",
       cancelModeradaName: "Moderada",
-      cancelModeradaDesc: "Cancelación gratuita hasta 3 días antes · 50% entre 3 días y 24h antes",
+      cancelModeradaDesc: "Cancelación gratuita hasta 3 días antes · 50% entre 3 días y 24h antes · la comisión de gestión no se devuelve con ≤7 días",
       cancelModeradaTier0: "Más de 3 días antes del inicio",
       cancelModeradaTier1: "Entre 3 días y 24h antes del inicio",
       cancelModeradaTier2: "Menos de 24h antes o tras el inicio",
       cancelEstrictaName: "Estricta",
-      cancelEstrictaDesc: "Cancelación gratuita hasta 7 días antes · 50% entre 7 y 3 días antes",
+      cancelEstrictaDesc: "Cancelación gratuita hasta 7 días antes · 50% entre 7 y 3 días antes · la comisión de gestión no se devuelve con ≤7 días",
       cancelEstrictaTier0: "Más de 7 días antes del inicio",
       cancelEstrictaTier1: "Entre 7 y 3 días antes del inicio",
       cancelEstrictaTier2: "Menos de 3 días antes o tras el inicio",
@@ -2087,7 +2121,16 @@ export const translations = {
       cancelar: "Cancel",
       problemaReserva: "Problem with this booking",
       ayudaGeneral: "General help",
-      confirmarCancelar: "Are you sure you want to cancel this booking?",
+      confirmarCancelar: (importe, opts = {}) => {
+        let msg = `Are you sure you want to cancel this booking? You will recover ${importe}.`;
+        if (opts.comisionNoDevuelta) {
+          msg +=
+            " The management fee is not refunded when cancelling with less than 7 days' notice.";
+        }
+        return msg;
+      },
+      notaComisionNoDevuelta:
+        "The management fee was not refunded because the booking was cancelled with less than 7 days' notice.",
       canceladaOk: "Booking cancelled successfully.",
       canceladaError: "Could not cancel the booking.",
       incidenciaEnviada: "Incident reported. Our team will review it and contact you.",
@@ -3056,6 +3099,8 @@ export const translations = {
       devolucion: "Refund:",
       aTuCredito: "to your credit",
       pagasFinalmente: "You pay finally:",
+      notaComisionNoDevuelta:
+        "The management fee was not refunded because the booking was cancelled with less than 7 days' notice.",
       baseServicio: "Service base",
       recibes: "You receive",
       sinComisionProveedor: "🎁 No-commission booking",
@@ -3064,6 +3109,11 @@ export const translations = {
         `Penalty applied: ${importe}, which will be deducted from your future payouts`,
       penalizacionAplicadaSinImporte:
         "A penalty was applied and will be deducted from your future payouts",
+      compensacionCancelacionTitulo: "Cancellation compensation",
+      compensacionCancelacionCliente: (importe) =>
+        `The client cancelled. Your compensation: ${importe}.`,
+      compensacionCancelacionSinImporte:
+        "The client cancelled. No compensation is due on this booking.",
       pagoLiberado: "Payment released on",
       completadaPagoProveedor: (importe) =>
         `Service completed. Your payment of ${importe} has been released. We will send it to your bank account: the first payout may take 7 to 14 days; later ones about 3 business days. You can see your payouts in View stats, inside your provider panel.`,
@@ -3093,7 +3143,14 @@ export const translations = {
       dejarResena: "Leave a review",
       buscarAlternativas: "Find alternatives",
       verAnuncio: "View listing",
-      confirmarCancelarCliente: "Are you sure you want to cancel this booking?",
+      confirmarCancelarCliente: (importe, opts = {}) => {
+        let msg = `Are you sure you want to cancel this booking? You will recover ${importe}.`;
+        if (opts.comisionNoDevuelta) {
+          msg +=
+            " The management fee is not refunded when cancelling with less than 7 days' notice.";
+        }
+        return msg;
+      },
       confirmarCancelarProveedor: (importe) =>
         `Cancel this booking? The client will recover 100% (card and credit). A penalty of ${importe} will be deducted from your future payouts.`,
       confirmarCompletar: "Confirm the service was completed correctly? It will be marked as completed and payment will be released to the provider.",
@@ -3307,19 +3364,30 @@ export const translations = {
       mensajePlaceholder: (nombre) => `Message for ${nombre} (optional)...`,
       reservarBajoGrupo: (nombre) => `Book under the family group ${nombre}`,
       ofertaActiva: (precio, sufijo) => `Active offer: ${precio}€${sufijo}`,
-      siCancelarasAhora: (pct) => `If you cancelled now: ${pct}% refund`,
+      siCancelarasAhora: (pct, importe, opts = {}) => {
+        if (importe != null && importe !== "") {
+          let msg = `If you cancelled now: you would recover ${importe}`;
+          if (pct != null) msg += ` (${pct}%)`;
+          if (opts.comisionNoDevuelta) {
+            msg +=
+              ". The management fee is not refunded with less than 7 days' notice";
+          }
+          return msg;
+        }
+        return `If you cancelled now: ${pct}% refund`;
+      },
       cancelFlexibleName: "Flexible",
-      cancelFlexibleDesc: "Free cancellation up to 24h before · 50% refund within the 24h prior",
+      cancelFlexibleDesc: "Free cancellation up to 24h before · 50% refund within the 24h prior · management fee not refunded within ≤7 days",
       cancelFlexibleTier0: "More than 24h before start",
       cancelFlexibleTier1: "Less than 24h before start",
       cancelFlexibleTier2: "After service start",
       cancelModeradaName: "Moderate",
-      cancelModeradaDesc: "Free cancellation up to 3 days before · 50% between 3 days and 24h before",
+      cancelModeradaDesc: "Free cancellation up to 3 days before · 50% between 3 days and 24h before · management fee not refunded within ≤7 days",
       cancelModeradaTier0: "More than 3 days before start",
       cancelModeradaTier1: "Between 3 days and 24h before start",
       cancelModeradaTier2: "Less than 24h before or after start",
       cancelEstrictaName: "Strict",
-      cancelEstrictaDesc: "Free cancellation up to 7 days before · 50% between 7 and 3 days before",
+      cancelEstrictaDesc: "Free cancellation up to 7 days before · 50% between 7 and 3 days before · management fee not refunded within ≤7 days",
       cancelEstrictaTier0: "More than 7 days before start",
       cancelEstrictaTier1: "Between 7 and 3 days before start",
       cancelEstrictaTier2: "Less than 3 days before or after start",

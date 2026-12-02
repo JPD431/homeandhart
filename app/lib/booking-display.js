@@ -486,6 +486,21 @@ export function getBookingDateRangeLabel(booking) {
   return end ? `${start} – ${end}` : start;
 }
 
+/**
+ * ¿Se retuvo la comisión de cliente al cancelar? (reembolso < pct × total).
+ */
+export function wasClientCommissionRetainedOnCancel(booking) {
+  const total = Number(booking?.precio_total) || 0;
+  const base = getBookingPrecioBase(booking);
+  const comision = roundMoney(Math.max(0, total - base));
+  if (comision <= 0) return false;
+  if (booking?.reembolso_cliente_total == null) return false;
+  const pct = Number(booking.reembolso_cliente_pct) || 0;
+  const expectedFullPool = roundMoney((total * pct) / 100);
+  const actual = roundMoney(Number(booking.reembolso_cliente_total) || 0);
+  return actual + 0.005 < expectedFullPool;
+}
+
 export function getCancelRefundBreakdown(booking) {
   if (getBookingEstado(booking) !== "cancelada") return null;
   if (booking.reembolso_cliente_total == null) return null;
@@ -500,6 +515,7 @@ export function getCancelRefundBreakdown(booking) {
     reembolsoTotal,
     reembolsoPct,
     reembolsoCredito,
+    comisionRetenida: wasClientCommissionRetainedOnCancel(booking),
   };
 }
 

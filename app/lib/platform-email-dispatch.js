@@ -1025,6 +1025,21 @@ function reservaCanceladaClienteEmailHtml(data) {
 
   const devolucionLabel =
     pct > 0 ? `Devolución (${pct}%)` : "Devolución";
+  const comisionNoDevuelta = Number(data.comision_no_devuelta) || 0;
+  const showComisionRetenida =
+    !!data.retain_full_commission && comisionNoDevuelta > 0;
+
+  const comisionHtml = showComisionRetenida
+    ? `<p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;">
+        Recuperarás <strong>${formatEurEmail(reembolsoTotal)}</strong>.
+        La comisión de gestión (<strong>${formatEurEmail(comisionNoDevuelta)}</strong>)
+        no se devuelve por cancelar con menos de 7 días de antelación.
+      </p>`
+    : `<p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;">
+        Recuperarás <strong>${formatEurEmail(reembolsoTotal)}</strong>
+        según la política de cancelación del anuncio
+        (<strong>${pct}%</strong> de devolución).
+      </p>`;
 
   return emailLayout({
     title: "Tu reserva en Home&Heart ha sido cancelada",
@@ -1037,10 +1052,7 @@ function reservaCanceladaClienteEmailHtml(data) {
         <strong>${servicioTitulo}</strong> con <strong>${proveedorNombre}</strong>
         para el <strong>${fechaLabel}</strong>.
       </p>
-      <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;">
-        Según la política de cancelación del anuncio, te corresponde un
-        <strong>${pct}%</strong> de devolución.
-      </p>
+      ${comisionHtml}
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:24px 0 0;background-color:${BRAND_LIGHT};border-radius:8px;padding:16px 20px;">
         <tr>
           <td style="padding:6px 0;font-size:14px;color:#666;">Total de la reserva</td>

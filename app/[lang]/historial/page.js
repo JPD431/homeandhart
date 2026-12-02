@@ -17,6 +17,16 @@ import {
   getCancelRefundBreakdown,
   isCanceladoEstado,
 } from "@/app/lib/booking-display";
+import {
+  formatPenalizacionImporteLabel,
+  hoursUntilBookingStart,
+} from "@/app/lib/penalizacion-cancel-proveedor";
+import { calcularCancelacionCliente } from "@/app/lib/cancelacion-cliente-reparto";
+import {
+  getRefundPercent,
+  getServiceStartDateTime,
+} from "@/app/lib/cancelacion-politica";
+import { getBookingPrecioBase } from "@/app/lib/ingresos-proveedor";
 import { ActionToastHost, useActionToast } from "@/app/components/ActionToast";
 import BookingStatusBadge from "@/app/components/BookingStatusBadge";
 import DataLoadFailed from "@/app/components/DataLoadFailed";
@@ -157,6 +167,12 @@ function BookingCard({
                     +{formatBookingPrice(refundBreakdown.reembolsoCredito)} {t.historial.atuCredito}
                   </p>
                 )}
+                {refundBreakdown.comisionRetenida &&
+                  t.historial.notaComisionNoDevuelta && (
+                    <p className="mt-0.5 text-[10px] leading-snug text-[#888]">
+                      {t.historial.notaComisionNoDevuelta}
+                    </p>
+                  )}
               </>
             ) : (
               <p className="text-[13px] font-medium" style={{ color: PRIMARY }}>
@@ -333,6 +349,7 @@ export default function HistorialPage() {
                 precio,
                 ciudad,
                 proveedor_id,
+                cancellation_policy,
                 profiles_public:proveedor_id (nombre, apellido, idiomas)
               )
             `,
@@ -428,7 +445,35 @@ export default function HistorialPage() {
   }, [filteredBookings]);
 
   async function handleCancel(booking) {
-    if (!window.confirm(t.historial.confirmarCancelar)) return;
+    const vertical = booking.services?.vertical ?? null;
+    const serviceStartAt = getServiceStartDateTime(
+      vertical,
+      booking.fecha_inicio,
+      booking.hora,
+    );
+    const pct = getRefundPercent(
+      booking.services?.cancellation_policy,
+      new Date(),
+      serviceStartAt,
+    );
+    const preview = calcularCancelacionCliente({
+      precio_base: getBookingPrecioBase(booking, vertical),
+      precio_total: booking.precio_total,
+      pct,
+      hoursUntilStart: hoursUntilBookingStart(booking, vertical),
+      credito_aplicado: booking.credito_aplicado,
+    });
+    const importeLabel = formatPenalizacionImporteLabel(
+      preview.reembolso_bruto,
+      lang,
+    );
+    const confirmMsg =
+      typeof t.historial.confirmarCancelar === "function"
+        ? t.historial.confirmarCancelar(importeLabel, {
+            comisionNoDevuelta: preview.retain_full_commission,
+          })
+        : t.historial.confirmarCancelar;
+    if (!window.confirm(confirmMsg)) return;
 
     setCancellingId(booking.id);
     setErrorMessage("");
