@@ -1,4 +1,5 @@
 import { roundMoney } from "@/app/lib/ingresos-proveedor";
+import { getClientCommissionRate } from "@/app/lib/comisiones-vertical";
 
 /** Comisión plataforma máxima sobre la base no reembolsada (pct = 0). */
 export const CANCEL_CLIENT_PLATFORM_RATE_MAX = 0.18;
@@ -42,6 +43,67 @@ export function shouldRetainClientCommission(hoursUntilStart) {
     return true;
   }
   return Number(hoursUntilStart) <= CLIENT_COMMISSION_REFUND_HOURS;
+}
+
+/**
+ * Comisión de cliente (€) para decidir si mostrar el aviso de no devolución.
+ * Si la tasa es 0 (alojamiento / sin comisión) → 0, sin inventar comisión legacy.
+ *
+ * @param {object | null | undefined} booking
+ * @param {string | null | undefined} [verticalOverride]
+ */
+export function getClientCommissionForCancelAviso(booking, verticalOverride) {
+  if (!booking) return 0;
+  if (booking.cliente_sin_comision === true) return 0;
+
+  const total = roundMoney(Number(booking.precio_total) || 0);
+  if (total <= 0) return 0;
+
+  let rate = null;
+  if (
+    booking.tasa_comision_cliente != null &&
+    booking.tasa_comision_cliente !== ""
+  ) {
+    rate = Number(booking.tasa_comision_cliente);
+    if (!Number.isFinite(rate) || rate <= 0) return 0;
+  } else {
+    const vertical =
+      verticalOverride ??
+      booking.vertical ??
+      booking.services?.vertical ??
+      null;
+    rate = getClientCommissionRate(vertical);
+    if (!rate || rate <= 0) return 0;
+  }
+
+  if (booking.precio_base != null && booking.precio_base !== "") {
+    return roundMoney(Math.max(0, total - Number(booking.precio_base)));
+  }
+
+  const mult = 1 + rate;
+  return roundMoney(Math.max(0, total - total / mult));
+}
+
+/**
+ * ¿Mostrar «la comisión de gestión no se devuelve…»?
+ * Solo si hay comisión cliente > 0 y faltan ≤ 7 días (168 h).
+ *
+ * @param {{
+ *   comision_cliente?: number|string|null,
+ *   hoursUntilStart?: number|null,
+ *   booking?: object|null,
+ *   vertical?: string|null,
+ * }} opts
+ */
+export function shouldShowComisionGestionNoDevueltaAviso(opts = {}) {
+  // Si hay booking, usar su comisión real (tasa 0 / alojamiento → no aviso).
+  // Si no, confiar en comision_cliente numérico (p. ej. preview de checkout).
+  const comision =
+    opts.booking != null
+      ? getClientCommissionForCancelAviso(opts.booking, opts.vertical)
+      : Number(opts.comision_cliente) || 0;
+  if (!(comision > 0)) return false;
+  return shouldRetainClientCommission(opts.hoursUntilStart);
 }
 
 /**

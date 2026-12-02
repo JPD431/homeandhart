@@ -26,7 +26,10 @@ import {
   formatPenalizacionImporteLabel,
   hoursUntilBookingStart,
 } from "@/app/lib/penalizacion-cancel-proveedor";
-import { calcularCancelacionCliente } from "@/app/lib/cancelacion-cliente-reparto";
+import {
+  calcularCancelacionCliente,
+  shouldShowComisionGestionNoDevueltaAviso,
+} from "@/app/lib/cancelacion-cliente-reparto";
 import {
   getRefundPercent,
   getServiceStartDateTime,
@@ -316,7 +319,11 @@ export default function ReservaDetallePage() {
     const confirmMsg =
       typeof t.reserva.confirmarCancelarCliente === "function"
         ? t.reserva.confirmarCancelarCliente(importeLabel, {
-            comisionNoDevuelta: preview.retain_full_commission,
+            comisionNoDevuelta: shouldShowComisionGestionNoDevueltaAviso({
+              booking,
+              vertical,
+              hoursUntilStart: hoursUntilBookingStart(booking, vertical),
+            }),
           })
         : t.reserva.confirmarCancelarCliente;
     if (!window.confirm(confirmMsg)) return;
