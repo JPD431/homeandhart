@@ -2,16 +2,15 @@ import { createClient as createServiceClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getBookingPrecioBase } from "@/app/lib/ingresos-proveedor";
 import { notifyBookingEvent } from "@/app/lib/notifications";
 import { registrarCancelacion } from "@/app/lib/cancelaciones";
 import { buscarAlternativasGarantia } from "@/app/lib/garantia";
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
+import { restaurarCreditoAplicadoCancelProveedor } from "@/app/lib/devolver-credito-cancel-proveedor";
+import { calcularRepartoIndemnizacion } from "@/app/lib/penalizacion-cancel-proveedor";
 import {
   aplicarReembolsoStripeBooking,
   calcularReembolsoTotal,
-  devolverCreditoCliente,
-  roundMoney,
 } from "@/app/lib/stripe-reembolso";
 
 const supabaseAdmin = createServiceClient(
@@ -61,74 +60,68 @@ function warnLegacySharedPaymentIntentCancelProveedor(
  * En flujo nuevo (1 PI = 1 línea) tarjeta ≈ importe del PI.
  * En legacy compartido: solo la parte de esta línea; nunca cancela el PI entero
  * si hay otras reservas activas.
+ * Si tarjeta = 0 (p. ej. 100 % crédito), no hay cargo Stripe que reembolsar.
  */
 async function handleStripeForCancellation(booking) {
-  if (!booking?.payment_intent_id) {
-    return { stripe_ok: true, stripe_action: "sin_pi" };
+  const reembolso = calcularReembolsoTotal(booking);
+
+  if (!booking?.payment_intent_id || !(reembolso.tarjeta > 0)) {
+    return {
+      stripe_ok: true,
+      stripe_action: booking?.payment_intent_id
+        ? "sin_cargo_tarjeta"
+        : "sin_pi",
+      reembolso,
+    };
   }
 
-  const { tarjeta } = calcularReembolsoTotal(booking);
   const idempotencyKey = `refund:cancel-proveedor:${booking.id}`;
-
-  return aplicarReembolsoStripeBooking(
+  const result = await aplicarReembolsoStripeBooking(
     stripe,
     booking.payment_intent_id,
-    tarjeta,
+    reembolso.tarjeta,
     {
       idempotencyKey,
       supabaseAdmin,
       bookingId: booking.id,
     },
   );
-}
 
-function calcularRepartoIndemnizacion(fechaInicio, booking) {
-  const base_indemnizacion = getBookingPrecioBase(booking);
-
-  let totalRate;
-  let clientRate;
-  let platformRate;
-
-  if (!fechaInicio) {
-    totalRate = 0.5;
-    clientRate = 0.2;
-    platformRate = 0.3;
-  } else {
-    const start = new Date(`${fechaInicio}T12:00:00`);
-    const hoursUntil = (start.getTime() - Date.now()) / (1000 * 60 * 60);
-    if (hoursUntil > 48) {
-      totalRate = 0.2;
-      clientRate = 0.1;
-      platformRate = 0.1;
-    } else {
-      totalRate = 0.5;
-      clientRate = 0.2;
-      platformRate = 0.3;
-    }
-  }
-
-  const indemnizacion_total = roundMoney(base_indemnizacion * totalRate);
-  let parte_cliente = roundMoney(base_indemnizacion * clientRate);
-  let parte_plataforma = roundMoney(base_indemnizacion * platformRate);
-
-  const sumPartes = roundMoney(parte_cliente + parte_plataforma);
-  if (sumPartes !== indemnizacion_total) {
-    parte_plataforma = roundMoney(indemnizacion_total - parte_cliente);
-  }
-
-  return {
-    base_indemnizacion,
-    indemnizacion_total,
-    parte_cliente,
-    parte_plataforma,
-  };
+  return { ...result, reembolso };
 }
 
 /**
- * Deuda/penalización al proveedor (RPC ledger) + crédito indemnización al cliente (F4 RPC).
+ * Restaura credito_aplicado (no indemnización). Seguro en reintentos.
  */
-async function aplicarPenalizacionProveedor(proveedorId, booking) {
-  const reparto = calcularRepartoIndemnizacion(booking.fecha_inicio, booking);
+async function restoreAppliedCredit(booking) {
+  try {
+    return await restaurarCreditoAplicadoCancelProveedor(
+      supabaseAdmin,
+      booking,
+      "[bookings/cancel-proveedor]",
+    );
+  } catch (err) {
+    console.error(
+      "[bookings/cancel-proveedor] Error restaurando credito_aplicado:",
+      err?.message ?? err,
+      { bookingId: booking?.id, credito_aplicado: booking?.credito_aplicado },
+    );
+    return {
+      credito_devuelto: 0,
+      skipped: true,
+      reason: "error",
+      reembolso: calcularReembolsoTotal(booking),
+      error: err?.message ?? String(err),
+    };
+  }
+}
+
+/**
+ * Deuda/penalización al proveedor (RPC ledger).
+ * Toda la indemnización es de plataforma (parte_cliente = 0); no se concede crédito al cliente.
+ */
+async function aplicarPenalizacionProveedor(proveedorId, booking, vertical) {
+  const reparto = calcularRepartoIndemnizacion(booking, { vertical });
   const {
     base_indemnizacion,
     indemnizacion_total,
@@ -155,33 +148,22 @@ async function aplicarPenalizacionProveedor(proveedorId, booking) {
 
   const result = data && typeof data === "object" ? data : {};
 
-  let credito_cliente_nuevo = null;
-  if (parte_cliente > 0) {
-    await devolverCreditoCliente(
-      supabaseAdmin,
-      booking.cliente_id,
-      parte_cliente,
-      "[bookings/cancel-proveedor]",
-      { idempotencyKey: `credit:cancel-proveedor:${booking.id}` },
-    );
-
-    const { data: clienteProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("credito_disponible")
-      .eq("id", booking.cliente_id)
-      .maybeSingle();
-    credito_cliente_nuevo =
-      clienteProfile?.credito_disponible != null
-        ? roundMoney(clienteProfile.credito_disponible)
-        : null;
-  }
-
   return {
-    base_indemnizacion: Number(result.base_indemnizacion) || base_indemnizacion,
-    indemnizacion_total: Number(result.indemnizacion_total) || indemnizacion_total,
-    parte_cliente: Number(result.parte_cliente) || parte_cliente,
-    parte_plataforma: Number(result.parte_plataforma) || parte_plataforma,
-    credito_cliente_nuevo,
+    base_indemnizacion:
+      result.base_indemnizacion != null
+        ? Number(result.base_indemnizacion)
+        : base_indemnizacion,
+    indemnizacion_total:
+      result.indemnizacion_total != null
+        ? Number(result.indemnizacion_total)
+        : indemnizacion_total,
+    parte_cliente:
+      result.parte_cliente != null ? Number(result.parte_cliente) : parte_cliente,
+    parte_plataforma:
+      result.parte_plataforma != null
+        ? Number(result.parte_plataforma)
+        : parte_plataforma,
+    credito_cliente_nuevo: null,
     nueva_deuda:
       result.nueva_deuda != null ? Number(result.nueva_deuda) : undefined,
     cancelaciones_count: Number(result.cancelaciones_count) || 0,
@@ -278,7 +260,7 @@ export async function POST(request) {
   const { data: booking, error: bookingError } = await supabaseAdmin
     .from("bookings")
     .select(
-      "id, service_id, cliente_id, payment_intent_id, estado, precio_total, precio_base, credito_aplicado, cliente_sin_comision, tasa_comision_cliente, tasa_comision_proveedor, fecha_inicio, fecha_fin",
+      "id, service_id, cliente_id, payment_intent_id, estado, precio_total, precio_base, credito_aplicado, cliente_sin_comision, tasa_comision_cliente, tasa_comision_proveedor, fecha_inicio, fecha_fin, hora",
     )
     .eq("id", bookingId)
     .maybeSingle();
@@ -350,14 +332,36 @@ export async function POST(request) {
         .maybeSingle();
 
       if (existingPenalizacion) {
+        // Recovery: reembolso Stripe + crédito aplicado son idempotentes.
+        let stripe_ok = true;
+        let stripe_error = undefined;
+        if (booking.payment_intent_id) {
+          try {
+            const stripeResult = await handleStripeForCancellation(booking);
+            stripe_ok = stripeResult.stripe_ok !== false;
+            stripe_error = stripeResult.stripe_error;
+          } catch (err) {
+            stripe_ok = false;
+            stripe_error = err?.message ?? String(err);
+          }
+        }
+        const creditResult = await restoreAppliedCredit(booking);
+        const reembolso =
+          creditResult.reembolso ?? calcularReembolsoTotal(booking);
+
         return NextResponse.json({
           success: true,
           already_processed: true,
           estado: "cancelada_proveedor",
-          stripe_ok: true,
+          stripe_ok,
+          ...(stripe_error ? { stripe_error } : {}),
           penalizacion_ok: true,
           garantia_ok: true,
           num_alternativas: 0,
+          reembolso_tarjeta: reembolso.tarjeta,
+          reembolso_credito: reembolso.credito,
+          reembolso_bruto: reembolso.bruto,
+          credito_restaurado: creditResult.credito_devuelto,
           indemnizacion: Number(existingPenalizacion.indemnizacion_total) || 0,
           indemnizacion_total:
             Number(existingPenalizacion.indemnizacion_total) || 0,
@@ -381,6 +385,7 @@ export async function POST(request) {
 
   let stripe_ok = true;
   let stripe_error = undefined;
+  let reembolso = calcularReembolsoTotal(booking);
 
   if (booking.payment_intent_id) {
     try {
@@ -404,6 +409,7 @@ export async function POST(request) {
       const stripeResult = await handleStripeForCancellation(booking);
       stripe_ok = stripeResult.stripe_ok !== false;
       stripe_error = stripeResult.stripe_error;
+      if (stripeResult.reembolso) reembolso = stripeResult.reembolso;
     } catch (err) {
       stripe_ok = false;
       stripe_error = err?.message ?? String(err);
@@ -414,6 +420,9 @@ export async function POST(request) {
       );
     }
   }
+
+  const creditResult = await restoreAppliedCredit(booking);
+  if (creditResult.reembolso) reembolso = creditResult.reembolso;
 
   try {
     await registrarCancelacion({
@@ -457,6 +466,7 @@ export async function POST(request) {
     penalizacionData = await aplicarPenalizacionProveedor(
       service.proveedor_id,
       booking,
+      service.vertical,
     );
   } catch (err) {
     penalizacion_ok = false;
@@ -536,6 +546,10 @@ export async function POST(request) {
     penalizacion_ok,
     garantia_ok,
     num_alternativas,
+    reembolso_tarjeta: reembolso.tarjeta,
+    reembolso_credito: reembolso.credito,
+    reembolso_bruto: reembolso.bruto,
+    credito_restaurado: creditResult.credito_devuelto,
     ...(stripe_error ? { stripe_error } : {}),
     ...(penalizacion_ok
       ? {

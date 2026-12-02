@@ -123,9 +123,9 @@ const BOOKING_STATUS_CATALOG = {
     bg: "#fee2e2",
     color: "#dc2626",
     descriptionCliente:
-      "El proveedor canceló la reserva. Busca otra opción o contacta con soporte si lo necesitas.",
+      "El proveedor canceló la reserva. Recuperas el 100 % de lo que pagaste (tarjeta y crédito Home&Heart, incluidos los gastos de gestión). Busca otra opción o contacta con soporte si lo necesitas.",
     descriptionProveedor:
-      "Cancelaste esta reserva. El cliente recibe el reembolso según la política.",
+      "Cancelaste esta reserva. El cliente recupera el 100 % (tarjeta y crédito). La penalización se descuenta de tus próximos pagos.",
     labelProveedor: "Cancelada por ti",
     actionsCliente: ["ver_detalle", "buscar"],
     actionsProveedor: ["ver_detalle"],
@@ -284,6 +284,21 @@ export function getBookingEstado(booking) {
   return estado;
 }
 
+/** Estados en los que el proveedor ve cobro estimado / cobrado en tarjetas. */
+const PROVEEDOR_IMPORTE_ESTADOS = new Set([
+  "pendiente",
+  "confirmada",
+  "completada",
+]);
+
+/**
+ * ¿Mostrar "Cobras (estimado)" / "Cobrado" en la tarjeta del proveedor?
+ * Canceladas (cliente o proveedor) y el resto de estados → no.
+ */
+export function shouldShowProveedorImporteReserva(booking) {
+  return PROVEEDOR_IMPORTE_ESTADOS.has(getBookingEstado(booking));
+}
+
 /** Estados que cuentan como cancelados en filtros de historial. */
 export function isCanceladoEstado(estado) {
   return (
@@ -291,6 +306,17 @@ export function isCanceladoEstado(estado) {
     estado === "cancelada_proveedor" ||
     estado === "cancelada_garantia"
   );
+}
+
+/**
+ * ¿Mostrar bloque "Tu ingreso" / "Recibes" en el detalle de reserva (proveedor)?
+ * En canceladas no: ni estimado ni badge sin comisión.
+ */
+export function shouldShowProveedorIngresoDetalle(booking) {
+  const estado = getBookingEstado(booking);
+  if (!estado || isCanceladoEstado(estado)) return false;
+  if (estado === "cancelada_proveedor") return false;
+  return true;
 }
 
 /**

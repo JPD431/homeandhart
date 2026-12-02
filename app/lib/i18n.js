@@ -510,7 +510,7 @@ export const translations = {
       faq2Q: "¿La garantía aplica a los 3 servicios?",
       faq2A: "Sí. La Garantía Home&Heart está disponible para alojamiento, cuidado de niños y cuidado de mascotas, siempre que la reserva original incluyera la garantía al confirmar.",
       faq3Q: "¿Qué penalización tiene el proveedor que cancela?",
-      faq3A: "Las cancelaciones con menos de 24 horas de antelación afectan la valoración del proveedor y pueden suponer penalización en visibilidad. En casos reiterados, revisamos su permanencia en la plataforma.",
+      faq3A: "Si un proveedor cancela una reserva confirmada, el cliente recupera el 100 % de lo pagado (tarjeta y crédito Home&Heart, incluidos los gastos de gestión). Al proveedor se le aplica una penalización económica (10 % de la base con más de 48 h de antelación, o 25 % con menos de 48 h, con un mínimo de 5 €) que se descuenta de sus próximos pagos. Las cancelaciones reiteradas también afectan a su valoración y pueden llevar a revisión de su cuenta.",
       faq4Q: "¿Cómo sé que los alternativos son de confianza?",
       faq4A: "Todos los proveedores alternativos pasan el mismo proceso de verificación que el resto de la red Home&Heart: identidad, referencias y reseñas verificadas. Solo proponemos perfiles con el mismo nivel de confianza.",
     },
@@ -985,9 +985,10 @@ export const translations = {
       reservaAceptada: "Reserva aceptada correctamente.",
       reservaRechazada: "Reserva rechazada. Se ha liberado el pago del cliente.",
       incidenciaEnviada: "Incidencia enviada. Nuestro equipo la revisará y te contactará.",
-      confirmarCancelarProveedor: "¿Seguro que quieres cancelar esta reserva confirmada? El cliente recibirá el reembolso íntegro y esta cancelación puede afectar a tu cuenta.",
+      confirmarCancelarProveedor: (importe) =>
+        `¿Seguro que quieres cancelar esta reserva confirmada? El cliente recuperará el 100 % (tarjeta y crédito). Se te aplicará una penalización de ${importe} que se descontará de tus próximos pagos.`,
       errorCancelarReserva: "No se pudo cancelar la reserva.",
-      reservaCancelada: "Reserva cancelada correctamente.",
+      reservaCancelada: "Reserva cancelada. El cliente recupera el 100 % (tarjeta y crédito). La penalización se descontará de tus próximos pagos.",
       stripeWarningGenerico: "La cancelación se registró, pero hubo una incidencia al procesar el reembolso del cliente. Contacta con soporte si persiste.",
       stripeWarningPre: "La cancelación se registró, pero hubo una incidencia con el reembolso:",
       reservasRecibidas: "Reservas recibidas",
@@ -1337,6 +1338,11 @@ export const translations = {
       baseServicio: "Base del servicio",
       recibes: "Recibes",
       sinComisionProveedor: "🎁 Reserva sin comisión de proveedor",
+      penalizacionTitulo: "Penalización",
+      penalizacionAplicada: (importe) =>
+        `Penalización aplicada: ${importe}, que se descontará de tus próximos pagos`,
+      penalizacionAplicadaSinImporte:
+        "Se aplicó una penalización que se descontará de tus próximos pagos",
       pagoLiberado: "Pago liberado el",
       completadaPagoProveedor: (importe) =>
         `Servicio completado. Tu pago de ${importe} ya está liberado. Lo enviaremos a tu cuenta bancaria: el primer cobro puede tardar entre 7 y 14 días; los siguientes, unos 3 días hábiles. Puedes ver tus cobros en Ver estadísticas, dentro de tu panel de proveedor.`,
@@ -1367,7 +1373,8 @@ export const translations = {
       buscarAlternativas: "Buscar alternativas",
       verAnuncio: "Ver anuncio",
       confirmarCancelarCliente: "¿Seguro que quieres cancelar esta reserva?",
-      confirmarCancelarProveedor: "¿Cancelar esta reserva? Se aplicará la política de cancelación del proveedor.",
+      confirmarCancelarProveedor: (importe) =>
+        `¿Cancelar esta reserva? El cliente recuperará el 100 % (tarjeta y crédito). Se te aplicará una penalización de ${importe} que se descontará de tus próximos pagos.`,
       confirmarCompletar: "¿Confirmas que el servicio se realizó correctamente? Se marcará como completado y se liberará el pago al proveedor.",
       canceladaOk: "Reserva cancelada correctamente.",
       canceladaError: "No se pudo cancelar la reserva. Inténtalo de nuevo.",
@@ -2225,7 +2232,7 @@ export const translations = {
       faq2Q: "Does the guarantee apply to all 3 services?",
       faq2A: "Yes. The Home&Heart Guarantee is available for accommodation, childcare and pet care, as long as the original booking included the guarantee when confirmed.",
       faq3Q: "What penalty does the cancelling provider face?",
-      faq3A: "Cancellations with less than 24 hours' notice affect the provider's rating and may result in a visibility penalty. In repeated cases, we review their continued presence on the platform.",
+      faq3A: "If a provider cancels a confirmed booking, the client recovers 100% of what they paid (card and Home&Heart credit, including management fees). The provider is charged a financial penalty (10% of the base with more than 48 hours' notice, or 25% with less than 48 hours, with a €5 minimum) that is deducted from their future payouts. Repeated cancellations also affect their rating and may lead to an account review.",
       faq4Q: "How do I know the alternatives are trustworthy?",
       faq4A: "All alternative providers go through the same verification process as the rest of the Home&Heart network: identity, references and verified reviews. We only propose profiles with the same level of trust.",
     },
@@ -2700,9 +2707,10 @@ export const translations = {
       reservaAceptada: "Booking accepted successfully.",
       reservaRechazada: "Booking declined. The client's payment has been released.",
       incidenciaEnviada: "Incident reported. Our team will review it and contact you.",
-      confirmarCancelarProveedor: "Are you sure you want to cancel this confirmed booking? The client will receive a full refund and this cancellation may affect your account.",
+      confirmarCancelarProveedor: (importe) =>
+        `Are you sure you want to cancel this confirmed booking? The client will recover 100% (card and credit). A penalty of ${importe} will apply and will be deducted from your future payouts.`,
       errorCancelarReserva: "Could not cancel the booking.",
-      reservaCancelada: "Booking cancelled successfully.",
+      reservaCancelada: "Booking cancelled. The client recovers 100% (card and credit). The penalty will be deducted from your future payouts.",
       stripeWarningGenerico: "The cancellation was recorded, but there was an issue processing the client's refund. Contact support if it persists.",
       stripeWarningPre: "The cancellation was recorded, but there was an issue with the refund:",
       reservasRecibidas: "Received bookings",
@@ -3051,6 +3059,11 @@ export const translations = {
       baseServicio: "Service base",
       recibes: "You receive",
       sinComisionProveedor: "🎁 No-commission booking",
+      penalizacionTitulo: "Penalty",
+      penalizacionAplicada: (importe) =>
+        `Penalty applied: ${importe}, which will be deducted from your future payouts`,
+      penalizacionAplicadaSinImporte:
+        "A penalty was applied and will be deducted from your future payouts",
       pagoLiberado: "Payment released on",
       completadaPagoProveedor: (importe) =>
         `Service completed. Your payment of ${importe} has been released. We will send it to your bank account: the first payout may take 7 to 14 days; later ones about 3 business days. You can see your payouts in View stats, inside your provider panel.`,
@@ -3081,7 +3094,8 @@ export const translations = {
       buscarAlternativas: "Find alternatives",
       verAnuncio: "View listing",
       confirmarCancelarCliente: "Are you sure you want to cancel this booking?",
-      confirmarCancelarProveedor: "Cancel this booking? The provider's cancellation policy will apply.",
+      confirmarCancelarProveedor: (importe) =>
+        `Cancel this booking? The client will recover 100% (card and credit). A penalty of ${importe} will be deducted from your future payouts.`,
       confirmarCompletar: "Confirm the service was completed correctly? It will be marked as completed and payment will be released to the provider.",
       canceladaOk: "Booking cancelled successfully.",
       canceladaError: "Could not cancel the booking. Please try again.",
