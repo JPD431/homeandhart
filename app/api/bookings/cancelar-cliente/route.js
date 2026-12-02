@@ -5,10 +5,12 @@ import { createClient } from "@/lib/supabase/server";
 import {
   getRefundPercent,
   getServiceStartDateTime,
+  hoursUntilServiceStart,
 } from "@/app/lib/cancelacion-politica";
-import { calcularRepartoCancelacionCliente } from "@/app/lib/cancelacion-cliente-reparto";
+import { calcularCancelacionCliente } from "@/app/lib/cancelacion-cliente-reparto";
 import { ejecutarTransferProveedorConDeudaSaldo } from "@/app/lib/transfer-proveedor";
 import { getProveedorFromService } from "@/app/lib/service-bookable";
+import { getBookingPrecioBase } from "@/app/lib/ingresos-proveedor";
 import {
   aplicarReembolsoStripeBooking,
   CANCELABLE_PI_STATUSES,
@@ -36,6 +38,10 @@ async function calcularYAplicarReembolso(booking, service) {
     bruto: 0,
     tarjeta: 0,
     credito: 0,
+    parte_proveedor: 0,
+    comision_plataforma: 0,
+    retain_full_commission: false,
+    comision_no_devuelta: 0,
     stripe_ok: true,
   };
 
@@ -55,23 +61,17 @@ async function calcularYAplicarReembolso(booking, service) {
     serviceStartAt,
   );
 
-  if (pct === 0) {
-    return sinReembolso;
-  }
+  const calc = calcularCancelacionCliente({
+    precio_base: getBookingPrecioBase(booking, service.vertical),
+    precio_total: booking.precio_total,
+    pct,
+    hoursUntilStart: hoursUntilServiceStart(serviceStartAt),
+    credito_aplicado: booking.credito_aplicado,
+  });
 
-  const precioTotal = Number(booking.precio_total) || 0;
-  const creditoAplicado = Number(booking.credito_aplicado) || 0;
-
-  const reembolsoBruto = roundMoney((precioTotal * pct) / 100);
-
-  let reembolsoCredito = 0;
-  if (precioTotal > 0) {
-    reembolsoCredito = roundMoney(
-      reembolsoBruto * (creditoAplicado / precioTotal),
-    );
-  }
-
-  const reembolsoTarjeta = roundMoney(reembolsoBruto - reembolsoCredito);
+  const reembolsoBruto = calc.reembolso_bruto;
+  const reembolsoCredito = calc.reembolso_credito;
+  const reembolsoTarjeta = calc.reembolso_tarjeta;
 
   // Orden F4: primero Stripe (idempotente), luego crédito (idempotente).
   let stripe_ok = true;
@@ -149,10 +149,14 @@ async function calcularYAplicarReembolso(booking, service) {
   }
 
   return {
-    pct,
+    pct: calc.pct,
     bruto: reembolsoBruto,
     tarjeta: reembolsoTarjeta,
     credito: reembolsoCredito,
+    parte_proveedor: calc.parte_proveedor,
+    comision_plataforma: calc.comision_plataforma,
+    retain_full_commission: calc.retain_full_commission,
+    comision_no_devuelta: calc.comision_no_devuelta,
     stripe_ok,
     ...(stripe_error ? { stripe_error } : {}),
   };
@@ -329,13 +333,35 @@ async function aplicarCompensacionProveedorCancelacionCliente(
   }
 
   const pct = reembolso.pct;
-  const precioTotal = Number(booking.precio_total) || 0;
   const creditoAplicado = Number(booking.credito_aplicado) || 0;
-  const reparto = calcularRepartoCancelacionCliente(precioTotal, pct);
+
+  // Preferir el reparto ya calculado en reembolso (base × (1−pct) + comisión retenida).
+  // Fallback: recalcular con la fórmula nueva si falta parte_proveedor.
+  let parteProveedor = Number(reembolso.parte_proveedor);
+  let comisionPlataforma = Number(reembolso.comision_plataforma);
+  if (!Number.isFinite(parteProveedor) || !Number.isFinite(comisionPlataforma)) {
+    const serviceStartAt = getServiceStartDateTime(
+      service.vertical,
+      booking.fecha_inicio,
+      booking.hora,
+    );
+    const calc = calcularCancelacionCliente({
+      precio_base: getBookingPrecioBase(booking, service.vertical),
+      precio_total: booking.precio_total,
+      pct,
+      hoursUntilStart: hoursUntilServiceStart(serviceStartAt),
+      credito_aplicado: booking.credito_aplicado,
+    });
+    parteProveedor = calc.parte_proveedor;
+    comisionPlataforma = calc.comision_plataforma;
+  }
 
   const observabilidad = {
     pct,
-    ...reparto,
+    parte_proveedor: parteProveedor,
+    comision_plataforma: comisionPlataforma,
+    retain_full_commission: !!reembolso.retain_full_commission,
+    comision_no_devuelta: Number(reembolso.comision_no_devuelta) || 0,
     transferido: 0,
     saldo_pendiente_nuevo: null,
     saldo_pendiente_anterior: null,
@@ -348,7 +374,7 @@ async function aplicarCompensacionProveedorCancelacionCliente(
     error: null,
   };
 
-  if (reparto.parte_proveedor <= 0) {
+  if (parteProveedor <= 0) {
     return {
       aplicada: false,
       skipped: true,
@@ -441,8 +467,7 @@ async function aplicarCompensacionProveedorCancelacionCliente(
   }
 
   const usePlatformBalance =
-    creditoAplicado > 0 ||
-    reparto.parte_proveedor > capturadoNeto;
+    creditoAplicado > 0 || parteProveedor > capturadoNeto;
 
   const transferSummary = await ejecutarTransferProveedorConDeudaSaldo({
     stripe,
@@ -450,7 +475,7 @@ async function aplicarCompensacionProveedorCancelacionCliente(
     proveedorId: serviceRow.proveedor_id,
     stripeAccountId: proveedor?.stripe_account_id ?? null,
     profile: proveedor,
-    amountBruto: reparto.parte_proveedor,
+    amountBruto: parteProveedor,
     chargeId,
     usePlatformBalance,
     idempotencyKey: `transfer:cancel-cliente:${booking.id}`,
@@ -478,7 +503,7 @@ async function aplicarCompensacionProveedorCancelacionCliente(
   const { error: bookingUpdateError } = await supabaseAdmin
     .from("bookings")
     .update({
-      compensacion_cancelacion: reparto.parte_proveedor,
+      compensacion_cancelacion: parteProveedor,
       importe_transferido: transferSummary.amount_este_ciclo,
     })
     .eq("id", booking.id);
@@ -504,7 +529,7 @@ async function aplicarCompensacionProveedorCancelacionCliente(
     aplicada: true,
     skipped: false,
     motivo: transferSummary.skip_reason ?? null,
-    compensacion_cancelacion: reparto.parte_proveedor,
+    compensacion_cancelacion: parteProveedor,
     ...observabilidad,
     transfer: transferSummary,
   };
@@ -535,6 +560,8 @@ async function enviarEmailReservaCanceladaCliente(booking, service, reembolso) {
       reembolso_tarjeta: Number(reembolso.tarjeta) || 0,
       reembolso_credito: Number(reembolso.credito) || 0,
       importe_final: roundMoney(precioTotal - reembolsoBruto),
+      retain_full_commission: !!reembolso.retain_full_commission,
+      comision_no_devuelta: Number(reembolso.comision_no_devuelta) || 0,
     });
 
     if (!result.ok) {
@@ -632,6 +659,9 @@ export async function POST(request) {
       fecha_inicio,
       fecha_fin,
       precio_total,
+      precio_base,
+      cliente_sin_comision,
+      tasa_comision_cliente,
       credito_aplicado,
       hora,
       grupo_reserva,

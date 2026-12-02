@@ -24,7 +24,14 @@ import { getIngresoProveedorFromBooking } from "@/app/lib/ingresos-proveedor";
 import {
   calcularRepartoIndemnizacion,
   formatPenalizacionImporteLabel,
+  hoursUntilBookingStart,
 } from "@/app/lib/penalizacion-cancel-proveedor";
+import { calcularCancelacionCliente } from "@/app/lib/cancelacion-cliente-reparto";
+import {
+  getRefundPercent,
+  getServiceStartDateTime,
+} from "@/app/lib/cancelacion-politica";
+import { getBookingPrecioBase } from "@/app/lib/ingresos-proveedor";
 import { buildLoginUrl } from "@/app/lib/auth-redirect";
 import { canLeaveReview } from "@/app/lib/reviews";
 import {
@@ -149,6 +156,7 @@ export default function ReservaDetallePage() {
                   ciudad,
                   proveedor_id,
                   modalidad,
+                  cancellation_policy,
                   profiles_public:proveedor_id (nombre, apellido)
                 )
               `,
@@ -282,8 +290,36 @@ export default function ReservaDetallePage() {
   }, [router, bookingId, reloadKey]);
 
   async function handleCancelCliente() {
-    if (!booking || !window.confirm(t.reserva.confirmarCancelarCliente))
-      return;
+    if (!booking) return;
+    const vertical = booking.services?.vertical ?? null;
+    const serviceStartAt = getServiceStartDateTime(
+      vertical,
+      booking.fecha_inicio,
+      booking.hora,
+    );
+    const pct = getRefundPercent(
+      booking.services?.cancellation_policy,
+      new Date(),
+      serviceStartAt,
+    );
+    const preview = calcularCancelacionCliente({
+      precio_base: getBookingPrecioBase(booking, vertical),
+      precio_total: booking.precio_total,
+      pct,
+      hoursUntilStart: hoursUntilBookingStart(booking, vertical),
+      credito_aplicado: booking.credito_aplicado,
+    });
+    const importeLabel = formatPenalizacionImporteLabel(
+      preview.reembolso_bruto,
+      lang,
+    );
+    const confirmMsg =
+      typeof t.reserva.confirmarCancelarCliente === "function"
+        ? t.reserva.confirmarCancelarCliente(importeLabel, {
+            comisionNoDevuelta: preview.retain_full_commission,
+          })
+        : t.reserva.confirmarCancelarCliente;
+    if (!window.confirm(confirmMsg)) return;
 
     setCancelling(true);
     setErrorMessage("");
@@ -506,6 +542,10 @@ export default function ReservaDetallePage() {
     viewerRole === "proveedor" &&
     (booking.estado === "cancelada_proveedor" ||
       getBookingEstado(booking) === "cancelada_proveedor");
+  const showProveedorCompensacionCliente =
+    viewerRole === "proveedor" &&
+    getBookingEstado(booking) === "cancelada" &&
+    !showProveedorPenalizacion;
   const ingresoProveedor = showProveedorIngreso
     ? pendingPago
       ? getIngresoProveedorFromBooking(booking, {
@@ -748,6 +788,12 @@ export default function ReservaDetallePage() {
                           {t.reserva.aTuCredito}
                         </p>
                       )}
+                      {refundBreakdown.comisionRetenida &&
+                        t.reserva.notaComisionNoDevuelta && (
+                          <p className="leading-relaxed" style={{ color: "#888" }}>
+                            {t.reserva.notaComisionNoDevuelta}
+                          </p>
+                        )}
                       <p className="font-semibold" style={{ color: PRIMARY }}>
                         {t.reserva.pagasFinalmente}{" "}
                         {formatBookingPrice(refundBreakdown.importeFinal)}
@@ -801,6 +847,20 @@ export default function ReservaDetallePage() {
                         formatPenalizacionImporteLabel(penalizacionTotal, lang),
                       )
                     : t.reserva.penalizacionAplicadaSinImporte}
+                </p>
+              </Section>
+            ) : showProveedorCompensacionCliente ? (
+              <Section title={t.reserva.compensacionCancelacionTitulo}>
+                <p className="text-sm leading-relaxed" style={{ color: "#444" }}>
+                  {booking.compensacion_cancelacion != null &&
+                  Number(booking.compensacion_cancelacion) > 0
+                    ? t.reserva.compensacionCancelacionCliente(
+                        formatPenalizacionImporteLabel(
+                          booking.compensacion_cancelacion,
+                          lang,
+                        ),
+                      )
+                    : t.reserva.compensacionCancelacionSinImporte}
                 </p>
               </Section>
             ) : null}

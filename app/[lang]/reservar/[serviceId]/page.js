@@ -78,8 +78,11 @@ import {
 import {
   getRefundPercent,
   getServiceStartDateTime,
+  hoursUntilServiceStart,
   normalizeCancelPolicy,
 } from "@/app/lib/cancelacion-politica";
+import { calcularCancelacionCliente } from "@/app/lib/cancelacion-cliente-reparto";
+import { formatPenalizacionImporteLabel } from "@/app/lib/penalizacion-cancel-proveedor";
 import {
   EMPTY_CHECKOUT_CONSENTS,
   bundleNeedsWithdrawalConsent,
@@ -3543,6 +3546,27 @@ export default function ReservarPage() {
     !disponibilidadChecking &&
     !tarifasLoading;
 
+  const cancelPreviewNow = useMemo(() => {
+    if (refundPercentNow == null || !precioListo) return null;
+    const mainLine =
+      priceSummary.lines.find((l) => l.id === service?.id) ??
+      priceSummary.lines[0];
+    if (!mainLine?.ready) return null;
+    return calcularCancelacionCliente({
+      precio_base: mainLine.base,
+      precio_total: mainLine.total,
+      pct: refundPercentNow,
+      hoursUntilStart: hoursUntilServiceStart(serviceStartAt),
+      credito_aplicado: 0,
+    });
+  }, [
+    refundPercentNow,
+    precioListo,
+    priceSummary.lines,
+    service?.id,
+    serviceStartAt,
+  ]);
+
   const { creditoAplicado, totalAPagar } = useMemo(() => {
     if (!precioListo || priceSummary.total <= 0) {
       return { creditoAplicado: 0, totalAPagar: 0 };
@@ -5059,7 +5083,19 @@ export default function ReservarPage() {
                             svc.id === service?.id && (
                               <p className="mt-1 text-[10px] text-[#92400e]">
                                 {t?.reservar?.siCancelarasAhora
-                                  ? t.reservar.siCancelarasAhora(refundPercentNow)
+                                  ? t.reservar.siCancelarasAhora(
+                                      refundPercentNow,
+                                      cancelPreviewNow
+                                        ? formatPenalizacionImporteLabel(
+                                            cancelPreviewNow.reembolso_bruto,
+                                            lang,
+                                          )
+                                        : null,
+                                      {
+                                        comisionNoDevuelta:
+                                          !!cancelPreviewNow?.retain_full_commission,
+                                      },
+                                    )
                                   : `Si cancelaras ahora: ${refundPercentNow}% de reembolso`}
                               </p>
                             )}

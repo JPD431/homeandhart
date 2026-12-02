@@ -19,6 +19,12 @@ export function getServiceStartDateTime(vertical, fechaInicio, hora) {
   return new Date(y, m - 1, d, 0, 0, 0, 0);
 }
 
+/** Horas hasta el inicio del servicio (null si no hay fecha). */
+export function hoursUntilServiceStart(serviceStartAt, cancelAt = new Date()) {
+  if (!serviceStartAt) return null;
+  return (serviceStartAt.getTime() - cancelAt.getTime()) / (1000 * 60 * 60);
+}
+
 /** Porcentaje de reembolso (0–100) si se cancela en cancelAt. */
 export function getRefundPercent(policy, cancelAt, serviceStartAt) {
   if (!serviceStartAt || cancelAt >= serviceStartAt) return 0;
@@ -26,8 +32,7 @@ export function getRefundPercent(policy, cancelAt, serviceStartAt) {
   const policyKey = normalizeCancelPolicy(policy);
   if (policyKey === "none") return 0;
 
-  const hoursUntil =
-    (serviceStartAt.getTime() - cancelAt.getTime()) / (1000 * 60 * 60);
+  const hoursUntil = hoursUntilServiceStart(serviceStartAt, cancelAt);
   const daysUntil = hoursUntil / 24;
 
   switch (policyKey) {
