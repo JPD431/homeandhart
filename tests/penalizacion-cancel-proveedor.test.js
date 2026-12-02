@@ -4,7 +4,10 @@ import {
   PENALIZACION_RATE_EARLY,
   PENALIZACION_RATE_LATE,
   calcularRepartoIndemnizacion,
+  formatPenalizacionImporteLabel,
 } from "@/app/lib/penalizacion-cancel-proveedor";
+import { shouldShowProveedorImporteReserva } from "@/app/lib/booking-display";
+import { translations } from "@/app/lib/i18n";
 
 describe("calcularRepartoIndemnizacion", () => {
   afterEach(() => {
@@ -145,5 +148,51 @@ describe("calcularRepartoIndemnizacion", () => {
     expect(reparto.indemnizacion_total).toBe(3);
     expect(reparto.parte_cliente).toBe(0);
     expect(reparto.parte_plataforma).toBe(3);
+  });
+});
+
+describe("formatPenalizacionImporteLabel + confirm i18n", () => {
+  it("formatea es/en", () => {
+    expect(formatPenalizacionImporteLabel(5, "es")).toBe("5,00 €");
+    expect(formatPenalizacionImporteLabel(5, "en")).toBe("5.00 €");
+    expect(formatPenalizacionImporteLabel(12.5, "es")).toBe("12,50 €");
+  });
+
+  it("el confirm del dashboard/reserva incluye el importe exacto", () => {
+    const importe = formatPenalizacionImporteLabel(5, "es");
+    expect(translations.es.dashboard.confirmarCancelarProveedor(importe)).toContain(
+      "penalización de 5,00 €",
+    );
+    expect(translations.es.dashboard.confirmarCancelarProveedor(importe)).toContain(
+      "100 %",
+    );
+    expect(translations.es.reserva.confirmarCancelarProveedor(importe)).toContain(
+      "5,00 €",
+    );
+    const en = formatPenalizacionImporteLabel(5, "en");
+    expect(translations.en.dashboard.confirmarCancelarProveedor(en)).toContain(
+      "penalty of 5.00 €",
+    );
+    expect(translations.en.reserva.confirmarCancelarProveedor(en)).toContain(
+      "5.00 €",
+    );
+  });
+});
+
+describe("shouldShowProveedorImporteReserva", () => {
+  it("solo pendiente / confirmada / completada", () => {
+    expect(shouldShowProveedorImporteReserva({ estado: "pendiente" })).toBe(true);
+    expect(shouldShowProveedorImporteReserva({ estado: "confirmada" })).toBe(true);
+    expect(shouldShowProveedorImporteReserva({ estado: "completada" })).toBe(true);
+    expect(shouldShowProveedorImporteReserva({ estado: "cancelada" })).toBe(false);
+    expect(
+      shouldShowProveedorImporteReserva({ estado: "cancelada_proveedor" }),
+    ).toBe(false);
+    expect(
+      shouldShowProveedorImporteReserva({ estado: "cancelada_garantia" }),
+    ).toBe(false);
+    expect(shouldShowProveedorImporteReserva({ estado: "incidencia" })).toBe(
+      false,
+    );
   });
 });

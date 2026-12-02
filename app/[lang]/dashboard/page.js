@@ -25,7 +25,12 @@ import { providerMissingContactBanner } from '@/app/lib/provider-publicacion';
 import {
   canShowProviderContact,
   getBookingStatusMeta,
+  shouldShowProveedorImporteReserva,
 } from '@/app/lib/booking-display';
+import {
+  calcularRepartoIndemnizacion,
+  formatPenalizacionImporteLabel,
+} from '@/app/lib/penalizacion-cancel-proveedor';
 import { supabase } from '@/app/lib/supabase';
 import {
   openStripeDashboard,
@@ -958,6 +963,8 @@ function formatReservaFechas(booking) {
 }
 
 function formatImporteReservaRecibida(booking, sinComisionProveedor, t) {
+  if (!shouldShowProveedorImporteReserva(booking)) return null;
+
   if (booking.pago_liberado_at != null) {
     if (booking.importe_transferido != null) {
       return {
@@ -1035,9 +1042,11 @@ function ReservaRecibidaCard({
             {clienteVerificado && <ClienteVerificadoBadge compact />}
           </div>
           <div style={{ fontSize: 11, color: '#666', marginTop: 4 }}>{formatReservaFechas(booking)}</div>
-          <div style={{ fontSize: 13, fontWeight: 500, color: PRIMARY, marginTop: 6 }}>
-            {importeReserva.label} {importeReserva.amount}
-          </div>
+          {importeReserva ? (
+            <div style={{ fontSize: 13, fontWeight: 500, color: PRIMARY, marginTop: 6 }}>
+              {importeReserva.label} {importeReserva.amount}
+            </div>
+          ) : null}
           {booking.mensaje && (
             <p
               style={{
@@ -1263,9 +1272,11 @@ function ReservaRecibidaCard({
 }
 
 function ReservasRecibidas({ perfil, BRAND, highlightBookingId, router, t }) {
+  const { lang } = useLang();
   const { toast, showSuccess, showError, dismiss } = useActionToast();
   const [bookings, setBookings] = useState([]);
   const [serviceMap, setServiceMap] = useState({});
+  const [serviceVerticalMap, setServiceVerticalMap] = useState({});
   const [clientNames, setClientNames] = useState({});
   const [clientVerified, setClientVerified] = useState({});
   const [clienteContactos, setClienteContactos] = useState({});
@@ -1308,14 +1319,18 @@ function ReservasRecibidas({ perfil, BRAND, highlightBookingId, router, t }) {
       await withLoadTimeout((async () => {
         const { data: services, error: servicesError } = await supabase
           .from('services')
-          .select('id, titulo')
+          .select('id, titulo, vertical')
           .eq('proveedor_id', perfil.id);
 
         if (servicesError) throw servicesError;
 
         const servicesList = services ?? [];
         const map = Object.fromEntries(servicesList.map((s) => [s.id, s.titulo || t.dashboard.servicioFallback]));
+        const verticalMap = Object.fromEntries(
+          servicesList.map((s) => [s.id, s.vertical ?? null]),
+        );
         setServiceMap(map);
+        setServiceVerticalMap(verticalMap);
 
         const serviceIds = servicesList.map((s) => s.id);
 
@@ -1324,6 +1339,7 @@ function ReservasRecibidas({ perfil, BRAND, highlightBookingId, router, t }) {
           setClientNames({});
           setClientVerified({});
           setClienteContactos({});
+          setServiceVerticalMap({});
           return;
         }
 
@@ -1462,7 +1478,22 @@ function ReservasRecibidas({ perfil, BRAND, highlightBookingId, router, t }) {
   }
 
   async function handleCancelProvider(bookingId) {
-    if (!window.confirm(t.dashboard.confirmarCancelarProveedor)) {
+    const booking = bookings.find((b) => b.id === bookingId);
+    const vertical = booking
+      ? serviceVerticalMap[booking.service_id] ?? null
+      : null;
+    const reparto = booking
+      ? calcularRepartoIndemnizacion(booking, { vertical })
+      : { indemnizacion_total: 0 };
+    const importeLabel = formatPenalizacionImporteLabel(
+      reparto.indemnizacion_total,
+      lang,
+    );
+    const confirmMsg =
+      typeof t.dashboard.confirmarCancelarProveedor === 'function'
+        ? t.dashboard.confirmarCancelarProveedor(importeLabel)
+        : t.dashboard.confirmarCancelarProveedor;
+    if (!window.confirm(confirmMsg)) {
       return;
     }
 

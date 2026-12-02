@@ -82,3 +82,15 @@ export function calcularRepartoIndemnizacion(booking, opts = {}) {
     hours_until: hoursUntil,
   };
 }
+
+/**
+ * Formatea el importe de penalización para el diálogo de confirmación.
+ * es: "5,00 €" · en: "5.00 €"
+ * @param {number} amount
+ * @param {string} [lang]
+ */
+export function formatPenalizacionImporteLabel(amount, lang = "es") {
+  const fixed = (Number(amount) || 0).toFixed(2);
+  if (lang === "en") return `${fixed} €`;
+  return `${fixed.replace(".", ",")} €`;
+}

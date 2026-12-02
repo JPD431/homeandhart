@@ -284,6 +284,21 @@ export function getBookingEstado(booking) {
   return estado;
 }
 
+/** Estados en los que el proveedor ve cobro estimado / cobrado en tarjetas. */
+const PROVEEDOR_IMPORTE_ESTADOS = new Set([
+  "pendiente",
+  "confirmada",
+  "completada",
+]);
+
+/**
+ * ¿Mostrar "Cobras (estimado)" / "Cobrado" en la tarjeta del proveedor?
+ * Canceladas (cliente o proveedor) y el resto de estados → no.
+ */
+export function shouldShowProveedorImporteReserva(booking) {
+  return PROVEEDOR_IMPORTE_ESTADOS.has(getBookingEstado(booking));
+}
+
 /** Estados que cuentan como cancelados en filtros de historial. */
 export function isCanceladoEstado(estado) {
   return (

@@ -20,6 +20,10 @@ import {
   getLugarServicioLabel,
 } from "@/app/lib/booking-display";
 import { getIngresoProveedorFromBooking } from "@/app/lib/ingresos-proveedor";
+import {
+  calcularRepartoIndemnizacion,
+  formatPenalizacionImporteLabel,
+} from "@/app/lib/penalizacion-cancel-proveedor";
 import { buildLoginUrl } from "@/app/lib/auth-redirect";
 import { canLeaveReview } from "@/app/lib/reviews";
 import {
@@ -287,10 +291,18 @@ export default function ReservaDetallePage() {
   }
 
   async function handleCancelProveedor() {
-    if (
-      !booking ||
-      !window.confirm(t.reserva.confirmarCancelarProveedor)
-    ) {
+    if (!booking) return;
+    const vertical = booking.services?.vertical ?? null;
+    const reparto = calcularRepartoIndemnizacion(booking, { vertical });
+    const importeLabel = formatPenalizacionImporteLabel(
+      reparto.indemnizacion_total,
+      lang,
+    );
+    const confirmMsg =
+      typeof t.reserva.confirmarCancelarProveedor === "function"
+        ? t.reserva.confirmarCancelarProveedor(importeLabel)
+        : t.reserva.confirmarCancelarProveedor;
+    if (!window.confirm(confirmMsg)) {
       return;
     }
     setCancelling(true);

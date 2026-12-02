@@ -985,7 +985,8 @@ export const translations = {
       reservaAceptada: "Reserva aceptada correctamente.",
       reservaRechazada: "Reserva rechazada. Se ha liberado el pago del cliente.",
       incidenciaEnviada: "Incidencia enviada. Nuestro equipo la revisará y te contactará.",
-      confirmarCancelarProveedor: "¿Seguro que quieres cancelar esta reserva confirmada? El cliente recuperará el 100 % (tarjeta y crédito). Se te aplicará una penalización (10 % o 25 % de la base según la antelación, mínimo 5 €) que se descontará de tus próximos pagos.",
+      confirmarCancelarProveedor: (importe) =>
+        `¿Seguro que quieres cancelar esta reserva confirmada? El cliente recuperará el 100 % (tarjeta y crédito). Se te aplicará una penalización de ${importe} que se descontará de tus próximos pagos.`,
       errorCancelarReserva: "No se pudo cancelar la reserva.",
       reservaCancelada: "Reserva cancelada. El cliente recupera el 100 % (tarjeta y crédito). La penalización se descontará de tus próximos pagos.",
       stripeWarningGenerico: "La cancelación se registró, pero hubo una incidencia al procesar el reembolso del cliente. Contacta con soporte si persiste.",
@@ -1367,7 +1368,8 @@ export const translations = {
       buscarAlternativas: "Buscar alternativas",
       verAnuncio: "Ver anuncio",
       confirmarCancelarCliente: "¿Seguro que quieres cancelar esta reserva?",
-      confirmarCancelarProveedor: "¿Cancelar esta reserva? El cliente recuperará el 100 % (tarjeta y crédito) y se te aplicará una penalización que se descontará de tus próximos pagos.",
+      confirmarCancelarProveedor: (importe) =>
+        `¿Cancelar esta reserva? El cliente recuperará el 100 % (tarjeta y crédito). Se te aplicará una penalización de ${importe} que se descontará de tus próximos pagos.`,
       confirmarCompletar: "¿Confirmas que el servicio se realizó correctamente? Se marcará como completado y se liberará el pago al proveedor.",
       canceladaOk: "Reserva cancelada correctamente.",
       canceladaError: "No se pudo cancelar la reserva. Inténtalo de nuevo.",
@@ -2700,7 +2702,8 @@ export const translations = {
       reservaAceptada: "Booking accepted successfully.",
       reservaRechazada: "Booking declined. The client's payment has been released.",
       incidenciaEnviada: "Incident reported. Our team will review it and contact you.",
-      confirmarCancelarProveedor: "Are you sure you want to cancel this confirmed booking? The client will recover 100% (card and credit). A penalty will apply (10% or 25% of the base depending on notice, €5 minimum) and will be deducted from your future payouts.",
+      confirmarCancelarProveedor: (importe) =>
+        `Are you sure you want to cancel this confirmed booking? The client will recover 100% (card and credit). A penalty of ${importe} will apply and will be deducted from your future payouts.`,
       errorCancelarReserva: "Could not cancel the booking.",
       reservaCancelada: "Booking cancelled. The client recovers 100% (card and credit). The penalty will be deducted from your future payouts.",
       stripeWarningGenerico: "The cancellation was recorded, but there was an issue processing the client's refund. Contact support if it persists.",
@@ -3081,7 +3084,8 @@ export const translations = {
       buscarAlternativas: "Find alternatives",
       verAnuncio: "View listing",
       confirmarCancelarCliente: "Are you sure you want to cancel this booking?",
-      confirmarCancelarProveedor: "Cancel this booking? The client will recover 100% (card and credit), and a penalty will be deducted from your future payouts.",
+      confirmarCancelarProveedor: (importe) =>
+        `Cancel this booking? The client will recover 100% (card and credit). A penalty of ${importe} will be deducted from your future payouts.`,
       confirmarCompletar: "Confirm the service was completed correctly? It will be marked as completed and payment will be released to the provider.",
       canceladaOk: "Booking cancelled successfully.",
       canceladaError: "Could not cancel the booking. Please try again.",
