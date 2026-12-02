@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { BRAND } from "@/app/components/brand";
 import { MOTIVOS_REPORTE_PERFIL } from "@/app/lib/report-severity";
 import { useLang } from "@/app/lib/LangContext";
@@ -29,6 +30,11 @@ export default function ReportarModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -39,8 +45,6 @@ export default function ReportarModal({
     setError("");
     setSuccess(false);
   }, [open]);
-
-  if (!open) return null;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -105,7 +109,9 @@ export default function ReportarModal({
     declaracion &&
     !submitting;
 
-  return (
+  if (!open || !mounted) return null;
+
+  const modal = (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
       <div
         className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-lg"
@@ -121,8 +127,12 @@ export default function ReportarModal({
             <button
               type="button"
               onClick={handleClose}
-              className="mt-6 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-              style={{ backgroundColor: BRAND.primary }}
+              className="mt-6 rounded-xl px-5 py-2.5 text-sm font-semibold text-white no-underline transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: BRAND.primary,
+                color: "#fff",
+                textDecoration: "none",
+              }}
             >
               Cerrar
             </button>
@@ -209,15 +219,25 @@ export default function ReportarModal({
                 type="button"
                 disabled={submitting}
                 onClick={handleClose}
-                className="rounded-xl border px-4 py-2.5 text-sm font-semibold text-[#666] transition-colors hover:bg-[#f7f5f2] disabled:opacity-60"
-                style={{ borderColor: BRAND.border }}
+                className="rounded-xl border px-4 py-2.5 text-sm font-semibold text-[#666] no-underline transition-colors hover:bg-[#f7f5f2] disabled:opacity-60"
+                style={{
+                  borderColor: BRAND.border,
+                  color: "#666",
+                  textDecoration: "none",
+                  backgroundColor: "#fff",
+                }}
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={!canSubmit}
-                className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white no-underline transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                style={{
+                  color: "#fff",
+                  textDecoration: "none",
+                  backgroundColor: "#dc2626",
+                }}
               >
                 {submitting ? "Enviando…" : "Enviar reporte"}
               </button>
@@ -227,4 +247,6 @@ export default function ReportarModal({
       </div>
     </div>
   );
+
+  return createPortal(modal, document.body);
 }
