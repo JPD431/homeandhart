@@ -1,6 +1,5 @@
-import { MOTIVOS_INCIDENCIA_RESERVA } from "@/app/lib/report-severity";
-
-export { MOTIVOS_INCIDENCIA_RESERVA } from "@/app/lib/report-severity";
+/** Motivo libre de incidencia: obligatorio, máx. 120 caracteres. */
+export const MOTIVO_INCIDENCIA_MAX_LEN = 120;
 
 /** Estados en los que cliente o proveedor pueden reportar una incidencia. */
 export const ESTADOS_REPORTABLES_INCIDENCIA = new Set([
@@ -15,9 +14,41 @@ export function puedeReportarIncidencia(estado) {
 }
 
 /**
+ * Normaliza el motivo libre de una incidencia.
+ * @param {unknown} motivo
+ * @returns {{ ok: true, motivo: string } | { ok: false, error: string, status: number }}
+ */
+export function normalizeMotivoIncidencia(motivo) {
+  if (typeof motivo !== "string") {
+    return {
+      ok: false,
+      error: "Indica el motivo de la incidencia.",
+      status: 400,
+    };
+  }
+  const trimmed = motivo.trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      error: "Indica el motivo de la incidencia.",
+      status: 400,
+    };
+  }
+  if (trimmed.length > MOTIVO_INCIDENCIA_MAX_LEN) {
+    return {
+      ok: false,
+      error: `El motivo no puede superar ${MOTIVO_INCIDENCIA_MAX_LEN} caracteres.`,
+      status: 400,
+    };
+  }
+  return { ok: true, motivo: trimmed };
+}
+
+/**
  * Registra incidencia en `reports` y marca la reserva como `incidencia`.
- * Coherente con el panel admin (pestaña Reportes) y retención de pago vía cron.
- * La suspensión cautelar se dispara desde las rutas API tras un resultado exitoso.
+ * Motivo: texto libre (no se exige catálogo). Gravedad: normal (sin auto-suspensión
+ * por motivo desconocido); queda en estado pendiente para revisión manual.
+ * La suspensión cautelar solo aplica a motivos graves catalogados en reportes de perfil.
  */
 export async function registrarIncidenciaReserva(supabaseAdmin, {
   booking,
@@ -59,18 +90,21 @@ export async function registrarIncidenciaReserva(supabaseAdmin, {
     };
   }
 
+  const motivoNorm = normalizeMotivoIncidencia(motivo);
+  if (!motivoNorm.ok) {
+    return { error: motivoNorm.error, status: motivoNorm.status };
+  }
+
   const reportedId =
     reporterRol === "cliente" ? service.proveedor_id : booking.cliente_id;
-  const motivoFinal = motivo?.trim() || "Incidencia en reserva";
+  const motivoFinal = motivoNorm.motivo;
   const descripcion = comentario?.trim() || "";
 
-  const motivoPermitido =
-    MOTIVOS_INCIDENCIA_RESERVA.includes(motivoFinal) ||
-    motivoFinal === "Incidencia reportada tras el servicio (email)" ||
-    motivoFinal === "Incidencia en reserva";
-
-  if (!motivoPermitido) {
-    return { error: "Motivo de incidencia no válido", status: 400 };
+  if (!descripcion) {
+    return {
+      error: "Describe el problema antes de enviar.",
+      status: 400,
+    };
   }
 
   const { data: insertedReport, error: reportError } = await supabaseAdmin
@@ -81,9 +115,7 @@ export async function registrarIncidenciaReserva(supabaseAdmin, {
       booking_id: booking.id,
       tipo: "servicio",
       motivo: motivoFinal,
-      descripcion: descripcion
-        ? `Reportado por ${reporterRol}: ${descripcion}`
-        : `Reportado por ${reporterRol}`,
+      descripcion: `Reportado por ${reporterRol}: ${descripcion}`,
       estado: "pendiente",
     })
     .select("id")

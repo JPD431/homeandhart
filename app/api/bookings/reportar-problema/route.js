@@ -30,7 +30,7 @@ export async function POST(request) {
     return NextResponse.json({ error: "Body inválido" }, { status: 400 });
   }
 
-  const { bookingId, token, comentario } = body ?? {};
+  const { bookingId, token, comentario, motivo } = body ?? {};
   const declaracion =
     body?.declaracion_incidencia ?? body?.declaracionIncidencia;
 
@@ -75,7 +75,6 @@ export async function POST(request) {
   }
 
   const service = booking.services ?? {};
-  const motivo = "Incidencia reportada tras el servicio (email)";
 
   const consentResult = await validateAndRecordDeclaracionConsent(
     supabaseAdmin,

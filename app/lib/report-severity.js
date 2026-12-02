@@ -28,7 +28,8 @@ const GRAVES_SET = new Set(MOTIVOS_GRAVES);
 
 /**
  * ¿El motivo está catalogado como grave?
- * "Otro" y motivos desconocidos → false (no auto-suspender).
+ * "Otro", motivos desconocidos y texto libre de incidencias → false
+ * (gravedad normal; revisión manual; no auto-suspender).
  * @param {string | null | undefined} motivo
  * @returns {boolean}
  */
@@ -53,7 +54,8 @@ export const MOTIVOS_REPORTE_PERFIL = Object.freeze([
 ]);
 
 /**
- * Motivos del formulario de incidencia de reserva (orden UI).
+ * @deprecated La incidencia usa motivo en texto libre (normalizeMotivoIncidencia).
+ * Conservado solo por compatibilidad con imports antiguos.
  */
 export const MOTIVOS_INCIDENCIA_RESERVA = Object.freeze([
   "Riesgo o seguridad del menor",

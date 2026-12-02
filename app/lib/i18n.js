@@ -23,6 +23,9 @@ export const translations = {
         "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio.",
       reportarBtn: "Reportar",
       reportarPrefijo: "¿Algo va mal?",
+      motivoLabel: "Motivo:",
+      motivoAyuda: "Resume en pocas palabras qué ha pasado",
+      motivoRequerido: "Indica el motivo de la incidencia.",
     },
     cookieBanner: {
       titulo: "Tu privacidad, tu elección",
@@ -1793,6 +1796,9 @@ export const translations = {
         "Do not include health data or other people's personal data unless essential for the service.",
       reportarBtn: "Report",
       reportarPrefijo: "Something wrong?",
+      motivoLabel: "Reason:",
+      motivoAyuda: "Summarise in a few words what happened",
+      motivoRequerido: "Please enter the reason for the incident.",
     },
     cookieBanner: {
       titulo: "Your privacy, your choice",
