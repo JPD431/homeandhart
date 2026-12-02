@@ -26,18 +26,20 @@ export default function ReportarPerfilButton({
           onClick={() => setOpen(true)}
           className={
             className ||
-            "text-xs text-[#6b6b6b] underline transition-colors hover:text-[#1d4f91]"
+            "text-[14px] text-[#1d4f91] underline transition-opacity hover:opacity-80"
           }
         >
           {buttonLabel}
         </button>
       ) : (
-        <p className={`mt-10 text-center text-xs text-[#6b6b6b] ${className}`}>
+        <p
+          className={`mt-10 text-center text-[14px] text-[#4a4a4a] ${className}`}
+        >
           {t?.declaraciones?.reportarPrefijo || "¿Algo va mal?"}{" "}
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="text-[#6b6b6b] underline transition-colors hover:text-[#1d4f91]"
+            className="text-[#1d4f91] underline transition-opacity hover:opacity-80"
           >
             {buttonLabel}
           </button>

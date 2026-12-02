@@ -39,6 +39,31 @@ export function isMotivoGrave(motivo) {
 }
 
 /**
+ * Valida el motivo del modal "Reportar perfil" (catálogo cerrado).
+ * Vacío o desconocido → rechazo.
+ * @param {unknown} motivo
+ * @returns {{ ok: true, motivo: string } | { ok: false, error: string, status: number }}
+ */
+export function normalizeMotivoReportePerfil(motivo) {
+  if (typeof motivo !== "string" || !motivo.trim()) {
+    return {
+      ok: false,
+      error: "Elige un motivo.",
+      status: 400,
+    };
+  }
+  const trimmed = motivo.trim();
+  if (!MOTIVOS_REPORTE_PERFIL.includes(trimmed)) {
+    return {
+      ok: false,
+      error: "Motivo no válido",
+      status: 400,
+    };
+  }
+  return { ok: true, motivo: trimmed };
+}
+
+/**
  * Motivos del modal "Reportar perfil" (orden UI).
  * Graves de seguridad primero; luego leves aplicables; Otro al final.
  */

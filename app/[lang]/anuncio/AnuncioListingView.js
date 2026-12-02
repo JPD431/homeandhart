@@ -119,7 +119,6 @@ export default function AnuncioListingView({
                 "Proveedor"
               }
               variant="plain"
-              className="text-xs text-[#6b6b6b] underline transition-colors hover:text-[#1d4f91]"
             />
           </div>
         ) : null}

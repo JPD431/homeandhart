@@ -23,7 +23,7 @@ export default function ReportarModal({
 }) {
   const { lang } = useLang();
   const t = useTranslation(lang);
-  const [motivo, setMotivo] = useState(MOTIVOS[0]);
+  const [motivo, setMotivo] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [declaracion, setDeclaracion] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -32,7 +32,7 @@ export default function ReportarModal({
 
   useEffect(() => {
     if (!open) return;
-    setMotivo(MOTIVOS[0]);
+    setMotivo("");
     setDescripcion("");
     setDeclaracion(false);
     setSubmitting(false);
@@ -44,6 +44,12 @@ export default function ReportarModal({
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (!motivo) {
+      setError(
+        t?.declaraciones?.eligeMotivo || "Elige un motivo…",
+      );
+      return;
+    }
     if (!descripcion.trim()) {
       setError("Describe el problema antes de enviar.");
       return;
@@ -93,7 +99,11 @@ export default function ReportarModal({
     onClose();
   }
 
-  const canSubmit = Boolean(descripcion.trim()) && declaracion && !submitting;
+  const canSubmit =
+    Boolean(motivo) &&
+    Boolean(descripcion.trim()) &&
+    declaracion &&
+    !submitting;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
@@ -136,10 +146,14 @@ export default function ReportarModal({
               <select
                 id="report-motivo"
                 value={motivo}
+                required
                 onChange={(e) => setMotivo(e.target.value)}
                 className={inputClass}
                 style={{ borderColor: BRAND.border }}
               >
+                <option value="">
+                  {t?.declaraciones?.eligeMotivo || "Elige un motivo…"}
+                </option>
                 {MOTIVOS.map((option) => (
                   <option key={option} value={option}>
                     {option}

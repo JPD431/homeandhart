@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { createClient as createServerClient } from "@/lib/supabase/server";
-import { MOTIVOS_REPORTE_PERFIL } from "@/app/lib/report-severity";
+import { normalizeMotivoReportePerfil } from "@/app/lib/report-severity";
 import { dispatchPlatformEmail } from "@/app/lib/platform-email-dispatch";
 import { enforceRateLimit, getClientIp } from "@/app/lib/rate-limit";
 import { maybeSuspenderPorReporteGrave } from "@/app/lib/suspension-cautelar";
@@ -51,7 +51,6 @@ export async function POST(request) {
   const reportedId =
     typeof body?.reported_id === "string" ? body.reported_id.trim() : "";
   const tipo = typeof body?.tipo === "string" ? body.tipo.trim() : "";
-  const motivo = typeof body?.motivo === "string" ? body.motivo.trim() : "";
   const descripcion =
     typeof body?.descripcion === "string" ? body.descripcion.trim() : "";
   const bookingId =
@@ -69,9 +68,14 @@ export async function POST(request) {
   if (!TIPOS_VALIDOS.has(tipo)) {
     return NextResponse.json({ error: "tipo inválido" }, { status: 400 });
   }
-  if (!MOTIVOS_REPORTE_PERFIL.includes(motivo)) {
-    return NextResponse.json({ error: "Motivo no válido" }, { status: 400 });
+  const motivoNorm = normalizeMotivoReportePerfil(body?.motivo);
+  if (!motivoNorm.ok) {
+    return NextResponse.json(
+      { error: motivoNorm.error },
+      { status: motivoNorm.status },
+    );
   }
+  const motivo = motivoNorm.motivo;
   if (!descripcion) {
     return NextResponse.json(
       { error: "Describe el problema antes de enviar." },

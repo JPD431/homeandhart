@@ -26,6 +26,7 @@ export const translations = {
       motivoLabel: "Motivo:",
       motivoAyuda: "Resume en pocas palabras qué ha pasado",
       motivoRequerido: "Indica el motivo de la incidencia.",
+      eligeMotivo: "Elige un motivo…",
     },
     cookieBanner: {
       titulo: "Tu privacidad, tu elección",
@@ -1799,6 +1800,7 @@ export const translations = {
       motivoLabel: "Reason:",
       motivoAyuda: "Summarise in a few words what happened",
       motivoRequerido: "Please enter the reason for the incident.",
+      eligeMotivo: "Choose a reason…",
     },
     cookieBanner: {
       titulo: "Your privacy, your choice",

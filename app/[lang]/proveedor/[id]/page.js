@@ -855,12 +855,13 @@ export default async function ProveedorPage({ params }) {
             .proveedor-reportar-wrap p {
               margin-top: 4px !important;
               text-align: right !important;
-              font-size: 10px !important;
-              color: #bbb !important;
+              font-size: 14px !important;
+              color: #4a4a4a !important;
             }
             .proveedor-reportar-wrap button {
-              color: #bbb !important;
-              font-size: 10px !important;
+              color: #1d4f91 !important;
+              font-size: 14px !important;
+              text-decoration: underline !important;
             }
           `,
         }}
