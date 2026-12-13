@@ -3122,6 +3122,174 @@ export async function dispatchPlatformEmail(payload = {}) {
       return { ok: true, status: 200, data: { success: true } };
     }
 
+    if (
+      tipo === "cert_sexuales_aviso30" ||
+      tipo === "cert_sexuales_aviso7" ||
+      tipo === "cert_sexuales_caducado"
+    ) {
+      const userId = data.user_id || data.proveedor_id;
+      if (isExcludedFromUserEmailSequences(userId)) {
+        return { ok: true, status: 200, data: { skipped: true } };
+      }
+      const email =
+        data.email || (userId ? await resolverEmailUsuario(userId) : null);
+      if (!email) {
+        return {
+          ok: false,
+          status: 400,
+          error: "No se encontró el email del destinatario",
+        };
+      }
+      const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
+      const docsUrl = `${baseUrl}/editar-perfil?tab=documentos`;
+      const nombre = (data.nombre || "proveedor").replace(/</g, "&lt;");
+      const lang = data.lang === "en" ? "en" : "es";
+      const days = Number(data.days_left);
+      const caduca = (data.caduca_ymd || "").replace(/</g, "&lt;");
+
+      const copy = {
+        es: {
+          aviso30: {
+            subject: "Tu certificado de delitos sexuales caduca pronto · Home&Heart",
+            title: "Renueva tu certificado",
+            body: `Hola <strong>${nombre}</strong>, tu certificado de delitos de naturaleza sexual caduca el <strong>${caduca || "próximamente"}</strong>${Number.isFinite(days) ? ` (en ${days} día${days === 1 ? "" : "s"})` : ""}. Sube el certificado nuevo con su fecha de emisión para seguir ofreciendo cuidado de niños.`,
+            cta: "Ir a Documentos →",
+          },
+          aviso7: {
+            subject: "Quedan pocos días: renueva tu certificado · Home&Heart",
+            title: "Quedan pocos días",
+            body: `Hola <strong>${nombre}</strong>, tu certificado de delitos de naturaleza sexual caduca el <strong>${caduca || "muy pronto"}</strong>${Number.isFinite(days) ? ` (en ${days} día${days === 1 ? "" : "s"})` : ""}. Si no lo renuevas a tiempo, pausaremos tus anuncios de niñera hasta que subas el certificado nuevo.`,
+            cta: "Subir certificado →",
+          },
+          caducado: {
+            subject: "Certificado caducado: anuncios de niñera pausados · Home&Heart",
+            title: "Certificado caducado",
+            body: `Hola <strong>${nombre}</strong>, tu certificado de delitos de naturaleza sexual ha caducado${caduca ? ` (${caduca})` : ""}. Hemos desactivado la aprobación de documentación de niñera y pausado tus anuncios de ese servicio. Las reservas ya confirmadas no se cancelan. Sube un certificado nuevo (con fecha de emisión) en Documentos para volver a publicar.`,
+            cta: "Ir a Documentos →",
+          },
+        },
+        en: {
+          aviso30: {
+            subject: "Your sexual offences certificate expires soon · Home&Heart",
+            title: "Renew your certificate",
+            body: `Hi <strong>${nombre}</strong>, your sexual offences certificate expires on <strong>${caduca || "soon"}</strong>${Number.isFinite(days) ? ` (in ${days} day${days === 1 ? "" : "s"})` : ""}. Upload a new certificate with its issue date so you can keep offering childcare.`,
+            cta: "Go to Documents →",
+          },
+          aviso7: {
+            subject: "Only a few days left: renew your certificate · Home&Heart",
+            title: "Only a few days left",
+            body: `Hi <strong>${nombre}</strong>, your sexual offences certificate expires on <strong>${caduca || "very soon"}</strong>${Number.isFinite(days) ? ` (in ${days} day${days === 1 ? "" : "s"})` : ""}. If you don't renew in time, we will pause your childcare listings until you upload a new certificate.`,
+            cta: "Upload certificate →",
+          },
+          caducado: {
+            subject: "Certificate expired: childcare listings paused · Home&Heart",
+            title: "Certificate expired",
+            body: `Hi <strong>${nombre}</strong>, your sexual offences certificate has expired${caduca ? ` (${caduca})` : ""}. We have revoked childcare documentation approval and paused those listings. Confirmed bookings are not cancelled. Upload a new certificate (with issue date) under Documents to publish again.`,
+            cta: "Go to Documents →",
+          },
+        },
+      };
+
+      const key =
+        tipo === "cert_sexuales_aviso30"
+          ? "aviso30"
+          : tipo === "cert_sexuales_aviso7"
+            ? "aviso7"
+            : "caducado";
+      const t = copy[lang][key];
+
+      const result = await resend.emails.send({
+        from: FROM,
+        to: email,
+        subject: t.subject,
+        html: emailLayout({
+          title: t.title,
+          bodyHtml: `
+            <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">${t.title}</h1>
+            <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#444;">
+              ${t.body}
+            </p>
+            <p style="margin:0;text-align:center;">
+              <a href="${docsUrl}" style="display:inline-block;background-color:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:15px;font-weight:600;">
+                ${t.cta}
+              </a>
+            </p>
+          `,
+        }),
+      });
+
+      if (result.error) {
+        return { ok: false, status: 400, error: result.error.message };
+      }
+
+      return { ok: true, status: 200, data: { success: true } };
+    }
+
+    if (tipo === "admin_cert_sexuales_resumen") {
+      const {
+        resolveSupportNotificationEmail,
+      } = await import("@/app/lib/cert-sexuales-caducidad");
+      const to =
+        (typeof data.to === "string" && data.to.includes("@")
+          ? data.to
+          : null) || resolveSupportNotificationEmail();
+      const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
+      const adminUrl = `${baseUrl}/admin`;
+      const today = (data.today || "").toString().replace(/</g, "&lt;");
+
+      function listHtml(rows, emptyLabel) {
+        if (!Array.isArray(rows) || rows.length === 0) {
+          return `<p style="margin:0;font-size:13px;color:#888;">${emptyLabel}</p>`;
+        }
+        return `<ul style="margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.6;color:#444;">${rows
+          .map((r) => {
+            const nom = String(r.nombre || "—").replace(/</g, "&lt;");
+            const id = String(r.id || "").replace(/</g, "&lt;");
+            const extra = r.caducaYmd
+              ? ` · caduca ${String(r.caducaYmd).replace(/</g, "&lt;")}${r.daysLeft != null ? ` (${r.daysLeft}d)` : ""}`
+              : r.emitidoAt
+                ? ` · emisión ${String(r.emitidoAt).replace(/</g, "&lt;")}`
+                : "";
+            return `<li><strong>${nom}</strong> <span style="color:#888;">(${id})</span>${extra}</li>`;
+          })
+          .join("")}</ul>`;
+      }
+
+      const caduca30 = data.caduca_en_30 || [];
+      const cadHoy = data.caducados_hoy || [];
+      const sinFecha = data.sin_fecha || [];
+
+      const result = await resend.emails.send({
+        from: FROM,
+        to,
+        subject: `Certificados sexuales · resumen ${today || "diario"}`,
+        html: emailLayout({
+          title: "Resumen certificados delitos sexuales",
+          bodyHtml: `
+            <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">Resumen diario · certificados sexuales</h1>
+            <p style="margin:0 0 16px;font-size:14px;color:#444;">Fecha de referencia: <strong>${today || "—"}</strong></p>
+            <h2 style="margin:20px 0 8px;font-size:15px;color:#1a1a1a;">Caducan en ≤30 días (${caduca30.length})</h2>
+            ${listHtml(caduca30, "Ninguno")}
+            <h2 style="margin:20px 0 8px;font-size:15px;color:#1a1a1a;">Caducados hoy (${cadHoy.length})</h2>
+            ${listHtml(cadHoy, "Ninguno")}
+            <h2 style="margin:20px 0 8px;font-size:15px;color:#1a1a1a;">Aprobados sin fecha de emisión (${sinFecha.length})</h2>
+            ${listHtml(sinFecha, "Ninguno")}
+            <p style="margin:24px 0 0;text-align:center;">
+              <a href="${adminUrl}" style="display:inline-block;background-color:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:15px;font-weight:600;">
+                Abrir admin →
+              </a>
+            </p>
+          `,
+        }),
+      });
+
+      if (result.error) {
+        return { ok: false, status: 400, error: result.error.message };
+      }
+
+      return { ok: true, status: 200, data: { success: true } };
+    }
+
     if (tipo === "soporte_contacto") {
       // Email dirigido a soporte@ — no es secuencia al usuario.
       const soporteTo = "soporte@homeandheart.es";
