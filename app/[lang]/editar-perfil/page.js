@@ -44,6 +44,7 @@ import {
   getVerticalColor,
   GREEN,
   ORANGE,
+  uniqueServiceVerticalIds,
 } from "@/app/lib/provider-verticals";
 import {
   DEFAULT_CAPACIDAD_ALOJAMIENTO,
@@ -1188,15 +1189,15 @@ function PreviewPanel({
           <ProveedorTipoBadge tipo={tipoBadge} className="mt-0.5 block" />
           {ciudad && <p className="text-xs text-[#666]">{ciudad}</p>}
           <div className="mt-2 flex flex-wrap gap-1">
-            {services.map((s) => {
-              const v = VERTICALS.find((x) => x.id === s.vertical);
+            {uniqueServiceVerticalIds(services).map((verticalId) => {
+              const v = VERTICALS.find((x) => x.id === verticalId);
               return (
                 <span
-                  key={s.id}
+                  key={verticalId}
                   className="rounded-full px-2 py-0.5 text-[10px] font-semibold text-white"
                   style={{ backgroundColor: v?.color || PRIMARY }}
                 >
-                  {v?.label || s.vertical}
+                  {v?.label || verticalId}
                 </span>
               );
             })}

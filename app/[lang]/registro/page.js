@@ -486,6 +486,15 @@ function RegistroForm() {
           <p style={{ fontSize: 11, color: "#6b6b6b", marginTop: 12 }}>
             {t.registro.verificacionSpam}
           </p>
+          <p style={{ fontSize: 12, color: "#6b6b6b", marginTop: 16, lineHeight: 1.6 }}>
+            {t.registro.verificacionYaTienesCuenta}{" "}
+            <Link
+              href="/login"
+              style={{ color: PRIMARY, fontWeight: 500, textDecoration: "none" }}
+            >
+              {t.registro.verificacionIniciaSesion}
+            </Link>
+          </p>
           {error && (
             <AuthError id="registro-error" style={{ marginTop: 16 }}>
               {error}

@@ -872,12 +872,25 @@ function TabProveedor({ perfil, userEmail, router, BRAND, highlightBookingId, t 
           </p>
         </div>
       ) : null}
-      {cancelaciones12m != null && (
-        <p style={{ margin: '0 0 12px', fontSize: 12, color: '#666' }}>
-          {typeof t.dashboard.cancelaciones12m === 'function'
-            ? t.dashboard.cancelaciones12m(Number(cancelaciones12m.count) || 0)
-            : `Cancelaciones en los últimos 12 meses: ${Number(cancelaciones12m.count) || 0}`}
-        </p>
+      {cancelaciones12m != null &&
+        Number(cancelaciones12m.count) > 0 &&
+        !suspendidoPorCancelaciones && (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: '14px 16px',
+            borderRadius: 10,
+            border: '1px solid #f5d0a9',
+            background: '#fdf6ee',
+            textAlign: 'left',
+          }}
+        >
+          <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: '#2a3a4a' }}>
+            {typeof t.dashboard.cancelaciones12m === 'function'
+              ? t.dashboard.cancelaciones12m(Number(cancelaciones12m.count) || 0)
+              : `Cancelaciones en los últimos 12 meses: ${Number(cancelaciones12m.count) || 0}`}
+          </p>
+        </div>
       )}
       {/* Cobros arriba en móvil: visible sin scrollear el checklist */}
       {cobrosCard}
