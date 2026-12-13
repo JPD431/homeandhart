@@ -251,9 +251,12 @@ export default function Hero() {
     async function loadVerticalStats() {
       const { data, error } = await supabase
         .from("services")
-        .select("vertical, precio, profiles_public!inner(verificado)")
+        .select(
+          "vertical, precio, profiles_public!inner(verificado, suspendido_cancelaciones)",
+        )
         .eq("disponible", true)
-        .eq("profiles_public.verificado", true);
+        .eq("profiles_public.verificado", true)
+        .eq("profiles_public.suspendido_cancelaciones", false);
 
       if (error || !data?.length) {
         setStatsLoaded(true);

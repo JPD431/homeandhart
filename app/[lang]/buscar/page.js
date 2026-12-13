@@ -685,13 +685,15 @@ function BuscarContent() {
             location_zone,
             ciudad,
             tipo_proveedor,
-            nombre_comercial
+            nombre_comercial,
+            suspendido_cancelaciones
           )
         `,
         )
         .eq("disponible", true)
         .or("revision_estado.is.null,revision_estado.eq.aprobado")
-        .eq("profiles_public.verificado", true);
+        .eq("profiles_public.verificado", true)
+        .eq("profiles_public.suspendido_cancelaciones", false);
 
       if (activeVertical && activeVertical !== "todo") {
         query = query.eq("vertical", activeVertical);

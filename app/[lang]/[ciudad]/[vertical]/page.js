@@ -238,25 +238,28 @@ async function fetchLandingData(ciudadCapital, verticalDB) {
         apellido,
         verificado,
         foto_perfil,
-        ciudad
+        ciudad,
+        suspendido_cancelaciones
       )
     `,
     )
     .eq("vertical", verticalDB)
     .eq("disponible", true)
     .eq("profiles_public.verificado", true)
+    .eq("profiles_public.suspendido_cancelaciones", false)
     .or(ciudadFilter)
     .limit(6);
 
   const countQuery = supabase
     .from("services")
-    .select("id, profiles_public!inner(verificado)", {
+    .select("id, profiles_public!inner(verificado, suspendido_cancelaciones)", {
       count: "exact",
       head: true,
     })
     .eq("vertical", verticalDB)
     .eq("disponible", true)
     .eq("profiles_public.verificado", true)
+    .eq("profiles_public.suspendido_cancelaciones", false)
     .or(ciudadFilter);
 
   const [{ data: servicios }, { count: totalProveedores }] = await Promise.all([

@@ -18,6 +18,7 @@ import {
   buildAnuncioHref,
   buildAnuncioPreviewHref,
 } from "@/app/lib/service-card-display";
+import { isSuspendidoPorCancelaciones } from "@/app/lib/cancelaciones-repetidas-core";
 
 export const PROVIDER_DECLARATIONS_REQUIRED_CODE = "provider_declarations_required";
 
@@ -51,6 +52,12 @@ export const SUSPENDIDO_CAUTELAR_CODE = "suspendido_cautelar";
 export const SUSPENDIDO_CAUTELAR_MSG =
   "Tu cuenta está en revisión por el equipo de seguridad. Contacta con soporte.";
 
+/** Código estable: suspensión temporal por cancelaciones repetidas. */
+export const SUSPENDIDO_CANCELACIONES_CODE = "suspendido_cancelaciones";
+
+export const SUSPENDIDO_CANCELACIONES_MSG =
+  "Tus anuncios están suspendidos temporalmente por cancelaciones repetidas. Se reactivarán automáticamente al acabar la suspensión.";
+
 /** Código estable para API/UI cuando falta confirmación de mayoría de edad. */
 export const MAYOR_DE_EDAD_PENDIENTE_CODE = "mayor_de_edad_pendiente";
 
@@ -81,6 +88,7 @@ export function servicioRevisionAprobada(revisionEstado) {
  */
 export function serviceEligibleForAutoDisponible(service, perfil) {
   if (perfil?.suspendido_cautelar === true) return false;
+  if (isSuspendidoPorCancelaciones(perfil)) return false;
   if (!servicioRevisionAprobada(service?.revision_estado)) return false;
   if (perfil?.mayor_de_edad_confirmada !== true) return false;
   if (
@@ -166,6 +174,9 @@ export function getServiceActivationBlockers(
 
   if (perfil?.suspendido_cautelar === true) {
     blockers.push(SUSPENDIDO_CAUTELAR_MSG);
+  }
+  if (isSuspendidoPorCancelaciones(perfil)) {
+    blockers.push(SUSPENDIDO_CANCELACIONES_MSG);
   }
   if (profileNeedsProviderDeclarations(perfil)) {
     blockers.push(PROVIDER_DECLARATIONS_REQUIRED_MSG);
@@ -255,6 +266,8 @@ export function getFirstActivationBlocker(
   let code = "activation_blocked";
   if (message === SUSPENDIDO_CAUTELAR_MSG) {
     code = SUSPENDIDO_CAUTELAR_CODE;
+  } else if (message === SUSPENDIDO_CANCELACIONES_MSG) {
+    code = SUSPENDIDO_CANCELACIONES_CODE;
   } else if (message === PROVIDER_DECLARATIONS_REQUIRED_MSG) {
     code = PROVIDER_DECLARATIONS_REQUIRED_CODE;
   } else if (message === PROVIDER_VERTICAL_DECLARATION_REQUIRED_MSG) {
@@ -332,6 +345,14 @@ export function getServiceVisibilidadEstado(perfil, disponible, options = {}) {
     return {
       label: "Cuenta en revisión de seguridad",
       subtitle: SUSPENDIDO_CAUTELAR_MSG,
+      color: "#b91c1c",
+    };
+  }
+
+  if (isSuspendidoPorCancelaciones(perfil)) {
+    return {
+      label: "Anuncios suspendidos temporalmente",
+      subtitle: SUSPENDIDO_CANCELACIONES_MSG,
       color: "#b91c1c",
     };
   }
@@ -422,6 +443,10 @@ export function resolveDisponibleForSave(service, perfil, documentContext) {
   if (!service.disponible) return false;
 
   if (perfil?.suspendido_cautelar === true) {
+    return false;
+  }
+
+  if (isSuspendidoPorCancelaciones(perfil)) {
     return false;
   }
 

@@ -3290,6 +3290,150 @@ export async function dispatchPlatformEmail(payload = {}) {
       return { ok: true, status: 200, data: { success: true } };
     }
 
+    if (tipo === "proveedor_cancelacion_2_aviso") {
+      const userId = data.user_id || data.proveedor_id;
+      const email =
+        data.email || (userId ? await resolverEmailUsuario(userId) : null);
+      if (!email) {
+        return {
+          ok: false,
+          status: 400,
+          error: "No se encontró el email del proveedor",
+        };
+      }
+      const lang = data.lang === "en" ? "en" : "es";
+      const copy = {
+        es: {
+          subject: "Segunda cancelación en 12 meses · Home&Heart",
+          title: "Segunda cancelación",
+          body: "Es tu segunda cancelación en los últimos 12 meses. Hemos bloqueado en tu calendario las fechas de la reserva cancelada, para que no se puedan volver a ofrecer. Si cancelas una tercera reserva, tus anuncios quedarán suspendidos durante 7 días y no podrán recibir nuevas reservas. Las reservas ya confirmadas no se verán afectadas.",
+        },
+        en: {
+          subject: "Second cancellation in 12 months · Home&Heart",
+          title: "Second cancellation",
+          body: "This is your second cancellation in the last 12 months. We have blocked the cancelled booking's dates on your calendar so they cannot be offered again. If you cancel a third booking, your listings will be suspended for 7 days and will not be able to take new bookings. Confirmed bookings will not be affected.",
+        },
+      };
+      const t = copy[lang];
+      const result = await resend.emails.send({
+        from: FROM,
+        to: email,
+        subject: t.subject,
+        html: emailLayout({
+          title: t.title,
+          bodyHtml: `
+            <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">${t.title}</h1>
+            <p style="margin:0;font-size:14px;line-height:1.6;color:#444;">${t.body}</p>
+          `,
+        }),
+      });
+      if (result.error) {
+        return { ok: false, status: 400, error: result.error.message };
+      }
+      return { ok: true, status: 200, data: { success: true } };
+    }
+
+    if (tipo === "proveedor_cancelacion_3_suspension") {
+      const userId = data.user_id || data.proveedor_id;
+      const email =
+        data.email || (userId ? await resolverEmailUsuario(userId) : null);
+      if (!email) {
+        return {
+          ok: false,
+          status: 400,
+          error: "No se encontró el email del proveedor",
+        };
+      }
+      const lang = data.lang === "en" ? "en" : "es";
+      const hastaRaw = data.suspension_hasta
+        ? String(data.suspension_hasta)
+        : "";
+      const hastaLabel = hastaRaw
+        ? new Date(hastaRaw).toLocaleString(lang === "en" ? "en-GB" : "es-ES", {
+            dateStyle: "long",
+            timeStyle: "short",
+          })
+        : lang === "en"
+          ? "in 7 days"
+          : "en 7 días";
+      const copy = {
+        es: {
+          subject: "Anuncios suspendidos 7 días · Home&Heart",
+          title: "Suspensión temporal por cancelaciones",
+          body: `Has cancelado tres reservas en 12 meses. Tus anuncios quedan ocultos en la búsqueda y no se pueden reservar hasta el <strong>${hastaLabel.replace(/</g, "&lt;")}</strong>. Las reservas ya confirmadas no se cancelan. Al llegar esa fecha, la suspensión termina sola.`,
+        },
+        en: {
+          subject: "Listings suspended for 7 days · Home&Heart",
+          title: "Temporary suspension for cancellations",
+          body: `You have cancelled three bookings in 12 months. Your listings are hidden from search and cannot be booked until <strong>${hastaLabel.replace(/</g, "&lt;")}</strong>. Confirmed bookings are not cancelled. When that date arrives, the suspension ends automatically.`,
+        },
+      };
+      const t = copy[lang];
+      const result = await resend.emails.send({
+        from: FROM,
+        to: email,
+        subject: t.subject,
+        html: emailLayout({
+          title: t.title,
+          bodyHtml: `
+            <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">${t.title}</h1>
+            <p style="margin:0;font-size:14px;line-height:1.6;color:#444;">${t.body}</p>
+          `,
+        }),
+      });
+      if (result.error) {
+        return { ok: false, status: 400, error: result.error.message };
+      }
+      return { ok: true, status: 200, data: { success: true } };
+    }
+
+    if (tipo === "soporte_cancelacion_repetida") {
+      const { resolveSupportNotificationEmail } = await import(
+        "@/app/lib/cert-sexuales-caducidad"
+      );
+      const to =
+        (typeof data.to === "string" && data.to.includes("@")
+          ? data.to
+          : null) || resolveSupportNotificationEmail();
+      const kind = data.kind === "revision_4" ? "revision_4" : "suspension_3";
+      const bookingId = String(data.booking_id || "").replace(/</g, "&lt;");
+      const proveedorId = String(data.user_id || data.proveedor_id || "").replace(
+        /</g,
+        "&lt;",
+      );
+      const count = Number(data.count) || 0;
+      const hasta = String(data.suspension_hasta || "—").replace(/</g, "&lt;");
+      const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
+      const title =
+        kind === "revision_4"
+          ? "4ª+ cancelación proveedor — revisión manual"
+          : "3ª cancelación proveedor — suspensión 7 días";
+      const result = await resend.emails.send({
+        from: FROM,
+        to,
+        subject: `[Cancelaciones] ${title} · ${proveedorId || bookingId}`,
+        html: emailLayout({
+          title,
+          bodyHtml: `
+            <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">${title}</h1>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Proveedor:</strong> ${proveedorId || "—"}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Reserva:</strong> ${bookingId || "—"}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Cancelaciones (12 m):</strong> ${count}</p>
+            <p style="margin:0 0 16px;font-size:14px;line-height:1.6;"><strong>Suspensión hasta:</strong> ${hasta}</p>
+            <p style="margin:0;text-align:center;">
+              <a href="${baseUrl}/admin" style="display:inline-block;background-color:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:15px;font-weight:600;">
+                Abrir admin →
+              </a>
+            </p>
+          `,
+        }),
+      });
+      if (result.error) {
+        return { ok: false, status: 400, error: result.error.message };
+      }
+      return { ok: true, status: 200, data: { success: true } };
+    }
+
     if (tipo === "soporte_reembolso_alerta") {
       const { resolveSupportNotificationEmail } = await import(
         "@/app/lib/cert-sexuales-caducidad"

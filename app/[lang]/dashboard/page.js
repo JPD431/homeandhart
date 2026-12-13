@@ -677,7 +677,37 @@ function TabProveedor({ perfil, userEmail, router, BRAND, highlightBookingId, t 
   const cobrosIncompletos = tieneCuentaCobros && !cobrosActivos;
   const [connectLoading, setConnectLoading] = useState(false);
   const [connectError, setConnectError] = useState('');
+  const [cancelaciones12m, setCancelaciones12m] = useState(null);
   const weakListings = useWeakAlojamientoListings(perfil?.id);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/providers/cancelaciones-12m");
+        const data = await res.json().catch(() => ({}));
+        if (!cancelled && res.ok) {
+          setCancelaciones12m(data);
+        }
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [perfil?.id]);
+
+  const suspensionHasta = perfil?.suspension_cancelaciones_hasta;
+  const suspendidoPorCancelaciones =
+    cancelaciones12m?.suspendido === true ||
+    (suspensionHasta && new Date(suspensionHasta).getTime() > Date.now());
+  const suspensionFechaLabel = suspensionHasta
+    ? new Date(suspensionHasta).toLocaleString(undefined, {
+        dateStyle: "long",
+        timeStyle: "short",
+      })
+    : "";
 
   async function handleConfigureCobros() {
     setConnectLoading(true);
@@ -789,6 +819,34 @@ function TabProveedor({ perfil, userEmail, router, BRAND, highlightBookingId, t 
           href={weakListings[0].href}
         />
       ) : null}
+      {suspendidoPorCancelaciones && suspensionFechaLabel ? (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: '14px 16px',
+            borderRadius: 10,
+            border: '1px solid #fecaca',
+            background: '#fef2f2',
+            textAlign: 'left',
+          }}
+        >
+          <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: '#991b1b' }}>
+            {t.dashboard.suspensionCancelacionesTitulo}
+          </p>
+          <p style={{ margin: '8px 0 0', fontSize: 12, lineHeight: 1.5, color: '#7f1d1d' }}>
+            {typeof t.dashboard.suspensionCancelacionesDesc === 'function'
+              ? t.dashboard.suspensionCancelacionesDesc(suspensionFechaLabel)
+              : t.dashboard.suspensionCancelacionesDesc}
+          </p>
+        </div>
+      ) : null}
+      {cancelaciones12m != null && (
+        <p style={{ margin: '0 0 12px', fontSize: 12, color: '#666' }}>
+          {typeof t.dashboard.cancelaciones12m === 'function'
+            ? t.dashboard.cancelaciones12m(Number(cancelaciones12m.count) || 0)
+            : `Cancelaciones en los últimos 12 meses: ${Number(cancelaciones12m.count) || 0}`}
+        </p>
+      )}
       {/* Cobros arriba en móvil: visible sin scrollear el checklist */}
       {cobrosCard}
       <ProviderFirstStepsChecklist

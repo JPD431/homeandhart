@@ -15,6 +15,7 @@ import {
   roundMoney,
 } from "@/app/lib/stripe-reembolso";
 import { registrarResultadoReembolso } from "@/app/lib/reembolso-fiable";
+import { aplicarConsecuenciasCancelacionProveedor } from "@/app/lib/cancelaciones-repetidas-proveedor";
 
 const supabaseAdmin = createServiceClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -409,6 +410,24 @@ export async function POST(request) {
           stripe_error,
         );
 
+        let cancelaciones_repetidas = null;
+        try {
+          cancelaciones_repetidas =
+            await aplicarConsecuenciasCancelacionProveedor(supabaseAdmin, {
+              proveedorId: service.proveedor_id,
+              bookingId,
+              serviceId: service.id || booking.service_id,
+              fechaInicio: booking.fecha_inicio,
+              fechaFin: booking.fecha_fin || booking.fecha_inicio,
+            });
+        } catch (repErr) {
+          console.error(
+            "[bookings/cancel-proveedor] Error consecuencias (recovery):",
+            repErr?.message ?? repErr,
+            { bookingId },
+          );
+        }
+
         let sinComisionRestore = { restored: false, skipped: true };
         try {
           sinComisionRestore = await restaurarReservaSinComisionClienteCancel(
@@ -430,6 +449,7 @@ export async function POST(request) {
           estado: "cancelada_proveedor",
           stripe_ok,
           reembolso_estado,
+          cancelaciones_repetidas,
           ...(stripe_error ? { stripe_error } : {}),
           penalizacion_ok: true,
           garantia_ok: true,
@@ -577,6 +597,26 @@ export async function POST(request) {
     );
   }
 
+  let cancelaciones_repetidas = null;
+  try {
+    cancelaciones_repetidas = await aplicarConsecuenciasCancelacionProveedor(
+      supabaseAdmin,
+      {
+        proveedorId: service.proveedor_id,
+        bookingId,
+        serviceId: service.id || booking.service_id,
+        fechaInicio: booking.fecha_inicio,
+        fechaFin: booking.fecha_fin || booking.fecha_inicio,
+      },
+    );
+  } catch (repErr) {
+    console.error(
+      "[bookings/cancel-proveedor] Error consecuencias cancelaciones repetidas:",
+      repErr?.message ?? repErr,
+      { bookingId },
+    );
+  }
+
   let garantia_ok = true;
   let num_alternativas = 0;
 
@@ -651,6 +691,7 @@ export async function POST(request) {
     reembolso_bruto: reembolso.bruto,
     credito_restaurado: creditResult.credito_devuelto,
     sin_comision_cliente: sinComisionRestore,
+    cancelaciones_repetidas,
     ...(stripe_error ? { stripe_error } : {}),
     ...(penalizacion_ok
       ? {
