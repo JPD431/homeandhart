@@ -43,17 +43,20 @@ import { supabase } from "@/app/lib/supabase";
 import { friendlyLoadError, withLoadTimeout } from "@/app/lib/with-load-timeout";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
+import { shouldShowNruVerifiedBadge } from "@/app/lib/nru";
 
 const PRIMARY = "#1d4f91";
 const GREEN = "#0e7a5c";
 const BORDER = "#e8e4de";
 
-function getExtraTags(service, vertical) {
+function getExtraTags(service, vertical, nruTagLabel = "NRU ✓") {
   const tags = [];
   const proveedor = service.profiles_public ?? {};
   const idiomas = Array.isArray(proveedor.idiomas) ? proveedor.idiomas : [];
 
-  if (vertical === "alojamiento") tags.push("NRU ✓");
+  if (shouldShowNruVerifiedBadge({ ...service, vertical })) {
+    tags.push(nruTagLabel);
+  }
   if (vertical === "mascotas" || vertical === "alojamiento") tags.push("Pet-friendly");
   if (idiomas.some((l) => /english/i.test(l))) {
     tags.push(idiomas.some((l) => /native/i.test(l)) ? "English native" : "English fluent");
@@ -133,7 +136,11 @@ function BookingCard({
         }`
       : null;
   const metaParts = [getBookingDateRangeLabel(booking), duration, personas].filter(Boolean);
-  const extraTags = getExtraTags(service, vertical);
+  const extraTags = getExtraTags(
+    service,
+    vertical,
+    t?.proveedor?.nruTag ?? "NRU ✓",
+  );
   const refundBreakdown = getCancelRefundBreakdown(booking);
   const reviewEligible =
     estado === "completada" &&
@@ -353,6 +360,8 @@ export default function HistorialPage() {
                 ciudad,
                 proveedor_id,
                 cancellation_policy,
+                nru,
+                nru_estado,
                 profiles_public:proveedor_id (nombre, apellido, idiomas)
               )
             `,

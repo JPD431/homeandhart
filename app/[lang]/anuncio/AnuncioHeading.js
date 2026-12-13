@@ -8,6 +8,7 @@ import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 import { resolveServiceTipoProveedor } from "@/app/lib/provider-display";
 import { VERTICAL_DOC_LABELS } from "@/app/lib/provider-verticals";
+import { getVerifiedNruNumber } from "@/app/lib/nru";
 import { verticalEmojiLabel } from "@/app/lib/vertical-emojis";
 import {
   getServiceCardTags,
@@ -71,6 +72,12 @@ export function AnuncioHeading({ service, profile, accent }) {
   if (cancelKey) {
     tags.push({ text: t.anuncio[cancelKey], light: "#f7f5f2", color: "#6b6b6b" });
   }
+  const nruNumber = getVerifiedNruNumber(service);
+  const nruLabel =
+    nruNumber &&
+    (typeof t.anuncio.nruNumeroRegistro === "function"
+      ? t.anuncio.nruNumeroRegistro(nruNumber)
+      : `Nº de registro: ${nruNumber}`);
 
   return (
     <>
@@ -92,6 +99,10 @@ export function AnuncioHeading({ service, profile, accent }) {
       >
         {titulo}
       </h1>
+
+      {nruLabel ? (
+        <p className="mt-2 text-[13px] text-[#4a4a4a]">{nruLabel}</p>
+      ) : null}
 
       <p className="mt-2 text-[13px] text-[#6b6b6b]">{zone}</p>
       <ProveedorTipoBadge

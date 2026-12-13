@@ -11,6 +11,7 @@ import {
   formatProviderPublicName,
   resolveProveedorPublicTipo,
 } from "@/app/lib/provider-display";
+import { shouldShowNruVerifiedBadge } from "@/app/lib/nru";
 import {
   ProveedorBioText,
   ProveedorTranslateButton,
@@ -232,7 +233,7 @@ export default async function ProveedorPage({ params }) {
     const cancelPolicy = getCancelPolicy(service.cancellation_policy);
     const estanciaMinLabel = formatEstanciaMinima(service, tp);
 
-    if (service.vertical === "alojamiento") {
+    if (shouldShowNruVerifiedBadge(service)) {
       tags.push({ text: tp.nruTag, light: "#e8f0fb", color: "#163a6b" });
     }
 
@@ -326,7 +327,9 @@ export default async function ProveedorPage({ params }) {
       proveedor_emergencia,
       anos_experiencia,
       revision_estado,
-      tipo_proveedor
+      tipo_proveedor,
+      nru,
+      nru_estado
     `,
       )
       .eq("proveedor_id", id)
@@ -417,7 +420,9 @@ export default async function ProveedorPage({ params }) {
   const initials = getInitials(profile.nombre, profile.apellido);
   const isVerified = profile.verificado === true;
   const primaryTheme = getPrimaryVertical(services);
-  const hasAlojamiento = (services ?? []).some((s) => s.vertical === "alojamiento");
+  const hasNruVerificado = (services ?? []).some((s) =>
+    shouldShowNruVerifiedBadge(s),
+  );
   const respondeHoras = (services ?? []).length
     ? Math.min(...(services ?? []).map((s) => Number(s.antelacion_minima) || 24))
     : 24;
@@ -534,7 +539,7 @@ export default async function ProveedorPage({ params }) {
                     {tp.respondePocasHoras}
                   </Tag>
                 )}
-                {hasAlojamiento && (
+                {hasNruVerificado && (
                   <Tag light="#e8f0fb" color="#163a6b">
                     {tp.nruBadge}
                   </Tag>

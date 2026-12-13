@@ -59,6 +59,27 @@ export function isAlojamientoNruVerificado(service) {
 }
 
 /**
+ * ¿Mostrar etiqueta «NRU ✓» / número de registro en público?
+ * Solo alojamiento con nru_estado verificado y número presente.
+ * @param {{ vertical?: string, nru?: string | null, nru_estado?: string | null, details?: { nru?: string } } | null | undefined} service
+ */
+export function shouldShowNruVerifiedBadge(service) {
+  return (
+    service?.vertical === "alojamiento" && isAlojamientoNruVerificado(service)
+  );
+}
+
+/**
+ * Número NRU a mostrar en anuncio público, o null si no procede.
+ * @param {{ vertical?: string, nru?: string | null, nru_estado?: string | null, details?: { nru?: string } } | null | undefined} service
+ * @returns {string | null}
+ */
+export function getVerifiedNruNumber(service) {
+  if (!shouldShowNruVerifiedBadge(service)) return null;
+  return normalizeNru(service.nru ?? service.details?.nru) || null;
+}
+
+/**
  * ¿Hay que resetear nru_estado a pendiente? (NRU nuevo o distinto).
  * @param {string | null | undefined} previousNru
  * @param {string | null | undefined} nextNru
