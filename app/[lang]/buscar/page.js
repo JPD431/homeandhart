@@ -136,7 +136,6 @@ function getDefaultFilters() {
     precioMax: 500,
     valoracionMin: 0,
     soloInmediata: false,
-    soloConDocumentos: false,
     idiomas: [],
     petFriendly: false,
     tipoAlojamiento: "",
@@ -156,7 +155,7 @@ function filtersFromSearchParams(searchParams) {
     precioMax: parseInt(searchParams.get("precioMax") || "500", 10) || 500,
     valoracionMin: parseFloat(searchParams.get("valoracion") || "0") || 0,
     soloInmediata: searchParams.get("inmediata") === "1",
-    soloConDocumentos: searchParams.get("documentos") === "1",
+    // ?documentos=1 en URLs antiguas se ignora (filtro retirado).
     idiomas: searchParams.get("idiomas")?.split(",").filter(Boolean) || [],
     petFriendly: searchParams.get("pet") === "1",
     tipoAlojamiento: searchParams.get("tipo") || "",
@@ -187,7 +186,6 @@ function buildBuscarQueryString({
   if (filters.precioMax < 500) params.set("precioMax", String(filters.precioMax));
   if (filters.valoracionMin > 0) params.set("valoracion", String(filters.valoracionMin));
   if (filters.soloInmediata) params.set("inmediata", "1");
-  if (filters.soloConDocumentos) params.set("documentos", "1");
   if (filters.idiomas.length > 0) params.set("idiomas", filters.idiomas.join(","));
   if (filters.petFriendly) params.set("pet", "1");
   if (filters.tipoAlojamiento) params.set("tipo", filters.tipoAlojamiento);
@@ -210,7 +208,6 @@ function countActiveFilters(filters, vertical) {
   if (filters.precioMax < 500) n++;
   if (filters.valoracionMin > 0) n++;
   if (filters.soloInmediata) n++;
-  if (filters.soloConDocumentos) n++;
   if (filters.idiomas.length > 0) n++;
   if (vertical === "alojamiento" || vertical === "todo") {
     if (filters.petFriendly) n++;
@@ -246,10 +243,6 @@ function hasSearchCriteriaApplied({
   );
 }
 
-function hasDocuments(profile) {
-  return profile?.documentos_completos === true;
-}
-
 function matchesEdadNinos(descripcion, ranges) {
   if (!ranges.length) return true;
   const desc = (descripcion || "").toLowerCase();
@@ -266,8 +259,6 @@ function matchesEdadNinos(descripcion, ranges) {
 
 function matchesClientFilters(service, filters, avgRating) {
   const profile = normalizeServiceProfile(service);
-
-  if (filters.soloConDocumentos && !hasDocuments(profile)) return false;
 
   if (filters.valoracionMin > 0) {
     if (!avgRating || avgRating < filters.valoracionMin) return false;
@@ -406,7 +397,6 @@ const BUSCAR_EXTRA = {
     ninera: "Niñera",
     mascotas: "Mascotas",
     inmediata: "Solo reserva inmediata ⚡",
-    conDocs: "Con documentos",
     tipo: "Tipo",
     capacidad: "Capacidad mín. (personas)",
     edad: "Edad de los niños",
@@ -454,7 +444,6 @@ const BUSCAR_EXTRA = {
     ninera: "Nanny",
     mascotas: "Pets",
     inmediata: "Instant booking only ⚡",
-    conDocs: "With documents",
     tipo: "Type",
     capacidad: "Min. capacity (guests)",
     edad: "Children's ages",
@@ -695,7 +684,6 @@ function BuscarContent() {
             id,
             location_zone,
             ciudad,
-            documentos_completos,
             tipo_proveedor,
             nombre_comercial
           )
@@ -1414,11 +1402,6 @@ function BuscarContent() {
                     label={extra.inmediata}
                     checked={draftFilters.soloInmediata}
                     onChange={(v) => updateDraft("soloInmediata", v)}
-                  />
-                  <ToggleRow
-                    label={extra.conDocs}
-                    checked={draftFilters.soloConDocumentos}
-                    onChange={(v) => updateDraft("soloConDocumentos", v)}
                   />
                 </div>
               </section>
