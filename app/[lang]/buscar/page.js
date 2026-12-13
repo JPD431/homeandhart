@@ -685,6 +685,7 @@ function BuscarContent() {
           oferta_valida_hasta,
           disponible_para_viajar,
           capacidad,
+          tipo_proveedor,
           profiles_public!inner (
             nombre,
             apellido,

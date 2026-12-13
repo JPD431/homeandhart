@@ -6,7 +6,10 @@ import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
 import { SERIF } from "@/app/components/brand";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
-import { formatProviderPublicName } from "@/app/lib/provider-display";
+import {
+  formatProviderPublicName,
+  resolveServiceTipoProveedor,
+} from "@/app/lib/provider-display";
 import { formatProveedorRatingAvg } from "@/app/lib/reviews";
 import {
   getServiceCardInitials,
@@ -40,6 +43,7 @@ export default function AnuncioProveedorBlock({
   accentColor = "#1d4f91",
   vertical = "alojamiento",
   isOwnerPreview = false,
+  service = null,
 }) {
   const { lang } = useLang();
   const t = useTranslation(lang);
@@ -53,6 +57,7 @@ export default function AnuncioProveedorBlock({
   const bio = truncateBio(profile.descripcion);
   const valoracionMedia = formatProveedorRatingAvg(rating);
   const numReviews = rating?.count ?? 0;
+  const tipoBadge = resolveServiceTipoProveedor(service, profile);
 
   return (
     <section
@@ -92,10 +97,7 @@ export default function AnuncioProveedorBlock({
           >
             {fullName || t.anuncio.proveedor}
           </p>
-          <ProveedorTipoBadge
-            tipo={profile.tipo_proveedor}
-            className="mt-1"
-          />
+          <ProveedorTipoBadge tipo={tipoBadge} className="mt-1" />
 
           {valoracionMedia ? (
             <p className="mt-1 text-[12px]" style={{ color: STAR_COLOR }}>

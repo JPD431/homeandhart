@@ -84,3 +84,35 @@ export function providerTipoLabel(tipo, labels) {
   if (normalized === "particular") return labels.particular;
   return labels.profesional;
 }
+
+/**
+ * Tipo efectivo de un anuncio: services.tipo_proveedor, si no el del perfil.
+ * @param {{ tipo_proveedor?: string | null } | null | undefined} service
+ * @param {{ tipo_proveedor?: string | null } | null | undefined} profile
+ * @returns {"particular" | "profesional" | null}
+ */
+export function resolveServiceTipoProveedor(service, profile) {
+  return (
+    normalizeProviderType(service?.tipo_proveedor) ||
+    normalizeProviderType(profile?.tipo_proveedor) ||
+    null
+  );
+}
+
+/**
+ * Tipo a mostrar en el perfil público del proveedor:
+ * Profesional si algún servicio es profesional; si no, particular si hay alguno;
+ * si no, el del perfil.
+ * @param {Array<{ tipo_proveedor?: string | null }>} services
+ * @param {{ tipo_proveedor?: string | null } | null | undefined} profile
+ */
+export function resolveProveedorPublicTipo(services = [], profile) {
+  let sawParticular = false;
+  for (const s of services) {
+    const tipo = resolveServiceTipoProveedor(s, profile);
+    if (tipo === "profesional") return "profesional";
+    if (tipo === "particular") sawParticular = true;
+  }
+  if (sawParticular) return "particular";
+  return normalizeProviderType(profile?.tipo_proveedor);
+}

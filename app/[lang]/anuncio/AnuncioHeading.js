@@ -6,6 +6,7 @@ import { SERIF } from "@/app/components/brand";
 import { normalizeCancelPolicy } from "@/app/lib/cancelacion-politica";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
+import { resolveServiceTipoProveedor } from "@/app/lib/provider-display";
 import { VERTICAL_DOC_LABELS } from "@/app/lib/provider-verticals";
 import { verticalEmojiLabel } from "@/app/lib/vertical-emojis";
 import {
@@ -94,7 +95,7 @@ export function AnuncioHeading({ service, profile, accent }) {
 
       <p className="mt-2 text-[13px] text-[#6b6b6b]">{zone}</p>
       <ProveedorTipoBadge
-        tipo={profile?.tipo_proveedor}
+        tipo={resolveServiceTipoProveedor(service, profile)}
         className="mt-1"
       />
 

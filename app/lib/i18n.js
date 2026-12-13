@@ -857,6 +857,9 @@ export const translations = {
       cancelar: "Cancelar",
       nuevoAnuncio: "Nuevo anuncio",
       nuevoAnuncioDesc: "Elige la vertical y completa los datos.",
+      servicioComoTitulo: "Este servicio lo ofrezco como",
+      nifParaProfesional:
+        "Para ofrecer este servicio como profesional necesitamos tu NIF/CIF (solo la primera vez).",
       usarGuardar: "Usa «Guardar cambios» arriba para crear el anuncio.",
       irConfigCobros: "Ir a configurar cobros",
       sinAnuncios: "Aún no tienes anuncios. Crea el primero.",
@@ -2646,6 +2649,9 @@ export const translations = {
       cancelar: "Cancel",
       nuevoAnuncio: "New listing",
       nuevoAnuncioDesc: "Choose the vertical and fill in the details.",
+      servicioComoTitulo: "I offer this service as",
+      nifParaProfesional:
+        "To offer this service as a professional we need your tax ID (NIF/CIF) — only the first time.",
       usarGuardar: "Use «Save changes» above to create the listing.",
       irConfigCobros: "Set up payments",
       sinAnuncios: "No listings yet. Create your first one.",

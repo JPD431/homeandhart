@@ -92,6 +92,7 @@ import {
   checkoutConsentsPayload,
   checkoutConsentsReady,
 } from "@/app/lib/checkout-consents";
+import { resolveServiceTipoProveedor } from "@/app/lib/provider-display";
 import {
   formatFechaDisplay,
   formatFechasYHorasDisplay,
@@ -333,7 +334,8 @@ const RESERVAR_SERVICE_COLUMNS = `
   descuentos_duracion,
   capacidad_maxima,
   huespedes_incluidos,
-  precio_huesped_extra
+  precio_huesped_extra,
+  tipo_proveedor
 `;
 
 const RESERVAR_SERVICE_SELECT = `
@@ -342,7 +344,8 @@ const RESERVAR_SERVICE_SELECT = `
     nombre,
     apellido,
     verificado,
-    cobros_activos
+    cobros_activos,
+    tipo_proveedor
   )
 `;
 
@@ -355,7 +358,8 @@ const RESERVAR_MAIN_SERVICE_SELECT = `
     idiomas,
     verificado,
     location_zone,
-    cobros_activos
+    cobros_activos,
+    tipo_proveedor
   )
 `;
 
@@ -2960,7 +2964,12 @@ export default function ReservarPage() {
         const entry = cartByServiceId[svc.id];
         return {
           vertical: svc.vertical,
-          tipoProveedor: tiposProveedorById[svc.proveedor_id] ?? null,
+          tipoProveedor: resolveServiceTipoProveedor(svc, {
+            tipo_proveedor:
+              svc.profiles_public?.tipo_proveedor ??
+              tiposProveedorById[svc.proveedor_id] ??
+              null,
+          }),
           fechaInicio: entry?.fechaInicio || fechaInicio || null,
           hora: entry?.hora ?? hora ?? null,
         };
@@ -5015,7 +5024,12 @@ export default function ReservarPage() {
                     svc.cancellation_policy,
                     cancelPolicies,
                   );
-                  const tipo = tiposProveedorById[svc.proveedor_id] ?? null;
+                  const tipo = resolveServiceTipoProveedor(svc, {
+                    tipo_proveedor:
+                      svc.profiles_public?.tipo_proveedor ??
+                      tiposProveedorById[svc.proveedor_id] ??
+                      null,
+                  });
                   const tipoLabel =
                     tipo === "particular"
                       ? (t?.reservar?.proveedorParticular ?? "Particular")

@@ -252,7 +252,7 @@ export async function resolveCheckoutWithdrawalRequired(admin, contexts = []) {
 
   const { data: services, error: servicesError } = await admin
     .from("services")
-    .select("id, vertical, proveedor_id")
+    .select("id, vertical, proveedor_id, tipo_proveedor")
     .in("id", serviceIds);
 
   if (servicesError) {
@@ -263,7 +263,16 @@ export async function resolveCheckoutWithdrawalRequired(admin, contexts = []) {
   }
 
   const providerIds = [
-    ...new Set(services.map((s) => s.proveedor_id).filter(Boolean)),
+    ...new Set(
+      services
+        .filter(
+          (s) =>
+            s.tipo_proveedor !== "particular" &&
+            s.tipo_proveedor !== "profesional",
+        )
+        .map((s) => s.proveedor_id)
+        .filter(Boolean),
+    ),
   ];
   /** @type {Record<string, string | null>} */
   const tipoByProvider = {};
@@ -286,9 +295,15 @@ export async function resolveCheckoutWithdrawalRequired(admin, contexts = []) {
   const byId = new Map(services.map((s) => [s.id, s]));
   const rows = list.map((ctx) => {
     const svc = byId.get(ctx.service_id);
+    const tipoServicio =
+      svc?.tipo_proveedor === "particular" ||
+      svc?.tipo_proveedor === "profesional"
+        ? svc.tipo_proveedor
+        : null;
     return {
       vertical: svc?.vertical,
-      tipo_proveedor: tipoByProvider[svc?.proveedor_id] ?? null,
+      tipo_proveedor:
+        tipoServicio ?? tipoByProvider[svc?.proveedor_id] ?? null,
       fecha_inicio: ctx.fecha_inicio || null,
       hora: ctx.hora || null,
     };
