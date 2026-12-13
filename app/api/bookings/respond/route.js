@@ -318,7 +318,10 @@ export async function POST(request) {
     const capture = await capturarPaymentIntentAlConfirmar(
       stripe,
       booking.payment_intent_id,
-      { idempotencyKey: `capture-on-confirm:${booking.payment_intent_id}` },
+      {
+        idempotencyKey: `capture-on-confirm:${booking.payment_intent_id}`,
+        supabaseAdmin,
+      },
     );
 
     if (!capture.ok) {

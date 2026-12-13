@@ -22,6 +22,17 @@ export {
   ventanaTopeReferidosDesde,
 } from "@/app/lib/referidos-core";
 
+export {
+  MOTIVO_ANTIFRAUDE_TARJETA,
+  MOTIVO_ANTIFRAUDE_IP_TELEFONO,
+  SENAL_CARD,
+  SENAL_IP,
+  SENAL_TELEFONO,
+  collectReferidoAntifraudSignals,
+  decideReferidoAntifraud,
+  telefonoDigitsForMatch,
+} from "@/app/lib/referidos-antifraude";
+
 import {
   MOTIVO_TOPE_ANUAL,
   MOTIVO_WAITING_72H,
@@ -35,6 +46,13 @@ import {
   evaluateReferidoBookingEligibility,
   ventanaTopeReferidosDesde,
 } from "@/app/lib/referidos-core";
+import {
+  MOTIVO_ANTIFRAUDE_TARJETA,
+  MOTIVO_ANTIFRAUDE_IP_TELEFONO,
+  collectReferidoAntifraudSignals,
+  decideReferidoAntifraud,
+  notifySoporteReferidoRetenido,
+} from "@/app/lib/referidos-antifraude";
 
 async function referidorEnMismaFamilia(supabaseAdmin, familiaId, referidorId) {
   if (!familiaId || !referidorId) return false;
@@ -58,16 +76,30 @@ async function referidorEnMismaFamilia(supabaseAdmin, familiaId, referidorId) {
 }
 
 async function logPremioReferido(supabaseAdmin, row) {
-  const { error } = await supabaseAdmin.from("referidos_premios_log").insert({
+  const payload = {
     referido_id: row.referido_id,
     referidor_id: row.referidor_id,
     booking_id: row.booking_id ?? null,
     resultado: row.resultado,
     motivo: row.motivo,
-  });
+  };
+  if (row.senales != null) {
+    payload.senales = row.senales;
+  }
+  if (row.resuelto_por != null) payload.resuelto_por = row.resuelto_por;
+  if (row.resuelto_at != null) payload.resuelto_at = row.resuelto_at;
+  if (row.resolucion != null) payload.resolucion = row.resolucion;
+
+  const { data, error } = await supabaseAdmin
+    .from("referidos_premios_log")
+    .insert(payload)
+    .select("id")
+    .maybeSingle();
   if (error) {
     console.error("[referidos] Error escribiendo referidos_premios_log:", error);
+    return null;
   }
+  return data?.id || null;
 }
 
 async function yaLogueadoDenegado(
@@ -89,6 +121,33 @@ async function yaLogueadoDenegado(
     return false;
   }
   return Boolean(data);
+}
+
+/**
+ * ¿Hay un premio retenido sin resolver para este invitado?
+ */
+export async function findPremioRetenidoPendiente(
+  supabaseAdmin,
+  referidoId,
+  bookingId = null,
+) {
+  let q = supabaseAdmin
+    .from("referidos_premios_log")
+    .select("id, booking_id, motivo, senales, created_at")
+    .eq("referido_id", referidoId)
+    .eq("resultado", "retenido")
+    .is("resuelto_at", null)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (bookingId) {
+    q = q.eq("booking_id", bookingId);
+  }
+  const { data, error } = await q.maybeSingle();
+  if (error) {
+    console.error("[referidos] Error leyendo retenido:", error);
+    return null;
+  }
+  return data || null;
 }
 
 /**
@@ -115,14 +174,103 @@ export async function countPremiosReferidor12m(
 }
 
 /**
+ * Aplica el premio al referidor (marca referido_premiado + contadores + log).
+ * @returns {Promise<{ rewarded: boolean, reason?: string, referidorId?: string, logId?: string }>}
+ */
+export async function applyPremioReferidor(
+  supabaseAdmin,
+  {
+    referidoUserId,
+    referidorId,
+    bookingId,
+    senales = null,
+    motivo = MOTIVO_CONCEDIDO,
+  },
+) {
+  const { data: marked, error: markError } = await supabaseAdmin
+    .from("profiles")
+    .update({
+      referido_premiado: true,
+      premio_denegado_motivo: null,
+    })
+    .eq("id", referidoUserId)
+    .eq("referido_premiado", false)
+    .select("referido_por")
+    .maybeSingle();
+
+  if (markError) {
+    console.error(
+      "[referidos] Error marcando referido_premiado:",
+      referidoUserId,
+      markError,
+    );
+    return { rewarded: false, reason: "mark_error" };
+  }
+
+  if (!marked?.referido_por) {
+    return { rewarded: false, reason: "already_marked" };
+  }
+
+  const resolvedReferidorId = marked.referido_por || referidorId;
+
+  const { data: referidor, error: referidorError } = await supabaseAdmin
+    .from("profiles")
+    .select(
+      "id, role, reservas_sin_comision_cliente, reservas_sin_comision_proveedor, referidos_count",
+    )
+    .eq("id", resolvedReferidorId)
+    .maybeSingle();
+
+  if (referidorError || !referidor) {
+    console.error(
+      "[referidos] Referidor no encontrado:",
+      resolvedReferidorId,
+      referidorError,
+    );
+    return { rewarded: false, reason: "referidor_missing" };
+  }
+
+  const updatePayload = {
+    referidos_count: (Number(referidor.referidos_count) || 0) + 1,
+  };
+
+  if (referidor.role === "proveedor") {
+    updatePayload.reservas_sin_comision_proveedor =
+      (Number(referidor.reservas_sin_comision_proveedor) || 0) + 1;
+  } else {
+    updatePayload.reservas_sin_comision_cliente =
+      (Number(referidor.reservas_sin_comision_cliente) || 0) + 1;
+  }
+
+  const { error: rewardError } = await supabaseAdmin
+    .from("profiles")
+    .update(updatePayload)
+    .eq("id", referidor.id);
+
+  if (rewardError) {
+    console.error(
+      "[referidos] Error actualizando contadores del referidor:",
+      referidor.id,
+      rewardError,
+    );
+    return { rewarded: false, reason: "reward_error" };
+  }
+
+  const logId = await logPremioReferido(supabaseAdmin, {
+    referido_id: referidoUserId,
+    referidor_id: referidor.id,
+    booking_id: bookingId,
+    resultado: "concedido",
+    motivo,
+    senales: senales && senales.length ? senales : null,
+  });
+
+  return { rewarded: true, referidorId: referidor.id, logId };
+}
+
+/**
  * Premia al referidor cuando el referido tiene una reserva elegible.
- * Condiciones: completada, pago Stripe ≥ 40 €, no reembolsada/cancelada,
- * ≥ 72 h desde fin del servicio, tope 8/12 meses.
- * Idempotente vía referido_premiado. Si waiting_72h → no marca; el cron reintenta.
- *
- * @param {string} referidoUserId
- * @param {import("@supabase/supabase-js").SupabaseClient} supabaseAdmin
- * @param {{ bookingId: string, now?: Date | number }} opts
+ * Incluye antifraude (huella / IP+teléfono → retenido).
  */
 export async function rewardReferidorPrimeraReserva(
   referidoUserId,
@@ -158,6 +306,18 @@ export async function rewardReferidorPrimeraReserva(
     }
 
     const referidorId = referido.referido_por;
+
+    const retenidoPendiente = await findPremioRetenidoPendiente(
+      supabaseAdmin,
+      referidoUserId,
+    );
+    if (retenidoPendiente) {
+      return {
+        rewarded: false,
+        reason: "retenido",
+        logId: retenidoPendiente.id,
+      };
+    }
 
     const { data: booking, error: bookingError } = await supabaseAdmin
       .from("bookings")
@@ -216,11 +376,6 @@ export async function rewardReferidorPrimeraReserva(
 
     const proveedorId = booking.services?.proveedor_id || null;
     if (proveedorId && proveedorId === referidorId) {
-      console.info("[referidos] Skip premio (auto-deal proveedor=referidor)", {
-        referidoUserId,
-        bookingId,
-        referidorId,
-      });
       if (
         !(await yaLogueadoDenegado(supabaseAdmin, {
           referidoId: referidoUserId,
@@ -246,12 +401,6 @@ export async function rewardReferidorPrimeraReserva(
         referidorId,
       )
     ) {
-      console.info("[referidos] Skip premio (misma familia)", {
-        referidoUserId,
-        bookingId,
-        referidorId,
-        familiaId: booking.familia_id,
-      });
       if (
         !(await yaLogueadoDenegado(supabaseAdmin, {
           referidoId: referidoUserId,
@@ -303,82 +452,56 @@ export async function rewardReferidorPrimeraReserva(
       return { rewarded: false, reason: MOTIVO_TOPE_ANUAL };
     }
 
-    const { data: marked, error: markError } = await supabaseAdmin
-      .from("profiles")
-      .update({
-        referido_premiado: true,
-        premio_denegado_motivo: null,
-      })
-      .eq("id", referidoUserId)
-      .eq("referido_premiado", false)
-      .select("referido_por")
-      .maybeSingle();
+    // Antifraude
+    const signals = await collectReferidoAntifraudSignals(
+      supabaseAdmin,
+      referidorId,
+      referidoUserId,
+    );
+    const decision = decideReferidoAntifraud(signals);
 
-    if (markError) {
-      console.error(
-        "[referidos] Error marcando referido_premiado:",
-        referidoUserId,
-        markError,
-      );
-      return { rewarded: false, reason: "mark_error" };
+    if (decision.action === "retain") {
+      const logId = await logPremioReferido(supabaseAdmin, {
+        referido_id: referidoUserId,
+        referidor_id: referidorId,
+        booking_id: bookingId,
+        resultado: "retenido",
+        motivo: decision.motivo,
+        senales: decision.senales,
+      });
+      await supabaseAdmin
+        .from("profiles")
+        .update({ premio_denegado_motivo: decision.motivo })
+        .eq("id", referidoUserId)
+        .eq("referido_premiado", false);
+
+      await notifySoporteReferidoRetenido(supabaseAdmin, {
+        referidorId,
+        referidoId: referidoUserId,
+        bookingId,
+        motivo: decision.motivo,
+        senales: decision.senales,
+      });
+
+      return {
+        rewarded: false,
+        reason: "retenido",
+        motivo: decision.motivo,
+        senales: decision.senales,
+        logId,
+      };
     }
 
-    if (!marked?.referido_por) {
-      return { rewarded: false, reason: "already_marked" };
-    }
-
-    const { data: referidor, error: referidorError } = await supabaseAdmin
-      .from("profiles")
-      .select(
-        "id, role, reservas_sin_comision_cliente, reservas_sin_comision_proveedor, referidos_count",
-      )
-      .eq("id", marked.referido_por)
-      .maybeSingle();
-
-    if (referidorError || !referidor) {
-      console.error(
-        "[referidos] Referidor no encontrado:",
-        marked.referido_por,
-        referidorError,
-      );
-      return { rewarded: false, reason: "referidor_missing" };
-    }
-
-    const updatePayload = {
-      referidos_count: (Number(referidor.referidos_count) || 0) + 1,
-    };
-
-    if (referidor.role === "proveedor") {
-      updatePayload.reservas_sin_comision_proveedor =
-        (Number(referidor.reservas_sin_comision_proveedor) || 0) + 1;
-    } else {
-      updatePayload.reservas_sin_comision_cliente =
-        (Number(referidor.reservas_sin_comision_cliente) || 0) + 1;
-    }
-
-    const { error: rewardError } = await supabaseAdmin
-      .from("profiles")
-      .update(updatePayload)
-      .eq("id", referidor.id);
-
-    if (rewardError) {
-      console.error(
-        "[referidos] Error actualizando contadores del referidor:",
-        referidor.id,
-        rewardError,
-      );
-      return { rewarded: false, reason: "reward_error" };
-    }
-
-    await logPremioReferido(supabaseAdmin, {
-      referido_id: referidoUserId,
-      referidor_id: referidor.id,
-      booking_id: bookingId,
-      resultado: "concedido",
+    const grant = await applyPremioReferidor(supabaseAdmin, {
+      referidoUserId,
+      referidorId,
+      bookingId,
+      senales:
+        decision.action === "grant_with_note" ? decision.senales : null,
       motivo: MOTIVO_CONCEDIDO,
     });
 
-    return { rewarded: true, referidorId: referidor.id };
+    return grant;
   } catch (err) {
     console.error(
       "[referidos] rewardReferidorPrimeraReserva:",
@@ -390,11 +513,144 @@ export async function rewardReferidorPrimeraReserva(
 }
 
 /**
- * Busca reservas completadas del invitado aún no premiado y reintenta el premio.
- * Usado por el cron diario tras las 72 h.
- *
- * @param {import("@supabase/supabase-js").SupabaseClient} supabaseAdmin
- * @param {{ limit?: number, now?: Date | number }} [opts]
+ * Admin: concede un premio retenido (respeta tope anual).
+ */
+export async function resolverPremioRetenidoConceder(
+  supabaseAdmin,
+  logId,
+  adminUserId,
+  opts = {},
+) {
+  const now = opts.now ?? Date.now();
+  if (!logId || !adminUserId) {
+    return { ok: false, reason: "missing_args" };
+  }
+
+  const { data: log, error } = await supabaseAdmin
+    .from("referidos_premios_log")
+    .select("*")
+    .eq("id", logId)
+    .eq("resultado", "retenido")
+    .is("resuelto_at", null)
+    .maybeSingle();
+
+  if (error || !log) {
+    return { ok: false, reason: "not_found" };
+  }
+
+  const { data: referido } = await supabaseAdmin
+    .from("profiles")
+    .select("id, referido_premiado")
+    .eq("id", log.referido_id)
+    .maybeSingle();
+
+  if (referido?.referido_premiado) {
+    await supabaseAdmin
+      .from("referidos_premios_log")
+      .update({
+        resuelto_por: adminUserId,
+        resuelto_at: new Date().toISOString(),
+        resolucion: "concedido",
+      })
+      .eq("id", logId)
+      .is("resuelto_at", null);
+    return { ok: false, reason: "already_marked" };
+  }
+
+  let premios12m;
+  try {
+    premios12m = await countPremiosReferidor12m(
+      supabaseAdmin,
+      log.referidor_id,
+      { now },
+    );
+  } catch {
+    return { ok: false, reason: "tope_count_error" };
+  }
+
+  if (premios12m >= REFERIDO_TOPE_ANUAL) {
+    return { ok: false, reason: MOTIVO_TOPE_ANUAL };
+  }
+
+  const grant = await applyPremioReferidor(supabaseAdmin, {
+    referidoUserId: log.referido_id,
+    referidorId: log.referidor_id,
+    bookingId: log.booking_id,
+    senales: log.senales,
+    motivo: MOTIVO_CONCEDIDO,
+  });
+
+  if (!grant.rewarded) {
+    return { ok: false, reason: grant.reason || "grant_failed" };
+  }
+
+  const resolvedAt = new Date().toISOString();
+  await supabaseAdmin
+    .from("referidos_premios_log")
+    .update({
+      resuelto_por: adminUserId,
+      resuelto_at: resolvedAt,
+      resolucion: "concedido",
+    })
+    .eq("id", logId)
+    .is("resuelto_at", null);
+
+  return { ok: true, referidorId: grant.referidorId };
+}
+
+/**
+ * Admin: deniega un premio retenido.
+ */
+export async function resolverPremioRetenidoDenegar(
+  supabaseAdmin,
+  logId,
+  adminUserId,
+  opts = {},
+) {
+  const motivo =
+    typeof opts.motivo === "string" && opts.motivo.trim()
+      ? opts.motivo.trim().slice(0, 120)
+      : "antifraude_denegado_manual";
+
+  if (!logId || !adminUserId) {
+    return { ok: false, reason: "missing_args" };
+  }
+
+  const resolvedAt = new Date().toISOString();
+  const { data: updated, error } = await supabaseAdmin
+    .from("referidos_premios_log")
+    .update({
+      resultado: "denegado",
+      motivo,
+      resuelto_por: adminUserId,
+      resuelto_at: resolvedAt,
+      resolucion: "denegado",
+    })
+    .eq("id", logId)
+    .eq("resultado", "retenido")
+    .is("resuelto_at", null)
+    .select("referido_id")
+    .maybeSingle();
+
+  if (error) {
+    console.error("[referidos] denegar retenido:", error);
+    return { ok: false, reason: "update_error" };
+  }
+  if (!updated) {
+    return { ok: false, reason: "not_found" };
+  }
+
+  await supabaseAdmin
+    .from("profiles")
+    .update({ premio_denegado_motivo: motivo })
+    .eq("id", updated.referido_id)
+    .eq("referido_premiado", false);
+
+  return { ok: true };
+}
+
+/**
+ * Cron: reintenta premios pendientes (tras 72 h).
  */
 export async function processReferidosPremiosPendientes(
   supabaseAdmin,
@@ -407,6 +663,7 @@ export async function processReferidosPremiosPendientes(
     rewarded: 0,
     waiting: 0,
     denied: 0,
+    retained: 0,
     skipped: 0,
     errors: [],
   };
@@ -428,6 +685,13 @@ export async function processReferidosPremiosPendientes(
 
   for (const perfil of pendientes || []) {
     stats.scanned += 1;
+
+    const retenido = await findPremioRetenidoPendiente(supabaseAdmin, perfil.id);
+    if (retenido) {
+      stats.retained += 1;
+      continue;
+    }
+
     const { data: bookings, error: bErr } = await supabaseAdmin
       .from("bookings")
       .select(
@@ -462,13 +726,19 @@ export async function processReferidosPremiosPendientes(
         stats.waiting += 1;
         continue;
       }
+      if (result.reason === "retenido") {
+        stats.retained += 1;
+        break;
+      }
       if (
         result.reason === MOTIVO_TOPE_ANUAL ||
         result.reason === MOTIVO_AUTO_DEAL ||
         result.reason === MOTIVO_SAME_FAMILIA ||
         result.reason === MOTIVO_IMPORTE_INSUFICIENTE ||
         result.reason === MOTIVO_REEMBOLSADA ||
-        result.reason === MOTIVO_CANCELADA
+        result.reason === MOTIVO_CANCELADA ||
+        result.reason === MOTIVO_ANTIFRAUDE_TARJETA ||
+        result.reason === MOTIVO_ANTIFRAUDE_IP_TELEFONO
       ) {
         stats.denied += 1;
         if (result.reason === MOTIVO_TOPE_ANUAL) {

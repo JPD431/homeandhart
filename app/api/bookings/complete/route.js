@@ -1363,7 +1363,10 @@ async function finalizeInsertedBookings({
     const capture = await capturarPaymentIntentAlConfirmar(
       stripe,
       paymentIntentId,
-      { idempotencyKey: `capture-on-confirm:${paymentIntentId}` },
+      {
+        idempotencyKey: `capture-on-confirm:${paymentIntentId}`,
+        supabaseAdmin,
+      },
     );
 
     if (!capture.ok) {

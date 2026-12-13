@@ -3387,6 +3387,50 @@ export async function dispatchPlatformEmail(payload = {}) {
       return { ok: true, status: 200, data: { success: true } };
     }
 
+    if (tipo === "soporte_referido_retenido") {
+      const { resolveSupportNotificationEmail } = await import(
+        "@/app/lib/cert-sexuales-caducidad"
+      );
+      const to =
+        (typeof data.to === "string" && data.to.includes("@")
+          ? data.to
+          : null) || resolveSupportNotificationEmail();
+      const referidorId = String(data.referidor_id || "").replace(/</g, "&lt;");
+      const referidoId = String(data.referido_id || "").replace(/</g, "&lt;");
+      const bookingId = String(data.booking_id || "").replace(/</g, "&lt;");
+      const motivo = String(data.motivo || "antifraude").replace(/</g, "&lt;");
+      const senales = Array.isArray(data.senales)
+        ? data.senales.map((s) => String(s).replace(/</g, "&lt;")).join(", ")
+        : "—";
+      const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
+      const title = "Premio de referido retenido — revisión manual";
+      const result = await resend.emails.send({
+        from: FROM,
+        to,
+        subject: `[Referidos] Premio retenido · ${referidoId || bookingId}`,
+        html: emailLayout({
+          title,
+          bodyHtml: `
+            <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">${title}</h1>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Referidor:</strong> ${referidorId || "—"}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Invitado:</strong> ${referidoId || "—"}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Reserva:</strong> ${bookingId || "—"}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Motivo:</strong> ${motivo}</p>
+            <p style="margin:0 0 16px;font-size:14px;line-height:1.6;"><strong>Señales:</strong> ${senales || "—"}</p>
+            <p style="margin:0;text-align:center;">
+              <a href="${baseUrl}/admin?tab=referidos-retenidos" style="display:inline-block;background-color:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:15px;font-weight:600;">
+                Abrir admin →
+              </a>
+            </p>
+          `,
+        }),
+      });
+      if (result.error) {
+        return { ok: false, status: 400, error: result.error.message };
+      }
+      return { ok: true, status: 200, data: { success: true } };
+    }
+
     if (tipo === "soporte_cancelacion_repetida") {
       const { resolveSupportNotificationEmail } = await import(
         "@/app/lib/cert-sexuales-caducidad"
