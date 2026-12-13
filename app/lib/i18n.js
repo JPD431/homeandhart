@@ -921,7 +921,10 @@ export const translations = {
       docsPublicarPost: "todavía necesitas:",
       sobreTi: "Sobre ti",
       cuentanosLabel: "Cuéntanos un poco sobre ti",
-      cuentanosPlaceholder: "Familia con dos hijos, viajamos a menudo...",
+      cuentanosPlaceholder:
+        "Qué tipo de servicios buscas, idiomas que hablas, ciudad…",
+      cuentanosAvisoSalud:
+        "No incluyas datos de salud ni de otras personas.",
       quieresOfrecer: "¿Quieres ofrecer servicios también?",
       quieresOfrecerDesc: "Conviértete en proveedor y empieza a ganar dinero ofreciendo alojamiento, cuidado de niños o mascotas.",
       hacerteProveedor: "Hazte proveedor →",
@@ -1667,6 +1670,8 @@ export const translations = {
       seleccionaFechaDisponible: "Selecciona una fecha disponible",
       seleccionaFechas: "Selecciona fechas",
       mensajePlaceholder: (nombre) => `Mensaje para ${nombre} (opcional)...`,
+      avisoMensajeMultiProveedor:
+        "Este mensaje lo verán todos los proveedores de tu reserva",
       avisoMicrochipMascotas:
         "Recuerda que perros, gatos y hurones deben estar identificados con microchip y registrados, según la normativa. Si tu perro es de una raza considerada potencialmente peligrosa, debes cumplir también la normativa aplicable (licencia, registro y seguro). Estas obligaciones son del propietario del animal.",
       reservarBajoGrupo: (nombre) => `Reservar bajo el grupo familiar ${nombre}`,
@@ -2739,7 +2744,10 @@ export const translations = {
       docsPublicarPost: "listing, you still need:",
       sobreTi: "About you",
       cuentanosLabel: "Tell us a bit about yourself",
-      cuentanosPlaceholder: "A family with two children, we travel often...",
+      cuentanosPlaceholder:
+        "What kind of services you’re looking for, languages you speak, city…",
+      cuentanosAvisoSalud:
+        "Do not include health data or other people’s personal data.",
       quieresOfrecer: "Want to offer services too?",
       quieresOfrecerDesc: "Become a provider and start earning by offering accommodation, childcare or pet care.",
       hacerteProveedor: "Become a provider →",
@@ -3484,6 +3492,8 @@ export const translations = {
       seleccionaFechaDisponible: "Select an available date",
       seleccionaFechas: "Select dates",
       mensajePlaceholder: (nombre) => `Message for ${nombre} (optional)...`,
+      avisoMensajeMultiProveedor:
+        "This message will be seen by all providers in your booking",
       avisoMicrochipMascotas:
         "Remember that dogs, cats and ferrets must be identified with a microchip and registered, as required by law. If your dog is of a breed considered potentially dangerous, you must also meet the applicable rules (licence, registration and insurance). These obligations fall on the animal's owner.",
       reservarBajoGrupo: (nombre) => `Book under the family group ${nombre}`,

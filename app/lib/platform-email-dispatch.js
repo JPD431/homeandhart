@@ -30,6 +30,7 @@ import {
   marketingEmailLayout,
 } from "@/app/lib/email-layouts";
 import { buildProviderContactEmailFields } from "@/app/lib/service-contact";
+import { escapeHtml } from "@/app/lib/html-escape";
 import { providerSinComisionPromoApplies } from "@/app/lib/sin-comision-visibility";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -59,7 +60,7 @@ function clienteBienvenidaHtml(data) {
   return marketingEmailLayout({
     title: sequences.cliente_bienvenida.asunto,
     bodyHtml: `
-      <h1 style="margin:0;font-size:24px;font-weight:400;color:#1a1a1a;font-family:Georgia,serif;">Bienvenida, ${nombre}</h1>
+      <h1 style="margin:0;font-size:24px;font-weight:400;color:#1a1a1a;font-family:Georgia,serif;">Bienvenida, ${escapeHtml(nombre)}</h1>
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;">
         Gracias por unirte a Home&amp;Heart. Aquí encontrarás proveedores verificados para lo que necesites, con garantía y confianza humana.
       </p>
@@ -122,7 +123,7 @@ function clientePrimeraReservaHtml(data) {
     bodyHtml: `
       <h1 style="margin:0;font-size:22px;font-weight:400;color:#1a1a1a;font-family:Georgia,serif;text-align:center;">Tu primera reserva está protegida</h1>
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;">
-        Hola <strong>${nombre}</strong>, aún no has hecho tu primera reserva. En Home&amp;Heart tu pago queda <strong>retenido de forma segura</strong> hasta que el servicio se complete.
+        Hola <strong>${escapeHtml(nombre)}</strong>, aún no has hecho tu primera reserva. En Home&amp;Heart tu pago queda <strong>retenido de forma segura</strong> hasta que el servicio se complete.
       </p>
       <div style="margin:20px 0 0;padding:18px;background:${BRAND_LIGHT};border-radius:8px;">
         <p style="margin:0;font-size:14px;color:#444;line-height:1.7;">
@@ -146,7 +147,7 @@ function proveedorCardHtml(prov) {
       <tr>
         <td width="64" valign="top">${fotoBlock}</td>
         <td valign="top" style="padding-left:12px;">
-          <p style="margin:0;font-size:15px;font-weight:600;color:#1a1a1a;">${prov.nombre || "Proveedor"}</p>
+          <p style="margin:0;font-size:15px;font-weight:600;color:#1a1a1a;">${escapeHtml(prov.nombre || "Proveedor")}</p>
           <p style="margin:4px 0 0;font-size:13px;color:#666;">${prov.titulo || prov.vertical || "Servicio verificado"}</p>
           <p style="margin:6px 0 0;font-size:14px;font-weight:700;color:${BRAND_PRIMARY};">${prov.precio_label || (prov.precio != null ? `${prov.precio}€` : "Consultar")}</p>
         </td>
@@ -167,7 +168,7 @@ function clienteReactivacionHtml(data) {
   return marketingEmailLayout({
     title: sequences.cliente_reactivacion.asunto,
     bodyHtml: `
-      <h1 style="margin:0;font-size:22px;font-weight:400;color:#1a1a1a;font-family:Georgia,serif;">Te echamos de menos, ${nombre} 👋</h1>
+      <h1 style="margin:0;font-size:22px;font-weight:400;color:#1a1a1a;font-family:Georgia,serif;">Te echamos de menos, ${escapeHtml(nombre)} 👋</h1>
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;">
         Hay <strong>${nuevos} nuevos proveedores verificados</strong> desde tu última visita. Estos son algunos destacados:
       </p>
@@ -197,7 +198,7 @@ function proveedorBienvenidaHtml(data) {
     bodyHtml: `
       <h1 style="margin:0;font-size:22px;font-weight:400;color:#1a1a1a;font-family:Georgia,serif;">Tu perfil está en revisión</h1>
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;">
-        Hola <strong>${nombre}</strong>, hemos recibido tu solicitud. Nuestro equipo revisará tu documentación antes de activar tu perfil.
+        Hola <strong>${escapeHtml(nombre)}</strong>, hemos recibido tu solicitud. Nuestro equipo revisará tu documentación antes de activar tu perfil.
       </p>
       <div style="margin:24px 0 0;padding:18px;background:${BRAND_WARM};border-radius:8px;">
         <p style="margin:0 0 12px;font-size:13px;font-weight:600;color:${BRAND_PRIMARY};text-transform:uppercase;letter-spacing:0.06em;">Tu timeline</p>
@@ -234,7 +235,7 @@ function proveedorVerificadoHtml(data) {
     bodyHtml: `
       <h1 style="margin:0;font-size:22px;font-weight:400;color:#1a1a1a;font-family:Georgia,serif;text-align:center;">¡Bienvenido a la comunidad!</h1>
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;text-align:center;">
-        Hola <strong>${nombre}</strong>, tu perfil ya está <strong>activo</strong> y visible para las familias.
+        Hola <strong>${escapeHtml(nombre)}</strong>, tu perfil ya está <strong>activo</strong> y visible para las familias.
       </p>
       ${cuposChipHtml}
       <div style="margin:24px 0 0;padding:18px;background:${BRAND_WARM};border-radius:8px;">
@@ -268,7 +269,7 @@ function proveedorSinActividadHtml(data) {
     bodyHtml: `
       <h1 style="margin:0;font-size:22px;font-weight:400;color:#1a1a1a;font-family:Georgia,serif;">Llevas 7 días sin reservas</h1>
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;">
-        Hola <strong>${nombre}</strong>, tu perfil está activo pero aún no has recibido reservas. Estos consejos pueden ayudarte:
+        Hola <strong>${escapeHtml(nombre)}</strong>, tu perfil está activo pero aún no has recibido reservas. Estos consejos pueden ayudarte:
       </p>
       <div style="margin:20px 0 0;padding:18px;background:${BRAND_WARM};border-radius:8px;">
         ${consejosHtml}
@@ -285,7 +286,7 @@ function proveedorOnboardingPendiente1Html(data) {
     bodyHtml: `
       <h1 style="margin:0;font-size:22px;font-weight:400;color:#1a1a1a;font-family:Georgia,serif;text-align:center;">Estás a un paso</h1>
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;text-align:center;">
-        Hola <strong>${nombre}</strong>, estás a un paso de ofrecer tus servicios en Home&amp;Heart.
+        Hola <strong>${escapeHtml(nombre)}</strong>, estás a un paso de ofrecer tus servicios en Home&amp;Heart.
         Continúa tu alta cuando quieras.
       </p>
       <div style="margin:20px 0 0;padding:18px;background:${BRAND_LIGHT};border-radius:8px;">
@@ -305,7 +306,7 @@ function proveedorOnboardingPendiente2Html(data) {
     bodyHtml: `
       <h1 style="margin:0;font-size:22px;font-weight:400;color:#1a1a1a;font-family:Georgia,serif;text-align:center;">¿Retomamos tu alta de proveedor?</h1>
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;text-align:center;">
-        Hola <strong>${nombre}</strong>, ¿retomamos tu alta de proveedor? Estamos aquí cuando quieras.
+        Hola <strong>${escapeHtml(nombre)}</strong>, ¿retomamos tu alta de proveedor? Estamos aquí cuando quieras.
       </p>
       <p style="margin:16px 0 0;font-size:14px;color:#666;line-height:1.7;">
         Este es nuestro último recordatorio sobre este tema. Si prefieres seguir solo como cliente, no te enviaremos más emails de este tipo.
@@ -328,7 +329,7 @@ function resenaRecordatorio1Html(data) {
     bodyHtml: `
       <h1 style="margin:0;font-size:22px;font-weight:400;color:#1a1a1a;font-family:Georgia,serif;text-align:center;">¿Nos cuentas cómo fue?</h1>
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;text-align:center;">
-        Hola <strong>${nombre}</strong>, tu opinión sobre <strong>${servicio}</strong> ayuda a otras familias a elegir con confianza.
+        Hola <strong>${escapeHtml(nombre)}</strong>, tu opinión sobre <strong>${escapeHtml(servicio)}</strong> ayuda a otras familias a elegir con confianza.
       </p>
       <p style="margin:16px 0 0;font-size:14px;color:#666;line-height:1.7;text-align:center;">
         Si tienes un momento, deja tu reseña. Solo te pedimos esto una vez.
@@ -479,10 +480,10 @@ function proveedorContactBlock(data) {
   const lines = [];
 
   if (data.direccion_exacta) {
-    lines.push(`📍 Dirección: ${data.direccion_exacta}`);
+    lines.push(`📍 Dirección: ${escapeHtml(data.direccion_exacta)}`);
   }
   if (data.telefono_proveedor) {
-    lines.push(`📞 Teléfono: ${data.telefono_proveedor}`);
+    lines.push(`📞 Teléfono: ${escapeHtml(data.telefono_proveedor)}`);
   }
   if (data.modalidad) {
     lines.push(
@@ -509,13 +510,13 @@ function clienteContactBlock(data) {
   const lines = [];
 
   if (data.cliente_telefono) {
-    lines.push(`📞 Teléfono: ${data.cliente_telefono}`);
+    lines.push(`📞 Teléfono: ${escapeHtml(data.cliente_telefono)}`);
   }
   if (data.cliente_email) {
-    lines.push(`✉️ Email: ${data.cliente_email}`);
+    lines.push(`✉️ Email: ${escapeHtml(data.cliente_email)}`);
   }
   if (data.cliente_direccion) {
-    lines.push(`📍 Dirección: ${data.cliente_direccion}`);
+    lines.push(`📍 Dirección: ${escapeHtml(data.cliente_direccion)}`);
   } else if (data.cliente_direccion_a_definir === true) {
     lines.push(`📍 Dirección: A definir (coordinar por teléfono)`);
   }
@@ -645,7 +646,7 @@ function bundleDetailsBlock(data) {
           <td colspan="2" style="padding:8px 0;font-size:14px;color:#666;vertical-align:top;">${svc.titulo}</td>
         </tr>
         <tr>
-          <td colspan="2" style="padding:0 0 8px;font-size:12px;color:#888;">Proveedor: ${svc.proveedor_nombre}</td>
+          <td colspan="2" style="padding:0 0 8px;font-size:12px;color:#888;">Proveedor: ${escapeHtml(svc.proveedor_nombre)}</td>
         </tr>`,
     )
     .join("");
@@ -784,7 +785,7 @@ function proveedorDetailsBlock(data) {
 function clienteEmailHtml(data) {
   const isBundle = Array.isArray(data.servicios) && data.servicios.length > 0;
   const mensajeBlock = data.mensaje
-    ? `<p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.6;"><strong>Tu mensaje:</strong> ${data.mensaje}</p>`
+    ? `<p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.6;"><strong>Tu mensaje:</strong> ${escapeHtml(data.mensaje)}</p>`
     : "";
 
   if (isBundle) {
@@ -800,7 +801,7 @@ function clienteEmailHtml(data) {
           modalidad: svc.modalidad,
         }).replace(
           "Datos de contacto del proveedor:",
-          `Contacto — ${svc.proveedor_nombre}:`,
+          `Contacto — ${escapeHtml(svc.proveedor_nombre)}:`,
         ),
       )
       .filter(Boolean)
@@ -825,7 +826,7 @@ function clienteEmailHtml(data) {
       <h1 style="margin:0;font-size:22px;color:${BRAND_PRIMARY};font-weight:600;text-align:center;">¡Tu reserva está confirmada!</h1>
       ${detailsBlock(data)}
       <p style="margin:20px 0 0;font-size:14px;color:#444;line-height:1.6;">
-        Proveedor: <strong>${data.proveedor_nombre}</strong>
+        Proveedor: <strong>${escapeHtml(data.proveedor_nombre)}</strong>
       </p>
       ${mensajeBlock}
       ${proveedorContactBlock(data)}
@@ -838,7 +839,7 @@ function clienteEmailHtml(data) {
 function reservaSolicitudEmailHtml(data) {
   const isBundle = Array.isArray(data.servicios) && data.servicios.length > 0;
   const mensajeBlock = data.mensaje
-    ? `<p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.6;"><strong>Tu mensaje:</strong> ${data.mensaje}</p>`
+    ? `<p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.6;"><strong>Tu mensaje:</strong> ${escapeHtml(data.mensaje)}</p>`
     : "";
 
   if (isBundle) {
@@ -868,7 +869,7 @@ function reservaSolicitudEmailHtml(data) {
       </p>
       ${detailsBlock(data)}
       <p style="margin:20px 0 0;font-size:14px;color:#444;line-height:1.6;">
-        Proveedor: <strong>${data.proveedor_nombre}</strong>
+        Proveedor: <strong>${escapeHtml(data.proveedor_nombre)}</strong>
       </p>
       ${mensajeBlock}
       <p style="margin:20px 0 0;font-size:14px;color:#444;line-height:1.6;">
@@ -886,7 +887,7 @@ function reservaRechazadaEmailHtml(data) {
     bodyHtml: `
       <h1 style="margin:0;font-size:22px;color:${BRAND_PRIMARY};font-weight:600;text-align:center;">Tu solicitud no pudo confirmarse</h1>
       <p style="margin:20px 0 0;font-size:15px;color:#444;line-height:1.7;">
-        Hola ${data.cliente_nombre ?? "Cliente"},
+        Hola ${escapeHtml(data.cliente_nombre ?? "Cliente")},
       </p>
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;">
         <strong>${data.proveedor_nombre || "El proveedor"}</strong> no ha podido confirmar tu solicitud de
@@ -914,7 +915,7 @@ function reservaExpiradaEmailHtml(data) {
     bodyHtml: `
       <h1 style="margin:0;font-size:22px;color:${BRAND_PRIMARY};font-weight:600;text-align:center;">Tu reserva ha caducado</h1>
       <p style="margin:20px 0 0;font-size:15px;color:#444;line-height:1.7;">
-        Hola ${data.cliente_nombre ?? "Cliente"},
+        Hola ${escapeHtml(data.cliente_nombre ?? "Cliente")},
       </p>
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;">
         <strong>${data.proveedor_nombre || "El proveedor"}</strong> no respondió a tiempo a tu solicitud de
@@ -933,7 +934,7 @@ function reservaExpiradaEmailHtml(data) {
 
 function proveedorEmailHtml(data) {
   const mensajeBlock = data.mensaje
-    ? `<p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.6;"><strong>Mensaje del cliente:</strong> ${data.mensaje}</p>`
+    ? `<p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.6;"><strong>Mensaje del cliente:</strong> ${escapeHtml(data.mensaje)}</p>`
     : "";
 
   return emailLayout({
@@ -942,7 +943,7 @@ function proveedorEmailHtml(data) {
       <h1 style="margin:0;font-size:22px;color:${BRAND_PRIMARY};font-weight:600;text-align:center;">Has recibido una nueva reserva</h1>
       ${proveedorDetailsBlock(data)}
       <p style="margin:20px 0 0;font-size:14px;color:#444;line-height:1.6;">
-        Cliente: <strong>${data.cliente_nombre}</strong>
+        Cliente: <strong>${escapeHtml(data.cliente_nombre)}</strong>
       </p>
       ${mensajeBlock}
       ${clienteContactBlock(data)}
@@ -954,7 +955,7 @@ function proveedorEmailHtml(data) {
 
 function reservaConfirmadaProveedorEmailHtml(data) {
   const mensajeBlock = data.mensaje
-    ? `<p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.6;"><strong>Mensaje del cliente:</strong> ${data.mensaje}</p>`
+    ? `<p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.6;"><strong>Mensaje del cliente:</strong> ${escapeHtml(data.mensaje)}</p>`
     : "";
 
   return emailLayout({
@@ -966,7 +967,7 @@ function reservaConfirmadaProveedorEmailHtml(data) {
       </p>
       ${proveedorDetailsBlock(data)}
       <p style="margin:20px 0 0;font-size:14px;color:#444;line-height:1.6;">
-        Cliente: <strong>${data.cliente_nombre}</strong>
+        Cliente: <strong>${escapeHtml(data.cliente_nombre)}</strong>
       </p>
       ${mensajeBlock}
       ${clienteContactBlock(data)}
@@ -986,7 +987,7 @@ function reservaNuevaEmailHtml(data) {
     bodyHtml: `
       <h1 style="margin:0;font-size:22px;color:${BRAND_PRIMARY};font-weight:600;text-align:center;">Nueva reserva recibida</h1>
       <p style="margin:20px 0 0;font-size:14px;color:#444;line-height:1.6;">
-        Hola${data.proveedor_nombre ? ` <strong>${data.proveedor_nombre}</strong>` : ""}, tienes una nueva reserva en Home&amp;Heart.
+        Hola${data.proveedor_nombre ? ` <strong>${escapeHtml(data.proveedor_nombre)}</strong>` : ""}, tienes una nueva reserva en Home&amp;Heart.
       </p>
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.6;">
         Cliente: <strong>${data.cliente_nombre || "Un cliente"}</strong>
@@ -1084,8 +1085,8 @@ function reservaCanceladaClienteEmailHtml(data) {
         Tu reserva ha sido cancelada
       </h1>
       <p style="margin:20px 0 0;font-size:15px;color:#444;line-height:1.7;">
-        Hola ${data.cliente_nombre ?? "Cliente"}, hemos cancelado tu reserva de
-        <strong>${servicioTitulo}</strong> con <strong>${proveedorNombre}</strong>
+        Hola ${escapeHtml(data.cliente_nombre ?? "Cliente")}, hemos cancelado tu reserva de
+        <strong>${escapeHtml(servicioTitulo)}</strong> con <strong>${escapeHtml(proveedorNombre)}</strong>
         para el <strong>${fechaLabel}</strong>.
       </p>
       ${comisionHtml}
@@ -1197,7 +1198,7 @@ async function sendIncidenciaReembolsoClienteEmail(data) {
       bodyHtml: `
         <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">Hemos resuelto tu incidencia</h1>
         <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
-          Hola ${payload.cliente_nombre}, tras revisar el problema con <strong>${servicioTitulo}</strong>${fechas ? ` (${fechas})` : ""},
+          Hola ${escapeHtml(payload.cliente_nombre)}, tras revisar el problema con <strong>${escapeHtml(servicioTitulo)}</strong>${fechas ? ` (${fechas})` : ""},
           ${detalleReembolso}.
         </p>
         <p style="margin:0;font-size:14px;line-height:1.6;color:#666;">
@@ -1242,7 +1243,7 @@ async function sendIncidenciaLiberadoProveedorEmail(data) {
       bodyHtml: `
         <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">Se ha liberado tu pago</h1>
         <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
-          Hola ${payload.proveedor_nombre}, tras revisar la incidencia de <strong>${servicioTitulo}</strong>,
+          Hola ${escapeHtml(payload.proveedor_nombre)}, tras revisar la incidencia de <strong>${escapeHtml(servicioTitulo)}</strong>,
           hemos liberado el pago de <strong>${formatEurEmail(importeProveedor)}</strong> a tu cuenta.
         </p>
         <p style="margin:0;font-size:14px;line-height:1.6;color:#666;">
@@ -1287,8 +1288,8 @@ async function sendIncidenciaResueltaClienteEmail(data) {
       bodyHtml: `
         <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">Incidencia resuelta</h1>
         <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
-          Hola ${payload.cliente_nombre}, tras revisar el problema con <strong>${servicioTitulo}</strong>,
-          hemos cerrado la incidencia. El servicio se considera prestado correctamente por ${proveedorNombre}.
+          Hola ${escapeHtml(payload.cliente_nombre)}, tras revisar el problema con <strong>${escapeHtml(servicioTitulo)}</strong>,
+          hemos cerrado la incidencia. El servicio se considera prestado correctamente por ${escapeHtml(proveedorNombre)}.
         </p>
         <p style="margin:0;font-size:14px;line-height:1.6;color:#666;">
           Si tienes alguna duda, responde a este correo o escríbenos desde la app.
@@ -1729,7 +1730,7 @@ function solicitudDocumentosEmailHtml(data) {
     .join("");
 
   const mensajeBlock = data.mensaje
-    ? `<p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.6;"><strong>Mensaje del equipo:</strong> ${data.mensaje}</p>`
+    ? `<p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.6;"><strong>Mensaje del equipo:</strong> ${escapeHtml(data.mensaje)}</p>`
     : "";
 
   const perfilUrl = data.perfil_url || "https://homeandheart.es/ser-proveedor";
@@ -1814,10 +1815,10 @@ function mensajeNuevoEmailHtml(data) {
     bodyHtml: `
       <h1 style="margin:0;font-size:22px;color:${BRAND_PRIMARY};font-weight:600;text-align:center;">Tienes un mensaje nuevo</h1>
       <p style="margin:20px 0 0;font-size:14px;color:#444;line-height:1.6;">
-        <strong>${data.remitente_nombre || "Alguien"}</strong> te ha enviado un mensaje en Home&amp;Heart:
+        <strong>${escapeHtml(data.remitente_nombre || "Alguien")}</strong> te ha enviado un mensaje en Home&amp;Heart:
       </p>
       <div style="margin:16px 0 0;background-color:${BRAND_LIGHT};border-radius:8px;padding:16px 20px;">
-        <p style="margin:0;font-size:14px;color:#222;line-height:1.6;font-style:italic;">"${preview}"</p>
+        <p style="margin:0;font-size:14px;color:#222;line-height:1.6;font-style:italic;">"${escapeHtml(preview)}"</p>
       </div>
       <p style="margin:24px 0 0;text-align:center;">
         <a href="${chatUrl}" style="display:inline-block;background-color:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 24px;border-radius:8px;">
@@ -2069,16 +2070,16 @@ export async function dispatchPlatformEmail(payload = {}) {
       const result = await resend.emails.send({
         from: FROM,
         to: data.destinatario_email,
-        subject: `${proveedorNombre} te ha pedido que avales su perfil en Home&Heart`,
+        subject: `${escapeHtml(proveedorNombre)} te ha pedido que avales su perfil en Home&Heart`,
         html: emailLayout({
           title: "Solicitud de aval",
           bodyHtml: `
             <div style="text-align:center;margin-bottom:20px;">
               ${fotoHtml}
-              <p style="margin:0;font-size:18px;font-weight:600;color:${BRAND_PRIMARY};">${proveedorNombre}</p>
+              <p style="margin:0;font-size:18px;font-weight:600;color:${BRAND_PRIMARY};">${escapeHtml(proveedorNombre)}</p>
             </div>
             <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
-              Hola ${data.referente_nombre ?? ""}, <strong>${proveedorNombre}</strong> te ha pedido que avales su perfil en Home&amp;Heart.
+              Hola ${escapeHtml(data.referente_nombre ?? "")}, <strong>${escapeHtml(proveedorNombre)}</strong> te ha pedido que avales su perfil en Home&amp;Heart.
               Los avales de personas que conocen al proveedor ayudan a las familias a confiar antes de reservar.
             </p>
             <p style="margin:0 0 8px;font-size:14px;font-weight:600;color:#444;">En el formulario podrás indicar:</p>
@@ -2168,7 +2169,7 @@ export async function dispatchPlatformEmail(payload = {}) {
                     : ""
                 }
                 <td valign="top">
-                  <p style="margin:0 0 4px;font-size:15px;font-weight:600;color:#1a1a1a;">${alt.proveedor_nombre ?? "Proveedor"}</p>
+                  <p style="margin:0 0 4px;font-size:15px;font-weight:600;color:#1a1a1a;">${escapeHtml(alt.proveedor_nombre ?? "Proveedor")}</p>
                   <p style="margin:0 0 4px;font-size:13px;color:#666;">${alt.titulo ?? "Servicio"}</p>
                   <p style="margin:0 0 8px;font-size:14px;font-weight:700;color:${BRAND_PRIMARY};">${Number(alt.precio || 0).toFixed(2)} € · ${alt.valoracion ?? "—"} ★</p>
                   <a href="${alt.reservar_url || "#"}" style="display:inline-block;background-color:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:600;">
@@ -2229,14 +2230,14 @@ export async function dispatchPlatformEmail(payload = {}) {
       const result = await resend.emails.send({
         from: FROM,
         to: data.destinatario_email,
-        subject: `Te han invitado a ${data.familia_nombre ?? "un grupo familiar"} — Home&Heart`,
+        subject: `Te han invitado a ${escapeHtml(data.familia_nombre ?? "un grupo familiar")} — Home&Heart`,
         html: emailLayout({
           title: "Invitación a grupo familiar",
           bodyHtml: `
             <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">Te han invitado a unirte 💛</h1>
             <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
-              <strong>${data.invitador_nombre ?? "Un miembro"}</strong> te ha invitado a unirte al grupo familiar
-              <strong>${data.familia_nombre ?? "Home&Heart"}</strong> en Home&amp;Heart.
+              <strong>${escapeHtml(data.invitador_nombre ?? "Un miembro")}</strong> te ha invitado a unirte al grupo familiar
+              <strong>${escapeHtml(data.familia_nombre ?? "Home&Heart")}</strong> en Home&amp;Heart.
             </p>
             <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#666;">
               Crea tu cuenta gratis para ver las reservas del grupo y hacer reservas bajo el mismo grupo familiar.
@@ -2262,14 +2263,14 @@ export async function dispatchPlatformEmail(payload = {}) {
       const result = await resend.emails.send({
         from: FROM,
         to: data.destinatario_email,
-        subject: `Invitación a ${data.familia_nombre ?? "un grupo familiar"} — Home&Heart`,
+        subject: `Invitación a ${escapeHtml(data.familia_nombre ?? "un grupo familiar")} — Home&Heart`,
         html: emailLayout({
           title: "Invitación a grupo familiar",
           bodyHtml: `
             <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">Tienes una invitación 💛</h1>
             <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
-              <strong>${data.invitador_nombre ?? "Un miembro"}</strong> te ha invitado a unirte al grupo familiar
-              <strong>${data.familia_nombre ?? "Home&Heart"}</strong> en Home&amp;Heart.
+              <strong>${escapeHtml(data.invitador_nombre ?? "Un miembro")}</strong> te ha invitado a unirte al grupo familiar
+              <strong>${escapeHtml(data.familia_nombre ?? "Home&Heart")}</strong> en Home&amp;Heart.
             </p>
             <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#666;">
               Inicia sesión para ver la invitación y decidir si quieres unirte al grupo.
@@ -2301,8 +2302,8 @@ export async function dispatchPlatformEmail(payload = {}) {
           bodyHtml: `
             <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">Invitación a grupo familiar</h1>
             <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#444;">
-              <strong>${data.invitador_nombre ?? "Un miembro"}</strong> te ha invitado a unirte al grupo familiar
-              <strong>${data.familia_nombre ?? "Home&Heart"}</strong> en Home&amp;Heart.
+              <strong>${escapeHtml(data.invitador_nombre ?? "Un miembro")}</strong> te ha invitado a unirte al grupo familiar
+              <strong>${escapeHtml(data.familia_nombre ?? "Home&Heart")}</strong> en Home&amp;Heart.
             </p>
             <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#666;">
               Podrás ver las reservas del grupo y hacer reservas bajo el mismo grupo familiar.
@@ -2344,8 +2345,8 @@ export async function dispatchPlatformEmail(payload = {}) {
           title: "Nuevo proveedor pendiente de revisión",
           bodyHtml: `
             <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">Nuevo proveedor pendiente de revisión</h1>
-            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Nombre:</strong> ${data.nombre ?? "—"}</p>
-            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Email:</strong> ${data.email ?? "—"}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Nombre:</strong> ${escapeHtml(data.nombre ?? "—")}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Email:</strong> ${escapeHtml(data.email ?? "—")}</p>
             <p style="margin:0 0 24px;font-size:14px;line-height:1.6;"><strong>Servicios:</strong> ${verticalesHtml}</p>
             <p style="margin:0;text-align:center;">
               <a href="${adminUrl}" style="display:inline-block;background-color:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:15px;font-weight:600;">
@@ -2367,7 +2368,7 @@ export async function dispatchPlatformEmail(payload = {}) {
       const adminEmail = process.env.ADMIN_EMAIL || FROM;
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
       const adminUrl = `${baseUrl}/admin?tab=usuarios`;
-      const nombre = (data.nombre || "Usuario").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "Usuario");
 
       const result = await resend.emails.send({
         from: FROM,
@@ -2403,8 +2404,8 @@ export async function dispatchPlatformEmail(payload = {}) {
       const adminEmail = process.env.ADMIN_EMAIL || FROM;
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
       const adminUrl = `${baseUrl}/admin?tab=servicios-revision`;
-      const nombre = (data.nombre || "Proveedor").replace(/</g, "&lt;");
-      const titulo = (data.titulo || "Servicio").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "Proveedor");
+      const titulo = escapeHtml(data.titulo || "Servicio");
 
       const result = await resend.emails.send({
         from: FROM,
@@ -2440,7 +2441,7 @@ export async function dispatchPlatformEmail(payload = {}) {
       const adminEmail = process.env.ADMIN_EMAIL || FROM;
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
       const adminUrl = `${baseUrl}/admin?tab=servicios-revision`;
-      const nombre = (data.nombre || "Proveedor").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "Proveedor");
       const count = Number(data.count_24h) || 0;
       const total = Number(data.total_services) || 0;
       const proveedorId = data.proveedor_id || "";
@@ -2458,7 +2459,7 @@ export async function dispatchPlatformEmail(payload = {}) {
               (total actual: ${total}).
             </p>
             <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#444;">
-              Proveedor ID: ${String(proveedorId).replace(/</g, "&lt;") || "—"}
+              Proveedor ID: ${escapeHtml(proveedorId) || "—"}
             </p>
             <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#444;">
               Solo es un aviso: no se ha bloqueado nada. Revisa si es uso legítimo o spam.
@@ -2491,8 +2492,8 @@ export async function dispatchPlatformEmail(payload = {}) {
         };
       }
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
-      const nombre = (data.nombre || "proveedor").replace(/</g, "&lt;");
-      const titulo = (data.titulo || "Tu servicio").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "proveedor");
+      const titulo = escapeHtml(data.titulo || "Tu servicio");
       const anuncioUrl = data.service_id
         ? `${baseUrl}/anuncio/${data.service_id}`
         : `${baseUrl}/editar-perfil`;
@@ -2555,7 +2556,7 @@ export async function dispatchPlatformEmail(payload = {}) {
         };
       }
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
-      const nombre = (data.nombre || "proveedor").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "proveedor");
       const count = Number(data.count) || 1;
 
       const result = await resend.emails.send({
@@ -2603,7 +2604,7 @@ export async function dispatchPlatformEmail(payload = {}) {
         };
       }
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
-      const nombre = (data.nombre || "proveedor").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "proveedor");
 
       const result = await resend.emails.send({
         from: FROM,
@@ -2645,9 +2646,9 @@ export async function dispatchPlatformEmail(payload = {}) {
         };
       }
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
-      const nombre = (data.nombre || "proveedor").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "proveedor");
       const ok = tipo === "dni_verificado";
-      const motivo = (data.motivo || "").replace(/</g, "&lt;").trim();
+      const motivo = escapeHtml(data.motivo || "").trim();
 
       const result = await resend.emails.send({
         from: FROM,
@@ -2710,8 +2711,8 @@ export async function dispatchPlatformEmail(payload = {}) {
         };
       }
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
-      const nombre = (data.nombre || "proveedor").replace(/</g, "&lt;");
-      const titulo = (data.titulo || "Tu alojamiento").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "proveedor");
+      const titulo = escapeHtml(data.titulo || "Tu alojamiento");
       const ok = tipo === "nru_verificado";
 
       const result = await resend.emails.send({
@@ -2771,7 +2772,7 @@ export async function dispatchPlatformEmail(payload = {}) {
         };
       }
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
-      const nombre = (data.nombre || "proveedor").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "proveedor");
 
       const result = await resend.emails.send({
         from: FROM,
@@ -2813,9 +2814,9 @@ export async function dispatchPlatformEmail(payload = {}) {
         };
       }
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
-      const nombre = (data.nombre || "proveedor").replace(/</g, "&lt;");
-      const titulo = (data.titulo || "Tu servicio").replace(/</g, "&lt;");
-      const motivo = (data.motivo || "").replace(/</g, "&lt;").trim();
+      const nombre = escapeHtml(data.nombre || "proveedor");
+      const titulo = escapeHtml(data.titulo || "Tu servicio");
+      const motivo = escapeHtml(data.motivo || "").trim();
 
       const result = await resend.emails.send({
         from: FROM,
@@ -2888,9 +2889,9 @@ export async function dispatchPlatformEmail(payload = {}) {
       }
 
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
-      const nombre = (data.nombre || "proveedor").replace(/</g, "&lt;");
-      const titulo = (data.titulo || "tu servicio").replace(/</g, "&lt;");
-      const importe = String(data.importe || "—").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "proveedor");
+      const titulo = escapeHtml(data.titulo || "tu servicio");
+      const importe = escapeHtml(data.importe || "—");
       const dashboardUrl = `${baseUrl}/dashboard?tab=proveedor`;
 
       const result = await resend.emails.send({
@@ -2934,11 +2935,7 @@ export async function dispatchPlatformEmail(payload = {}) {
     if (tipo === "admin_stripe_descuadre") {
       const adminEmail = process.env.ADMIN_EMAIL || FROM;
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
-      const esc = (v) =>
-        String(v ?? "—")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;");
+      const esc = escapeHtml;
       const bookingIds = Array.isArray(data.booking_ids)
         ? data.booking_ids.filter(Boolean)
         : [];
@@ -3004,11 +3001,7 @@ export async function dispatchPlatformEmail(payload = {}) {
     if (tipo === "admin_suspension_cautelar") {
       const adminEmail = process.env.ADMIN_EMAIL || FROM;
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
-      const esc = (v) =>
-        String(v ?? "—")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;");
+      const esc = escapeHtml;
       const proveedorId = data.proveedor_id || "";
       const adminUrl = `${baseUrl}/admin?tab=reportes`;
       const proveedorUrl = proveedorId
@@ -3065,10 +3058,10 @@ export async function dispatchPlatformEmail(payload = {}) {
           bodyHtml: `
             <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">Nueva incidencia reportada</h1>
             <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Reserva:</strong> ${data.booking_id ?? "—"}</p>
-            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Cliente:</strong> ${data.cliente_nombre ?? "—"}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Cliente:</strong> ${escapeHtml(data.cliente_nombre ?? "—")}</p>
             <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Fechas:</strong> ${data.fecha_inicio ?? "—"}${data.fecha_fin ? ` — ${data.fecha_fin}` : ""}</p>
             <p style="margin:16px 0 0;font-size:14px;line-height:1.6;"><strong>Descripción:</strong></p>
-            <p style="margin:8px 0 0;font-size:14px;line-height:1.6;color:#444;">${(data.descripcion ?? "").replace(/</g, "&lt;")}</p>
+            <p style="margin:8px 0 0;font-size:14px;line-height:1.6;color:#444;">${escapeHtml(data.descripcion ?? "")}</p>
           `,
         }),
       });
@@ -3093,13 +3086,13 @@ export async function dispatchPlatformEmail(payload = {}) {
           bodyHtml: `
             <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">Nueva incidencia en reserva</h1>
             <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Reserva:</strong> ${data.booking_id ?? "—"}</p>
-            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Reportado por:</strong> ${rolLabel} — ${data.reporter_nombre ?? "—"}</p>
-            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Servicio:</strong> ${data.servicio_titulo ?? "—"}</p>
-            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Proveedor:</strong> ${data.proveedor_nombre ?? "—"}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Reportado por:</strong> ${rolLabel} — ${escapeHtml(data.reporter_nombre ?? "—")}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Servicio:</strong> ${escapeHtml(data.servicio_titulo ?? "—")}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Proveedor:</strong> ${escapeHtml(data.proveedor_nombre ?? "—")}</p>
             <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Fechas:</strong> ${data.fecha_inicio ?? "—"}${data.fecha_fin && data.fecha_fin !== data.fecha_inicio ? ` — ${data.fecha_fin}` : ""}</p>
-            <p style="margin:16px 0 0;font-size:14px;line-height:1.6;"><strong>Motivo:</strong> ${(data.motivo ?? "—").replace(/</g, "&lt;")}</p>
+            <p style="margin:16px 0 0;font-size:14px;line-height:1.6;"><strong>Motivo:</strong> ${escapeHtml(data.motivo ?? "—")}</p>
             <p style="margin:16px 0 0;font-size:14px;line-height:1.6;"><strong>Descripción:</strong></p>
-            <p style="margin:8px 0 0;font-size:14px;line-height:1.6;color:#444;">${(data.descripcion ?? "—").replace(/</g, "&lt;")}</p>
+            <p style="margin:8px 0 0;font-size:14px;line-height:1.6;color:#444;">${escapeHtml(data.descripcion ?? "—")}</p>
             <p style="margin:20px 0 0;font-size:13px;color:#888;">Gestiona este reporte en el panel de administración → pestaña Reportes.</p>
           `,
         }),
@@ -3124,7 +3117,7 @@ export async function dispatchPlatformEmail(payload = {}) {
         };
       }
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
-      const nombre = (data.nombre || "usuario").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "usuario");
       const days = Number(data.days) || null;
 
       const result = await resend.emails.send({
@@ -3179,10 +3172,10 @@ export async function dispatchPlatformEmail(payload = {}) {
       }
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
       const docsUrl = `${baseUrl}/editar-perfil?tab=documentos`;
-      const nombre = (data.nombre || "proveedor").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "proveedor");
       const lang = data.lang === "en" ? "en" : "es";
       const days = Number(data.days_left);
-      const caduca = (data.caduca_ymd || "").replace(/</g, "&lt;");
+      const caduca = escapeHtml(data.caduca_ymd || "");
 
       const copy = {
         es: {
@@ -3272,7 +3265,7 @@ export async function dispatchPlatformEmail(payload = {}) {
           : null) || resolveSupportNotificationEmail();
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
       const adminUrl = `${baseUrl}/admin`;
-      const today = (data.today || "").toString().replace(/</g, "&lt;");
+      const today = escapeHtml(data.today || "");
 
       function listHtml(rows, emptyLabel) {
         if (!Array.isArray(rows) || rows.length === 0) {
@@ -3280,12 +3273,12 @@ export async function dispatchPlatformEmail(payload = {}) {
         }
         return `<ul style="margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.6;color:#444;">${rows
           .map((r) => {
-            const nom = String(r.nombre || "—").replace(/</g, "&lt;");
-            const id = String(r.id || "").replace(/</g, "&lt;");
+            const nom = escapeHtml(r.nombre || "—");
+            const id = escapeHtml(r.id || "");
             const extra = r.caducaYmd
-              ? ` · caduca ${String(r.caducaYmd).replace(/</g, "&lt;")}${r.daysLeft != null ? ` (${r.daysLeft}d)` : ""}`
+              ? ` · caduca ${escapeHtml(r.caducaYmd)}${r.daysLeft != null ? ` (${r.daysLeft}d)` : ""}`
               : r.emitidoAt
-                ? ` · emisión ${String(r.emitidoAt).replace(/</g, "&lt;")}`
+                ? ` · emisión ${escapeHtml(r.emitidoAt)}`
                 : "";
             return `<li><strong>${nom}</strong> <span style="color:#888;">(${id})</span>${extra}</li>`;
           })
@@ -3397,12 +3390,12 @@ export async function dispatchPlatformEmail(payload = {}) {
         es: {
           subject: "Anuncios suspendidos 7 días · Home&Heart",
           title: "Suspensión temporal por cancelaciones",
-          body: `Has cancelado tres reservas en 12 meses. Tus anuncios quedan ocultos en la búsqueda y no se pueden reservar hasta el <strong>${hastaLabel.replace(/</g, "&lt;")}</strong>. Las reservas ya confirmadas no se cancelan. Al llegar esa fecha, la suspensión termina sola.`,
+          body: `Has cancelado tres reservas en 12 meses. Tus anuncios quedan ocultos en la búsqueda y no se pueden reservar hasta el <strong>${escapeHtml(hastaLabel)}</strong>. Las reservas ya confirmadas no se cancelan. Al llegar esa fecha, la suspensión termina sola.`,
         },
         en: {
           subject: "Listings suspended for 7 days · Home&Heart",
           title: "Temporary suspension for cancellations",
-          body: `You have cancelled three bookings in 12 months. Your listings are hidden from search and cannot be booked until <strong>${hastaLabel.replace(/</g, "&lt;")}</strong>. Confirmed bookings are not cancelled. When that date arrives, the suspension ends automatically.`,
+          body: `You have cancelled three bookings in 12 months. Your listings are hidden from search and cannot be booked until <strong>${escapeHtml(hastaLabel)}</strong>. Confirmed bookings are not cancelled. When that date arrives, the suspension ends automatically.`,
         },
       };
       const t = copy[lang];
@@ -3438,7 +3431,7 @@ export async function dispatchPlatformEmail(payload = {}) {
           error: "No se encontró el email del destinatario",
         };
       }
-      const caducaFmt = String(data.caduca_fmt || "").replace(/</g, "&lt;");
+      const caducaFmt = escapeHtml(data.caduca_fmt || "");
       const lang = data.lang === "en" ? "en" : "es";
       const copy = {
         es: {
@@ -3489,12 +3482,12 @@ export async function dispatchPlatformEmail(payload = {}) {
         (typeof data.to === "string" && data.to.includes("@")
           ? data.to
           : null) || resolveSupportNotificationEmail();
-      const referidorId = String(data.referidor_id || "").replace(/</g, "&lt;");
-      const referidoId = String(data.referido_id || "").replace(/</g, "&lt;");
-      const bookingId = String(data.booking_id || "").replace(/</g, "&lt;");
-      const motivo = String(data.motivo || "antifraude").replace(/</g, "&lt;");
+      const referidorId = escapeHtml(data.referidor_id || "");
+      const referidoId = escapeHtml(data.referido_id || "");
+      const bookingId = escapeHtml(data.booking_id || "");
+      const motivo = escapeHtml(data.motivo || "antifraude");
       const senales = Array.isArray(data.senales)
-        ? data.senales.map((s) => String(s).replace(/</g, "&lt;")).join(", ")
+        ? data.senales.map((s) => escapeHtml(s)).join(", ")
         : "—";
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
       const title = "Premio de referido retenido — revisión manual";
@@ -3534,13 +3527,13 @@ export async function dispatchPlatformEmail(payload = {}) {
           ? data.to
           : null) || resolveSupportNotificationEmail();
       const kind = data.kind === "revision_4" ? "revision_4" : "suspension_3";
-      const bookingId = String(data.booking_id || "").replace(/</g, "&lt;");
+      const bookingId = escapeHtml(data.booking_id || "");
       const proveedorId = String(data.user_id || data.proveedor_id || "").replace(
         /</g,
         "&lt;",
       );
       const count = Number(data.count) || 0;
-      const hasta = String(data.suspension_hasta || "—").replace(/</g, "&lt;");
+      const hasta = escapeHtml(data.suspension_hasta || "—");
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
       const title =
         kind === "revision_4"
@@ -3581,11 +3574,11 @@ export async function dispatchPlatformEmail(payload = {}) {
           ? data.to
           : null) || resolveSupportNotificationEmail();
       const kind = data.kind === "fallido" || data.kind === "10d" ? data.kind : "pendiente";
-      const bookingId = String(data.booking_id || "").replace(/</g, "&lt;");
-      const pi = String(data.payment_intent_id || "—").replace(/</g, "&lt;");
+      const bookingId = escapeHtml(data.booking_id || "");
+      const pi = escapeHtml(data.payment_intent_id || "—");
       const intentos = Number(data.reembolso_intentos) || 0;
-      const errMsg = String(data.reembolso_ultimo_error || "—").replace(/</g, "&lt;");
-      const desde = String(data.reembolso_pendiente_desde || "—").replace(/</g, "&lt;");
+      const errMsg = escapeHtml(data.reembolso_ultimo_error || "—");
+      const desde = escapeHtml(data.reembolso_pendiente_desde || "—");
       const tarjeta = Number(data.reembolso_tarjeta) || 0;
       const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
       const adminUrl = `${baseUrl}/admin`;
@@ -3629,13 +3622,13 @@ export async function dispatchPlatformEmail(payload = {}) {
     if (tipo === "soporte_contacto") {
       // Email dirigido a soporte@ — no es secuencia al usuario.
       const soporteTo = "soporte@homeandheart.es";
-      const nombre = (data.nombre || "Usuario").replace(/</g, "&lt;");
-      const rol = (data.rol || "usuario").replace(/</g, "&lt;");
-      const emailUser = (data.email || "").replace(/</g, "&lt;");
-      const userId = (data.user_id || "").replace(/</g, "&lt;");
-      const asunto = (data.asunto || "Consulta").replace(/</g, "&lt;");
-      const mensaje = (data.mensaje || "").replace(/</g, "&lt;");
-      const pageUrl = (data.page_url || "").replace(/</g, "&lt;");
+      const nombre = escapeHtml(data.nombre || "Usuario");
+      const rol = escapeHtml(data.rol || "usuario");
+      const emailUser = escapeHtml(data.email || "");
+      const userId = escapeHtml(data.user_id || "");
+      const asunto = escapeHtml(data.asunto || "Consulta");
+      const mensaje = escapeHtml(data.mensaje || "");
+      const pageUrl = escapeHtml(data.page_url || "");
       const replyTo =
         typeof data.reply_to === "string" && data.reply_to.includes("@")
           ? data.reply_to
