@@ -75,6 +75,17 @@ export const VERTICALS = [
   { id: "mascotas", label: "Mascotas", color: ORANGE, emoji: VERTICAL_EMOJIS.mascotas },
 ];
 
+/** Verticales únicas de una lista de anuncios (chips de perfil sin duplicados). */
+export function uniqueServiceVerticalIds(services = []) {
+  const order = VERTICALS.map((v) => v.id);
+  const seen = new Set();
+  for (const s of services || []) {
+    const id = s?.vertical;
+    if (id && order.includes(id)) seen.add(id);
+  }
+  return order.filter((id) => seen.has(id));
+}
+
 export const VERTICAL_DOC_LABELS = {
   alojamiento: verticalEmojiLabel("alojamiento", "Alojamiento"),
   ninos: verticalEmojiLabel("ninos", "Niñera"),

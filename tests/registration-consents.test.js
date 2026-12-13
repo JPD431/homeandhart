@@ -211,6 +211,27 @@ describe("UI wiring 3 casillas", () => {
     ).toMatch(/fotos y textos/);
   });
 
+  it("pantalla Revisa tu email enlaza a login sin revelar si el email existe", () => {
+    expect(translations.es.registro.verificacionYaTienesCuenta).toMatch(
+      /Si ya tienes cuenta con este email/i,
+    );
+    expect(translations.es.registro.verificacionIniciaSesion).toMatch(
+      /inicia sesión/i,
+    );
+    expect(translations.en.registro.verificacionYaTienesCuenta).toMatch(
+      /already have an account with this email/i,
+    );
+    expect(translations.en.registro.verificacionIniciaSesion).toMatch(
+      /sign in/i,
+    );
+    const src = readFileSync(
+      join(process.cwd(), "app/[lang]/registro/page.js"),
+      "utf8",
+    );
+    expect(src).toMatch(/verificacionYaTienesCuenta/);
+    expect(src).toMatch(/href=["']\/login["']/);
+  });
+
   it("ProviderDeclarationsForm ofrece publicidad opcional", () => {
     const src = readFileSync(
       join(process.cwd(), "app/components/ProviderDeclarationsForm.js"),
