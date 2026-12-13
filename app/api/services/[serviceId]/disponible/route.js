@@ -85,7 +85,7 @@ export async function PATCH(request, { params }) {
     const { data: perfil, error: profileError } = await supabaseAdmin
       .from("profiles")
       .select(
-        "id, verificado, cobros_activos, suspendido_cautelar, mayor_de_edad_confirmada, ninos_documentacion_aprobada, mascotas_documentacion_aprobada, doc_dni_url, doc_antecedentes_url, doc_antecedentes_sexuales_url, dni_estado, telefono, email_contacto, tipo_proveedor, nif_cif",
+        "id, verificado, cobros_activos, suspendido_cautelar, mayor_de_edad_confirmada, ninos_documentacion_aprobada, mascotas_documentacion_aprobada, doc_dni_url, doc_antecedentes_sexuales_url, doc_antecedentes_sexuales_emitido_at, dni_estado, telefono, email_contacto, tipo_proveedor, nif_cif",
       )
       .eq("id", user.id)
       .maybeSingle();
@@ -114,8 +114,9 @@ export async function PATCH(request, { params }) {
       accountEmail: user.email || null,
       profile: {
         doc_dni_url: perfil.doc_dni_url,
-        doc_antecedentes_url: perfil.doc_antecedentes_url,
         doc_antecedentes_sexuales_url: perfil.doc_antecedentes_sexuales_url,
+        doc_antecedentes_sexuales_emitido_at:
+          perfil.doc_antecedentes_sexuales_emitido_at,
       },
       providerDocuments: docsRows ?? [],
       acceptedDeclarationTypes,

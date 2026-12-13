@@ -1,10 +1,12 @@
 "use client";
 
-import { BRAND, SERIF } from "@/app/components/brand";
+import { useEffect, useState } from "react";
+import { SERIF } from "@/app/components/brand";
 import { DOCUMENT_LABELS } from "@/app/lib/provider-form-labels";
 import {
   getDocumentStatus,
   groupApplicableDocuments,
+  validateSexualesEmitidoAt,
 } from "@/app/lib/provider-documents";
 import ProviderDocumentRow from "@/app/components/provider/ProviderDocumentRow";
 
@@ -16,7 +18,7 @@ const NRU_TEXTO_HINT =
  * @param {string[]} props.verticales
  * @param {import('@/app/lib/provider-documents').DocumentContext} props.context
  * @param {string | null} [props.uploadingDocId]
- * @param {(docId: string) => void} props.onUpload
+ * @param {(docId: string, meta?: { emitidoAt?: string }) => void} props.onUpload
  * @param {boolean} [props.showHeader]
  * @param {string[]} [props.highlightDocIds]
  */
@@ -30,6 +32,32 @@ export default function ProviderDocumentsSection({
 }) {
   const groups = groupApplicableDocuments(verticales);
   const highlightSet = new Set(highlightDocIds);
+  const profileEmitido =
+    context?.profile?.doc_antecedentes_sexuales_emitido_at
+      ? String(context.profile.doc_antecedentes_sexuales_emitido_at).slice(0, 10)
+      : "";
+
+  const [sexualesEmitidoAt, setSexualesEmitidoAt] = useState(profileEmitido);
+  const [sexualesEmitidoError, setSexualesEmitidoError] = useState("");
+
+  useEffect(() => {
+    setSexualesEmitidoAt(profileEmitido);
+  }, [profileEmitido]);
+
+  function handleUpload(docId) {
+    if (docId === "certificado_delitos_sexuales") {
+      const validated = validateSexualesEmitidoAt(sexualesEmitidoAt);
+      if (!validated.ok) {
+        setSexualesEmitidoError(validated.error);
+        return;
+      }
+      setSexualesEmitidoError("");
+      onUpload(docId, { emitidoAt: validated.date });
+      return;
+    }
+    setSexualesEmitidoError("");
+    onUpload(docId);
+  }
 
   function renderRow(definition) {
     const status = getDocumentStatus(definition.id, context, verticales);
@@ -38,15 +66,27 @@ export default function ProviderDocumentsSection({
     const hint =
       definition.id === "nru_texto" ? NRU_TEXTO_HINT : undefined;
 
+    const isSexuales = definition.id === "certificado_delitos_sexuales";
+
     return (
       <ProviderDocumentRow
         key={definition.id}
         definition={definition}
         status={status}
         uploading={uploadingDocId === definition.id}
-        onUpload={definition.storage === "texto" ? undefined : onUpload}
+        onUpload={definition.storage === "texto" ? undefined : handleUpload}
         hint={hint}
         highlighted={highlightSet.has(definition.id) && !status.uploaded}
+        emitidoAt={isSexuales ? sexualesEmitidoAt : undefined}
+        onEmitidoAtChange={
+          isSexuales
+            ? (value) => {
+                setSexualesEmitidoAt(value);
+                setSexualesEmitidoError("");
+              }
+            : undefined
+        }
+        emitidoAtError={isSexuales ? sexualesEmitidoError : undefined}
       />
     );
   }

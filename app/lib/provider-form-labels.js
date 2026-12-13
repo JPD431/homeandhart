@@ -23,7 +23,7 @@ export const PROFILE_LABELS = {
 export const VERTICALES_STEP_LABELS = {
   title: "¿Qué quieres ofrecer?",
   subtitle: "Elige una o varias. Crearás un anuncio por cada una.",
-  notaDni: "El DNI y los antecedentes se piden una sola vez, aunque ofrezcas varias.",
+  notaDni: "El DNI (y el certificado de delitos sexuales si ofreces cuidado de niños) se piden una sola vez, aunque ofrezcas varias.",
 };
 
 export const SERVICE_LABELS = {

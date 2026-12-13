@@ -33,7 +33,7 @@ async function sendMascotasDocsAprobadaEmail(userId, nombre) {
 }
 
 /**
- * Admin aprueba la documentación de mascotas (DNI + antecedentes penales).
+ * Admin aprueba la documentación de mascotas (solo DNI).
  * Independiente de verificado y de ninos_documentacion_aprobada.
  */
 export async function POST(_request, { params }) {
@@ -47,7 +47,7 @@ export async function POST(_request, { params }) {
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
     .select(
-      "id, nombre, role, doc_dni_url, doc_antecedentes_url, mascotas_documentacion_aprobada",
+      "id, nombre, role, doc_dni_url, mascotas_documentacion_aprobada",
     )
     .eq("id", id)
     .maybeSingle();

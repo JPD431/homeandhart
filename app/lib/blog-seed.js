@@ -131,11 +131,11 @@ export const articulosIniciales = [
       "Guía completa para padres: documentos, preguntas clave y señales de alarma",
     categoria: "nineras",
     tags: ["niñera", "Madrid", "seguridad", "consejos"],
-    contenido: `Elegir una **niñera en Madrid** no debería ser una lotería. Cuando confías el cuidado de tus hijos a otra persona, necesitas certezas: identidad verificada, antecedentes comprobados, experiencia real y una forma clara de reservar y pagar sin sorpresas. Esta guía recoge lo que los padres más experimentados revisan antes de contratar, con criterios prácticos que puedes aplicar hoy mismo.
+    contenido: `Elegir una **niñera en Madrid** no debería ser una lotería. Cuando confías el cuidado de tus hijos a otra persona, necesitas certezas: identidad verificada, certificado de delitos sexuales, experiencia real y una forma clara de reservar y pagar sin sorpresas. Esta guía recoge lo que los padres más experimentados revisan antes de contratar, con criterios prácticos que puedes aplicar hoy mismo.
 
 ## Por qué la verificación importa de verdad
 
-No basta con que alguien sea simpática o viva cerca. Una niñera profesional debe poder demostrar quién es y qué historial tiene. En Home&Heart exigimos **documento de identidad**, **certificado de antecedentes penales** y, para perfiles de cuidado infantil, **certificado de delitos de naturaleza sexual**. Si una candidata evita compartir documentación o te pide pagar solo en efectivo fuera de la plataforma, es una señal de alarma clara.
+No basta con que alguien sea simpática o viva cerca. Una niñera profesional debe poder demostrar quién es y qué historial tiene. En Home&Heart exigimos **documento de identidad** y **certificado de delitos de naturaleza sexual**. Si una candidata evita compartir documentación o te pide pagar solo en efectivo fuera de la plataforma, es una señal de alarma clara.
 
 Pregunta siempre por **formación en primeros auxilios** o **titulación en educación infantil**. No es obligatorio para todas las familias, pero marca la diferencia cuando hay bebés, alergias o niños con necesidades específicas.
 
@@ -206,7 +206,7 @@ Hay restaurantes, museos y eventos donde tu mascota no puede entrar. Ahí entran
 
 Al elegir perfil, fíjate en:
 
-- Verificación de identidad y antecedentes
+- Verificación de identidad
 - Experiencia con tu especie y tamaño
 - Si incluye **paseos**, fotos durante la visita o administración de medicación
 - Disponibilidad en festivos o madrugadas
@@ -317,7 +317,7 @@ Ya sea coche, tren o avión, prepara **bolsa de mano de emergencia**: toallitas,
 
 ## 5. Apóyate en redes locales
 
-Una **niñera en Madrid** o en la ciudad que visites, contratada por horas, te permite cenar en pareja o asistir a un evento sin culpa. Reserva con antelación en temporada alta y verifica referencias. En Home&Heart, antes de activar un perfil de niñera revisamos DNI, antecedentes penales, certificado de delitos sexuales y mayoría de edad.
+Una **niñera en Madrid** o en la ciudad que visites, contratada por horas, te permite cenar en pareja o asistir a un evento sin culpa. Reserva con antelación en temporada alta y verifica referencias. En Home&Heart, antes de activar un perfil de niñera revisamos DNI, certificado de delitos sexuales y mayoría de edad.
 
 ## 6. Comida: flexibilidad con límites
 

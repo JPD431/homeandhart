@@ -68,7 +68,7 @@ export const MASCOTAS_DOCUMENTACION_PENDIENTE_CODE =
   "mascotas_documentacion_pendiente";
 
 export const MASCOTAS_DOCUMENTACION_PENDIENTE_MSG =
-  "Tu documentación de mascotas (antecedentes penales) debe ser aprobada por el equipo antes de activar este servicio.";
+  "Tu documentación de mascotas (identidad) debe ser aprobada por el equipo antes de activar este servicio.";
 
 /** Servicios legacy (revision_estado null) o explícitamente aprobados. */
 export function servicioRevisionAprobada(revisionEstado) {

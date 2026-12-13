@@ -9,6 +9,7 @@ import {
   getDocumentDefinition,
   getProfileFieldForDocId,
   normalizeDocumentId,
+  validateSexualesEmitidoAt,
 } from "@/app/lib/provider-documents";
 
 export { STORAGE_BUCKET_DOCUMENTOS, STORAGE_BUCKET_MEDIA };
@@ -210,8 +211,9 @@ export async function loadProviderDocuments(userId) {
  * @param {string} userId
  * @param {string} docId
  * @param {File} file
+ * @param {{ emitidoAt?: string }} [opts] - Fecha de emisión (obligatoria para delitos sexuales)
  */
-export async function persistProviderDocument(userId, docId, file) {
+export async function persistProviderDocument(userId, docId, file, opts = {}) {
   const canonicalId = normalizeDocumentId(docId);
   const def = getDocumentDefinition(canonicalId);
 
@@ -230,13 +232,35 @@ export async function persistProviderDocument(userId, docId, file) {
     if (!profileField) {
       throw new Error(`Sin columna de perfil para: ${docId}`);
     }
+
+    /** @type {Record<string, string>} */
+    const profileUpdate = {};
+    let emitidoAt = null;
+
+    if (canonicalId === "certificado_delitos_sexuales") {
+      const validated = validateSexualesEmitidoAt(opts.emitidoAt);
+      if (!validated.ok) {
+        throw new Error(validated.error);
+      }
+      emitidoAt = validated.date;
+      profileUpdate.doc_antecedentes_sexuales_emitido_at = emitidoAt;
+    }
+
     const storagePath = await uploadDocumentToStorage(userId, profileField, file);
+    profileUpdate[profileField] = storagePath;
+
     const { error } = await supabase
       .from("profiles")
-      .update({ [profileField]: storagePath })
+      .update(profileUpdate)
       .eq("id", userId);
     if (error) throw error;
-    return { storage: "profile", profileField, url: storagePath, tipo: canonicalId };
+    return {
+      storage: "profile",
+      profileField,
+      url: storagePath,
+      tipo: canonicalId,
+      emitidoAt,
+    };
   }
 
   if (def.storage === "tabla") {

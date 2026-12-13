@@ -139,7 +139,6 @@ const AMBER = "#c47d1a";
 
 const REQUESTABLE_DOCUMENTS = [
   { id: "dni_nie", label: "DNI o NIE vigente" },
-  { id: "antecedentes", label: "Certificado de antecedentes penales" },
   { id: "delitos_sexuales", label: "Certificado de delitos de naturaleza sexual" },
   { id: "nru", label: "NRU (solo alojamiento)", alojamientoOnly: true },
   { id: "seguro_rc", label: "Seguro de responsabilidad civil" },

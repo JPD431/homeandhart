@@ -181,8 +181,7 @@ function proveedorBienvenidaHtml(data) {
     ? data.documentos_pendientes
     : [
         "DNI o NIE vigente",
-        "Certificado de antecedentes penales",
-        "Certificado de delitos de naturaleza sexual",
+        "Certificado de delitos de naturaleza sexual (si ofreces cuidado de niños)",
         "Foto de perfil real y reciente",
       ];
   const checklistHtml = docs
@@ -2746,7 +2745,7 @@ export async function dispatchPlatformEmail(payload = {}) {
           bodyHtml: `
             <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">Documentación aprobada</h1>
             <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#444;">
-              Hola <strong>${nombre}</strong>, tu documentación de mascotas (identidad y antecedentes penales) ha sido revisada y aprobada por el equipo.
+              Hola <strong>${nombre}</strong>, tu documentación de mascotas (identidad) ha sido revisada y aprobada por el equipo.
               Ya puedes activar tus servicios de cuidado de mascotas desde tu perfil.
             </p>
             <p style="margin:0;text-align:center;">
