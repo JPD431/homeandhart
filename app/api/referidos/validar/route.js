@@ -35,5 +35,16 @@ export async function POST(request) {
     .limit(1)
     .maybeSingle();
 
-  return NextResponse.json({ valid: !!data });
+  if (!data) {
+    // Rate limit extra por IP solo en intentos fallidos (adivinación).
+    const failLimited = await enforceRateLimit(request, {
+      limit: 8,
+      window: "15 m",
+      prefix: "referidos-validar-fail",
+    });
+    if (failLimited) return failLimited;
+    return NextResponse.json({ valid: false });
+  }
+
+  return NextResponse.json({ valid: true });
 }
