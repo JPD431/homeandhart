@@ -7,7 +7,10 @@ import ServiceCardPhotoCarousel from "@/app/components/ServiceCardPhotoCarousel"
 import ProveedorPreguntarButton from "@/app/components/ProveedorPreguntarButton";
 import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
 import { supabase } from "@/app/lib/supabase";
-import { formatProviderCardName } from "@/app/lib/provider-display";
+import {
+  formatProviderCardName,
+  resolveServiceTipoProveedor,
+} from "@/app/lib/provider-display";
 import {
   buildAnuncioHref,
   buildReservarHref,
@@ -268,7 +271,7 @@ export default function ServiceCard({
         </div>
 
         <ProveedorTipoBadge
-          tipo={profile.tipo_proveedor}
+          tipo={resolveServiceTipoProveedor(service, profile)}
           className="mt-0.5 block"
         />
 

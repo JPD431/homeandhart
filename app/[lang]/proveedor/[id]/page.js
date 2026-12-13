@@ -7,7 +7,10 @@ import ServiceAnuncioContentTranslated from "@/app/components/ServiceAnuncioCont
 import ProveedorPreguntarButton from "@/app/components/ProveedorPreguntarButton";
 import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
 import { SERIF } from "@/app/components/brand";
-import { formatProviderPublicName } from "@/app/lib/provider-display";
+import {
+  formatProviderPublicName,
+  resolveProveedorPublicTipo,
+} from "@/app/lib/provider-display";
 import {
   ProveedorBioText,
   ProveedorTranslateButton,
@@ -322,7 +325,8 @@ export default async function ProveedorPage({ params }) {
       dias_disponibles,
       proveedor_emergencia,
       anos_experiencia,
-      revision_estado
+      revision_estado,
+      tipo_proveedor
     `,
       )
       .eq("proveedor_id", id)
@@ -499,7 +503,9 @@ export default async function ProveedorPage({ params }) {
                 {fullName || tp.proveedorFallback}
               </h1>
               <div className="mt-1 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
-                <ProveedorTipoBadge tipo={profile.tipo_proveedor} />
+                <ProveedorTipoBadge
+                  tipo={resolveProveedorPublicTipo(services || [], profile)}
+                />
               </div>
               <p className="mt-1 text-[12px] text-[#6b6b6b]">{zone}</p>
 

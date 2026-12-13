@@ -98,6 +98,7 @@ export default function AnuncioListingView({
               accentColor={accent}
               vertical={service.vertical}
               isOwnerPreview={isOwnerPreview}
+              service={service}
             />
           </div>
 

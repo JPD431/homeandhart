@@ -92,6 +92,7 @@ import {
   checkoutConsentsPayload,
   checkoutConsentsReady,
 } from "@/app/lib/checkout-consents";
+import { resolveServiceTipoProveedor } from "@/app/lib/provider-display";
 import {
   formatFechaDisplay,
   formatFechasYHorasDisplay,
@@ -2960,7 +2961,12 @@ export default function ReservarPage() {
         const entry = cartByServiceId[svc.id];
         return {
           vertical: svc.vertical,
-          tipoProveedor: tiposProveedorById[svc.proveedor_id] ?? null,
+          tipoProveedor: resolveServiceTipoProveedor(svc, {
+            tipo_proveedor:
+              svc.profiles_public?.tipo_proveedor ??
+              tiposProveedorById[svc.proveedor_id] ??
+              null,
+          }),
           fechaInicio: entry?.fechaInicio || fechaInicio || null,
           hora: entry?.hora ?? hora ?? null,
         };
@@ -5015,7 +5021,12 @@ export default function ReservarPage() {
                     svc.cancellation_policy,
                     cancelPolicies,
                   );
-                  const tipo = tiposProveedorById[svc.proveedor_id] ?? null;
+                  const tipo = resolveServiceTipoProveedor(svc, {
+                    tipo_proveedor:
+                      svc.profiles_public?.tipo_proveedor ??
+                      tiposProveedorById[svc.proveedor_id] ??
+                      null,
+                  });
                   const tipoLabel =
                     tipo === "particular"
                       ? (t?.reservar?.proveedorParticular ?? "Particular")

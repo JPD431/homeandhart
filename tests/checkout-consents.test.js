@@ -5,6 +5,7 @@ import {
   checkoutConsentsPayload,
   checkoutConsentsReady,
   needsWithdrawalConsent,
+  resolveCheckoutWithdrawalRequired,
   servicesNeedWithdrawalConsent,
   validateCheckoutConsents,
 } from "@/app/lib/checkout-consents";
@@ -87,6 +88,121 @@ describe("servicesNeedWithdrawalConsent", () => {
         now,
       ),
     ).toBe(true);
+  });
+
+  it("usa el tipo del servicio, no el del perfil implícito", () => {
+    expect(
+      servicesNeedWithdrawalConsent(
+        [
+          {
+            vertical: "ninos",
+            tipo_proveedor: "particular",
+            fecha_inicio: "2026-06-05",
+            hora: "10:00",
+          },
+        ],
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      servicesNeedWithdrawalConsent(
+        [
+          {
+            vertical: "ninos",
+            tipo_proveedor: "profesional",
+            fecha_inicio: "2026-06-05",
+            hora: "10:00",
+          },
+        ],
+        now,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("resolveCheckoutWithdrawalRequired", () => {
+  const nowContexts = [
+    {
+      service_id: "svc-1",
+      fecha_inicio: "2026-06-05",
+      hora: "10:00",
+    },
+  ];
+
+  function mockAdmin({ services, profiles = [] }) {
+    return {
+      from(table) {
+        const rows =
+          table === "services" ? services : table === "profiles" ? profiles : [];
+        return {
+          select() {
+            return {
+              in(_col, ids) {
+                return Promise.resolve({
+                  data: rows.filter((r) => ids.includes(r.id)),
+                  error: null,
+                });
+              },
+            };
+          },
+        };
+      },
+    };
+  }
+
+  it("desistimiento según tipo del servicio (ignora perfil si el servicio lo tiene)", async () => {
+    const particularSvc = await resolveCheckoutWithdrawalRequired(
+      mockAdmin({
+        services: [
+          {
+            id: "svc-1",
+            vertical: "ninos",
+            proveedor_id: "p1",
+            tipo_proveedor: "particular",
+          },
+        ],
+        profiles: [{ id: "p1", tipo_proveedor: "profesional" }],
+      }),
+      nowContexts,
+    );
+    expect(particularSvc.ok).toBe(true);
+    expect(particularSvc.requireWithdrawal).toBe(false);
+
+    const profesionalSvc = await resolveCheckoutWithdrawalRequired(
+      mockAdmin({
+        services: [
+          {
+            id: "svc-1",
+            vertical: "ninos",
+            proveedor_id: "p1",
+            tipo_proveedor: "profesional",
+          },
+        ],
+        profiles: [{ id: "p1", tipo_proveedor: "particular" }],
+      }),
+      nowContexts,
+    );
+    expect(profesionalSvc.ok).toBe(true);
+    expect(profesionalSvc.requireWithdrawal).toBe(true);
+  });
+
+  it("fallback al perfil si el servicio no tiene tipo", async () => {
+    const r = await resolveCheckoutWithdrawalRequired(
+      mockAdmin({
+        services: [
+          {
+            id: "svc-1",
+            vertical: "ninos",
+            proveedor_id: "p1",
+            tipo_proveedor: null,
+          },
+        ],
+        profiles: [{ id: "p1", tipo_proveedor: "profesional" }],
+      }),
+      nowContexts,
+    );
+    expect(r.ok).toBe(true);
+    expect(r.requireWithdrawal).toBe(true);
   });
 });
 

@@ -256,12 +256,19 @@ export function buildServicePayload(details, vertical, ciudad, proveedorId, disp
         ? Number(detailsForSave.precio)
         : null;
 
+  const tipoProveedor =
+    detailsForSave.tipo_proveedor === "particular" ||
+    detailsForSave.tipo_proveedor === "profesional"
+      ? detailsForSave.tipo_proveedor
+      : null;
+
   const payload = {
     proveedor_id: proveedorId,
     vertical,
     titulo: detailsForSave.titulo.trim(),
     descripcion: detailsForSave.descripcion?.trim() || null,
     precio,
+    tipo_proveedor: tipoProveedor,
     estancia_minima: details.estancia_minima
       ? Number(details.estancia_minima)
       : null,

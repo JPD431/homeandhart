@@ -63,7 +63,8 @@ export const SERVICE_PUBLIC_COLUMNS = `
   proveedor_emergencia,
   anos_experiencia,
   revision_estado,
-  nru
+  nru,
+  tipo_proveedor
 `.replace(/\s+/g, " ").trim();
 
 export const SERVICE_PUBLIC_PROFILE_EMBED = `

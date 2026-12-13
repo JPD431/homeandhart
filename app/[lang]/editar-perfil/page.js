@@ -142,7 +142,12 @@ import {
 } from "@/app/lib/stripe-connect-client";
 import ProviderCommissionNotice from "@/app/components/ProviderCommissionNotice";
 import ProviderDeclarationsForm from "@/app/components/ProviderDeclarationsForm";
-import { profileNeedsProviderDeclarations } from "@/app/lib/provider-declarations";
+import {
+  normalizeProviderType,
+  profileNeedsProviderDeclarations,
+} from "@/app/lib/provider-declarations";
+import { NOMBRE_COMERCIAL_MAX_LEN } from "@/app/lib/provider-display";
+import { normalizeNifCif } from "@/app/lib/nif-cif";
 
 /** Params antiguos de pestañas por vertical → redirigen a ?tab=servicios */
 const LEGACY_VERTICAL_TAB_PARAMS = ["alojamiento", "ninos", "mascotas"];
@@ -223,6 +228,7 @@ function emptyServiceDetails() {
     titulo: "",
     descripcion: "",
     precio: "",
+    tipo_proveedor: "",
     tipo_alojamiento: "",
     modalidad: "domicilio_cliente",
     modalidades_cobro: emptyModalidadesCobroForm(),
@@ -317,6 +323,7 @@ function mapServiceFromDb(row) {
     titulo: row.titulo || "",
     descripcion: getServiceDescription(row),
     precio: row.precio ?? "",
+    tipo_proveedor: normalizeProviderType(row.tipo_proveedor) || "",
     tipo_alojamiento: row.tipo_alojamiento || "",
     modalidad,
     estancia_minima: row.estancia_minima ?? "",
@@ -381,6 +388,7 @@ function mapServiceFromDb(row) {
     revision_estado: row.revision_estado ?? null,
     nru: row.nru || "",
     nru_estado: row.nru_estado || "pendiente",
+    tipo_proveedor: normalizeProviderType(row.tipo_proveedor),
     isNew: false,
     details: mergeServiceDetails(
       {
@@ -696,7 +704,16 @@ function EditSectionCard({ id, title, subtitle, children }) {
   );
 }
 
-function ServiceEditForm({ vertical, details: rawDetails, onChange, userId, serviceId, onUploadError }) {
+function ServiceEditForm({
+  vertical,
+  details: rawDetails,
+  onChange,
+  userId,
+  serviceId,
+  onUploadError,
+  nifPresent = false,
+  onNeedNif,
+}) {
   const { lang } = useLang();
   const t = useTranslation(lang);
   const details = useMemo(
@@ -706,6 +723,11 @@ function ServiceEditForm({ vertical, details: rawDetails, onChange, userId, serv
 
   function update(field, val) {
     onChange({ ...details, [field]: val });
+  }
+
+  function updateTipoProveedor(next) {
+    update("tipo_proveedor", next);
+    onNeedNif?.(next === "profesional" && !nifPresent);
   }
 
   const capacidad = details.capacidad ?? { ...DEFAULT_CAPACIDAD_ALOJAMIENTO };
@@ -718,12 +740,54 @@ function ServiceEditForm({ vertical, details: rawDetails, onChange, userId, serv
     onChange(next);
   };
 
+  const tipoActual = normalizeProviderType(details.tipo_proveedor) || "";
+
   return (
     <>
       <ServiceStepHeader
         title={getServiceHeaderTitle(vertical)}
         color={getVerticalColor(vertical)}
       />
+      <div className="mb-4 rounded-xl border p-3" style={{ borderColor: BRAND.border }}>
+        <p className="mb-2 text-xs font-medium text-[#444]">
+          {t.editarPerfil.servicioComoTitulo ||
+            "Este servicio lo ofrezco como"}
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {[
+            {
+              id: "particular",
+              label:
+                t.providerDeclarations?.tipoParticularCorto ||
+                t.providerDeclarations?.tipoParticular ||
+                "Particular",
+            },
+            {
+              id: "profesional",
+              label:
+                t.providerDeclarations?.tipoProfesionalCorto ||
+                "Profesional",
+            },
+          ].map((opt) => {
+            const selected = tipoActual === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => updateTipoProveedor(opt.id)}
+                className="min-h-[44px] flex-1 rounded-lg px-3 py-2 text-left text-sm font-medium"
+                style={{
+                  border: `1px solid ${selected ? PRIMARY : BRAND.border}`,
+                  background: selected ? "#e8f0fb" : "#fff",
+                  color: selected ? PRIMARY : "#1a1a1a",
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
       <div id="listing-section-basicos" className="sm:col-span-2 scroll-mt-24">
         <label className="mb-1.5 block text-xs font-medium text-[#444]">
@@ -1164,7 +1228,9 @@ function EditarPerfilContent() {
   const [perfil, setPerfil] = useState(null);
   const [nombre, setNombre] = useState("");
   const [apellido, setApellido] = useState("");
+  const [nombreComercial, setNombreComercial] = useState("");
   const [ciudad, setCiudad] = useState("");
+  const [awaitingNifForService, setAwaitingNifForService] = useState(false);
   const [telefono, setTelefono] = useState("");
   const [emailContacto, setEmailContacto] = useState("");
   const [anosExperiencia, setAnosExperiencia] = useState("");
@@ -1238,6 +1304,7 @@ function EditarPerfilContent() {
           if (perfilData) {
             setNombre(perfilData.nombre || "");
             setApellido(perfilData.apellido || "");
+            setNombreComercial(perfilData.nombre_comercial || "");
             setCiudad(perfilData.ciudad || "");
             setTelefono(perfilData.telefono || "");
             setEmailContacto(
@@ -1416,6 +1483,14 @@ function EditarPerfilContent() {
     router.replace(buildEditarPerfilTabHref("servicios"), { scroll: false });
   }
 
+  function defaultTipoForNewService(profile = perfil) {
+    return normalizeProviderType(profile?.tipo_proveedor) || "particular";
+  }
+
+  function perfilHasNif(profile = perfil) {
+    return Boolean(normalizeNifCif(profile?.nif_cif));
+  }
+
   function openCreateAnuncio() {
     if (profileNeedsProviderDeclarations(perfil)) {
       setPendingCreateAfterDeclarations(true);
@@ -1425,7 +1500,11 @@ function EditarPerfilContent() {
     }
     setEditingId(null);
     setNewVertical("alojamiento");
-    setNewServiceDetails(emptyServiceDetails());
+    setNewServiceDetails({
+      ...emptyServiceDetails(),
+      tipo_proveedor: defaultTipoForNewService(),
+    });
+    setAwaitingNifForService(false);
     setAddingService(true);
     router.replace(buildEditarPerfilTabHref("servicios"), { scroll: false });
   }
@@ -1441,16 +1520,40 @@ function EditarPerfilContent() {
           }
         : prev,
     );
+    if (result.nombre_comercial) {
+      setNombreComercial(result.nombre_comercial);
+    }
     setShowProviderDeclarations(false);
+    setAwaitingNifForService(false);
     setActiveTab("servicios");
     router.replace(buildEditarPerfilTabHref("servicios"), { scroll: false });
     if (pendingCreateAfterDeclarations) {
       setPendingCreateAfterDeclarations(false);
       setEditingId(null);
       setNewVertical("alojamiento");
-      setNewServiceDetails(emptyServiceDetails());
+      setNewServiceDetails({
+        ...emptyServiceDetails(),
+        tipo_proveedor: normalizeProviderType(result.tipo_proveedor) || "particular",
+      });
       setAddingService(true);
     }
+  }
+
+  function handleServiceNifDeclarationsCompleted(result) {
+    setPerfil((prev) =>
+      prev
+        ? {
+            ...prev,
+            tipo_proveedor: result.tipo_proveedor,
+            nombre_comercial: result.nombre_comercial ?? null,
+            nif_cif: result.nif_cif,
+          }
+        : prev,
+    );
+    if (result.nombre_comercial) {
+      setNombreComercial(result.nombre_comercial);
+    }
+    setAwaitingNifForService(false);
   }
 
   function cancelCreateAnuncio() {
@@ -1797,11 +1900,27 @@ function EditarPerfilContent() {
                     className="mt-4 border-t pt-4"
                     style={{ borderColor: BRAND.border }}
                   >
+                    {awaitingNifForService && editingId === service.id ? (
+                      <div
+                        className="mb-4 rounded-xl border p-4"
+                        style={{ borderColor: BRAND.border, background: BRAND.warm }}
+                      >
+                        <p className="mb-3 text-sm font-semibold text-[#1a1a1a]">
+                          {t.editarPerfil.nifParaProfesional ||
+                            "Para ofrecer este servicio como profesional necesitamos tu NIF/CIF."}
+                        </p>
+                        <ProviderDeclarationsForm
+                          onCompleted={handleServiceNifDeclarationsCompleted}
+                        />
+                      </div>
+                    ) : null}
                     <ServiceEditForm
                       vertical={service.vertical}
                       details={service.details}
                       userId={userId}
                       serviceId={service.isNew ? null : service.id}
+                      nifPresent={perfilHasNif()}
+                      onNeedNif={(need) => setAwaitingNifForService(Boolean(need))}
                       onChange={(details) =>
                         updateServiceDetails(service.id, details)
                       }
@@ -1854,6 +1973,9 @@ function EditarPerfilContent() {
                     setNewVertical(v.id);
                     setNewServiceDetails({
                       ...emptyServiceDetails(),
+                      tipo_proveedor:
+                        normalizeProviderType(newServiceDetails.tipo_proveedor) ||
+                        defaultTipoForNewService(),
                       ...(v.id === "ninos" || v.id === "mascotas"
                         ? {
                             modalidades_cobro: seedModalidadesCobroFromLegacy(
@@ -1877,10 +1999,26 @@ function EditarPerfilContent() {
                 </button>
               ))}
             </div>
+            {awaitingNifForService && addingService ? (
+              <div
+                className="mt-4 rounded-xl border p-4"
+                style={{ borderColor: BRAND.border, background: BRAND.warm }}
+              >
+                <p className="mb-3 text-sm font-semibold text-[#1a1a1a]">
+                  {t.editarPerfil.nifParaProfesional ||
+                    "Para ofrecer este servicio como profesional necesitamos tu NIF/CIF."}
+                </p>
+                <ProviderDeclarationsForm
+                  onCompleted={handleServiceNifDeclarationsCompleted}
+                />
+              </div>
+            ) : null}
             <ServiceEditForm
               vertical={newVertical}
               details={newServiceDetails}
               userId={userId}
+              nifPresent={perfilHasNif()}
+              onNeedNif={(need) => setAwaitingNifForService(Boolean(need))}
               onChange={(d) => {
                 markDirty();
                 setNewServiceDetails(d);
@@ -2009,6 +2147,25 @@ function EditarPerfilContent() {
     setSuccessMessage("");
 
     try {
+      const profesionalSinNif =
+        !perfilHasNif() &&
+        (services.some(
+          (s) =>
+            normalizeProviderType(s.details?.tipo_proveedor) === "profesional",
+        ) ||
+          (addingService &&
+            normalizeProviderType(newServiceDetails?.tipo_proveedor) ===
+              "profesional"));
+      if (profesionalSinNif) {
+        setAwaitingNifForService(true);
+        setErrorMessage(
+          t.editarPerfil.nifParaProfesional ||
+            "Para ofrecer este servicio como profesional necesitamos tu NIF/CIF.",
+        );
+        setSubmitting(false);
+        return;
+      }
+
       for (const service of services) {
         const cobroError = validateModalidadCobro(
           service.details,
@@ -2106,6 +2263,7 @@ function EditarPerfilContent() {
 
       const telefonoStored = telefonoForStorage(telefonoTrim);
 
+      const nombreComercialNorm = nombreComercial.trim().slice(0, NOMBRE_COMERCIAL_MAX_LEN);
       const { error: profileError } = await supabase.from("profiles").upsert({
         id: userId,
         nombre: nombre.trim(),
@@ -2118,6 +2276,7 @@ function EditarPerfilContent() {
         foto_perfil: fotoUrl,
         idiomas,
         anos_experiencia: anosExperiencia ? Number(anosExperiencia) : null,
+        nombre_comercial: nombreComercialNorm || null,
       });
 
       if (profileError) throw profileError;
@@ -2131,6 +2290,7 @@ function EditarPerfilContent() {
               nombre: nombre.trim(),
               apellido: apellido.trim(),
               ciudad: ciudad.trim(),
+              nombre_comercial: nombreComercialNorm || null,
             }
           : prev,
       );
@@ -2649,6 +2809,32 @@ function EditarPerfilContent() {
                   />
                 </div>
               </div>
+              {perfil?.role === "proveedor" ? (
+                <div className="mt-4">
+                  <label className="mb-1.5 block text-xs font-medium text-[#444]">
+                    {t.providerDeclarations?.labelNombreComercial ||
+                      "Nombre comercial o razón social (opcional)"}
+                  </label>
+                  <input
+                    type="text"
+                    value={nombreComercial}
+                    maxLength={NOMBRE_COMERCIAL_MAX_LEN}
+                    onChange={(e) => {
+                      markDirty();
+                      setNombreComercial(e.target.value);
+                    }}
+                    placeholder={
+                      t.providerDeclarations?.placeholderNombreComercial || ""
+                    }
+                    className={inputClass}
+                    style={{ borderColor: BRAND.border }}
+                  />
+                  <p className="mt-1.5 text-[13px] font-normal text-[#4a4a4a]">
+                    {t.providerDeclarations?.ayudaNombreComercial ||
+                      "Si eres autónomo y no tienes razón social, déjalo en blanco"}
+                  </p>
+                </div>
+              ) : null}
               <div className="mt-4">
                 <label className="mb-1.5 block text-xs font-medium text-[#444]">{PROFILE_LABELS.ciudad}</label>
                 <input
@@ -2768,6 +2954,30 @@ function EditarPerfilContent() {
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[#444]">{PROFILE_LABELS.apellidos}</label>
                 <input type="text" required value={apellido} onChange={(e) => { markDirty(); setApellido(e.target.value); }} className={inputClass} style={{ borderColor: BRAND.border }} />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium text-[#444]">
+                  {t.providerDeclarations?.labelNombreComercial ||
+                    "Nombre comercial o razón social (opcional)"}
+                </label>
+                <input
+                  type="text"
+                  value={nombreComercial}
+                  maxLength={NOMBRE_COMERCIAL_MAX_LEN}
+                  onChange={(e) => {
+                    markDirty();
+                    setNombreComercial(e.target.value);
+                  }}
+                  placeholder={
+                    t.providerDeclarations?.placeholderNombreComercial || ""
+                  }
+                  className={inputClass}
+                  style={{ borderColor: BRAND.border }}
+                />
+                <p className="mt-1.5 text-[13px] font-normal text-[#4a4a4a]">
+                  {t.providerDeclarations?.ayudaNombreComercial ||
+                    "Si eres autónomo y no tienes razón social, déjalo en blanco"}
+                </p>
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[#444]">{PROFILE_LABELS.ciudad}</label>

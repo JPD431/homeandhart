@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { normalizeNifCif } from "@/app/lib/nif-cif";
+import { profileNeedsProviderDeclarations } from "@/app/lib/provider-declarations";
 import {
   formatProviderCardName,
   formatProviderPublicName,
   normalizeNombreComercial,
   providerTipoLabel,
+  resolveProveedorPublicTipo,
+  resolveServiceTipoProveedor,
 } from "@/app/lib/provider-display";
 import {
   COMMISSION_BY_VERTICAL,
@@ -78,6 +82,86 @@ describe("formatProviderCardName", () => {
         short,
       ),
     ).toBe("Luna (Ana G.)");
+  });
+});
+
+describe("resolveServiceTipoProveedor", () => {
+  it("usa el tipo del servicio", () => {
+    expect(
+      resolveServiceTipoProveedor(
+        { tipo_proveedor: "particular" },
+        { tipo_proveedor: "profesional" },
+      ),
+    ).toBe("particular");
+    expect(
+      resolveServiceTipoProveedor(
+        { tipo_proveedor: "profesional" },
+        { tipo_proveedor: "particular" },
+      ),
+    ).toBe("profesional");
+  });
+
+  it("fallback al perfil si el servicio no tiene tipo", () => {
+    expect(
+      resolveServiceTipoProveedor({}, { tipo_proveedor: "profesional" }),
+    ).toBe("profesional");
+    expect(
+      resolveServiceTipoProveedor(
+        { tipo_proveedor: null },
+        { tipo_proveedor: "particular" },
+      ),
+    ).toBe("particular");
+    expect(resolveServiceTipoProveedor(null, null)).toBeNull();
+  });
+});
+
+describe("resolveProveedorPublicTipo", () => {
+  it("Profesional si algún servicio es profesional", () => {
+    expect(
+      resolveProveedorPublicTipo(
+        [{ tipo_proveedor: "particular" }, { tipo_proveedor: "profesional" }],
+        { tipo_proveedor: "particular" },
+      ),
+    ).toBe("profesional");
+  });
+
+  it("particular si todos lo son; si no hay servicios, el del perfil", () => {
+    expect(
+      resolveProveedorPublicTipo(
+        [{ tipo_proveedor: "particular" }],
+        { tipo_proveedor: "profesional" },
+      ),
+    ).toBe("particular");
+    expect(
+      resolveProveedorPublicTipo([], { tipo_proveedor: "profesional" }),
+    ).toBe("profesional");
+  });
+});
+
+describe("NIF pedido solo la primera vez", () => {
+  it("con NIF en perfil no vuelve a pedirse para otro servicio profesional", () => {
+    const perfil = {
+      tipo_proveedor: "particular",
+      nif_cif: "12345678Z",
+    };
+    expect(Boolean(normalizeNifCif(perfil.nif_cif))).toBe(true);
+    expect(profileNeedsProviderDeclarations(perfil)).toBe(false);
+    const servicioProfesional = resolveServiceTipoProveedor(
+      { tipo_proveedor: "profesional" },
+      perfil,
+    );
+    expect(servicioProfesional).toBe("profesional");
+    const pedirNif =
+      servicioProfesional === "profesional" && !normalizeNifCif(perfil.nif_cif);
+    expect(pedirNif).toBe(false);
+  });
+
+  it("sin NIF sí se pide al ofrecer como profesional", () => {
+    const perfil = { tipo_proveedor: "particular", nif_cif: null };
+    const pedirNif =
+      resolveServiceTipoProveedor({ tipo_proveedor: "profesional" }, perfil) ===
+        "profesional" && !normalizeNifCif(perfil.nif_cif);
+    expect(pedirNif).toBe(true);
   });
 });
 
