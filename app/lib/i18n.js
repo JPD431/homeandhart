@@ -539,7 +539,7 @@ export const translations = {
       faq2Q: "¿La garantía aplica a los 3 servicios?",
       faq2A: "Sí. La Garantía Home&Heart está disponible para alojamiento, cuidado de niños y cuidado de mascotas, siempre que la reserva original incluyera la garantía al confirmar.",
       faq3Q: "¿Qué penalización tiene el proveedor que cancela?",
-      faq3A: "Si un proveedor cancela una reserva confirmada, el cliente recupera el 100 % de lo pagado (tarjeta y crédito Home&Heart, incluidos los gastos de gestión). Al proveedor se le aplica una penalización económica (10 % de la base con más de 48 h de antelación, o 25 % con menos de 48 h, con un mínimo de 5 €) que se descuenta de sus próximos pagos. Las cancelaciones reiteradas también afectan a su valoración y pueden llevar a revisión de su cuenta.",
+      faq3A: "Si un proveedor cancela una reserva confirmada, el cliente recupera el 100 % de lo pagado (tarjeta y crédito Home&Heart, incluidos los gastos de gestión). Al proveedor se le aplica una penalización económica (10 % de la base con más de 48 h de antelación, o 25 % con menos de 48 h, con un mínimo de 5 €) que se descuenta de sus próximos pagos. En una ventana de 12 meses: la 2.ª cancelación bloquea esas fechas en su calendario; la 3.ª suspende sus anuncios 7 días (las reservas ya confirmadas no se tocan); a partir de la 4.ª el equipo revisa la cuenta de forma manual.",
       faq4Q: "¿Cómo sé que los alternativos son de confianza?",
       faq4A: "Todos los proveedores alternativos pasan el mismo proceso de verificación que el resto de la red Home&Heart: identidad, referencias y reseñas verificadas. Solo proponemos perfiles con el mismo nivel de confianza.",
     },
@@ -1001,6 +1001,11 @@ export const translations = {
       compensacionTitulo: "Tienes una compensación pendiente",
       compensacionDesc1: "Por una o más cancelaciones, tienes una compensación pendiente de",
       compensacionDesc2: "Se descontará automáticamente de tus próximos cobros.",
+      suspensionCancelacionesTitulo: "Anuncios suspendidos por cancelaciones",
+      suspensionCancelacionesDesc: (fecha) =>
+        `Tus anuncios no aparecen en la búsqueda ni se pueden reservar hasta el ${fecha}. Motivo: tercera cancelación en 12 meses. Las reservas ya confirmadas no se cancelan.`,
+      cancelaciones12m: (n) =>
+        `Cancelaciones en los últimos 12 meses: ${n}`,
       cobroEnCaminoTitulo: "Cobro en camino",
       cobroEnCaminoDesc1: "Tienes",
       cobroEnCaminoDesc2: "pendientes de envío a tu cuenta. Se enviarán automáticamente cuando el total alcance el mínimo de 0,50€.",
@@ -2350,7 +2355,7 @@ export const translations = {
       faq2Q: "Does the guarantee apply to all 3 services?",
       faq2A: "Yes. The Home&Heart Guarantee is available for accommodation, childcare and pet care, as long as the original booking included the guarantee when confirmed.",
       faq3Q: "What penalty does the cancelling provider face?",
-      faq3A: "If a provider cancels a confirmed booking, the client recovers 100% of what they paid (card and Home&Heart credit, including management fees). The provider is charged a financial penalty (10% of the base with more than 48 hours' notice, or 25% with less than 48 hours, with a €5 minimum) that is deducted from their future payouts. Repeated cancellations also affect their rating and may lead to an account review.",
+      faq3A: "If a provider cancels a confirmed booking, the client recovers 100% of what they paid (card and Home&Heart credit, including management fees). The provider is charged a financial penalty (10% of the base with more than 48 hours' notice, or 25% with less than 48 hours, with a €5 minimum) that is deducted from their future payouts. Within a rolling 12-month window: a 2nd cancellation blocks those dates on their calendar; a 3rd suspends their listings for 7 days (confirmed bookings are not cancelled); from the 4th onwards the team reviews the account manually.",
       faq4Q: "How do I know the alternatives are trustworthy?",
       faq4A: "All alternative providers go through the same verification process as the rest of the Home&Heart network: identity, references and verified reviews. We only propose profiles with the same level of trust.",
     },
@@ -2812,6 +2817,11 @@ export const translations = {
       compensacionTitulo: "You have a pending compensation",
       compensacionDesc1: "Due to one or more cancellations, you have a pending compensation of",
       compensacionDesc2: "It will be automatically deducted from your next payouts.",
+      suspensionCancelacionesTitulo: "Listings suspended for cancellations",
+      suspensionCancelacionesDesc: (fecha) =>
+        `Your listings are hidden from search and cannot be booked until ${fecha}. Reason: third cancellation in 12 months. Confirmed bookings are not cancelled.`,
+      cancelaciones12m: (n) =>
+        `Cancellations in the last 12 months: ${n}`,
       cobroEnCaminoTitulo: "Payout on its way",
       cobroEnCaminoDesc1: "You have",
       cobroEnCaminoDesc2: "pending transfer to your account. It will be sent automatically when the total reaches the minimum of €0.50.",

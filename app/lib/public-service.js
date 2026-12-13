@@ -11,6 +11,7 @@ import {
   mergeResolvedContactIntoService,
 } from "@/app/lib/service-contact";
 import { getPublicSupabase } from "@/app/lib/supabase-public";
+import { isSuspendidoPorCancelaciones } from "@/app/lib/cancelaciones-repetidas-core";
 
 function getSupabaseAdmin() {
   if (
@@ -45,6 +46,12 @@ export async function loadPublicServiceById(serviceId) {
     .maybeSingle();
 
   if (error || !data) return null;
+
+  const profile = Array.isArray(data.profiles_public)
+    ? data.profiles_public[0]
+    : data.profiles_public;
+  if (isSuspendidoPorCancelaciones(profile)) return null;
+
   return attachModalidadesToService(stripPrivateServiceFields(data));
 }
 

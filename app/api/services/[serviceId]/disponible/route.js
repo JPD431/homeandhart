@@ -85,7 +85,7 @@ export async function PATCH(request, { params }) {
     const { data: perfil, error: profileError } = await supabaseAdmin
       .from("profiles")
       .select(
-        "id, verificado, cobros_activos, suspendido_cautelar, mayor_de_edad_confirmada, ninos_documentacion_aprobada, mascotas_documentacion_aprobada, doc_dni_url, doc_antecedentes_sexuales_url, doc_antecedentes_sexuales_emitido_at, dni_estado, telefono, email_contacto, tipo_proveedor, nif_cif",
+        "id, verificado, cobros_activos, suspendido_cautelar, suspension_cancelaciones_hasta, mayor_de_edad_confirmada, ninos_documentacion_aprobada, mascotas_documentacion_aprobada, doc_dni_url, doc_antecedentes_sexuales_url, doc_antecedentes_sexuales_emitido_at, dni_estado, telefono, email_contacto, tipo_proveedor, nif_cif",
       )
       .eq("id", user.id)
       .maybeSingle();

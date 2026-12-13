@@ -28,8 +28,8 @@ import {
   shouldShowClienteDireccionToProvider,
 } from "@/app/lib/lugar-servicio";
 import {
-  COBROS_INACTIVE_MSG,
   getProveedorFromService,
+  getServiceBookabilityIssue,
 } from "@/app/lib/service-bookable";
 import { assertUserIsDniVerified } from "@/app/lib/dni";
 import { assertUserHasTelefono } from "@/app/lib/profile-telefono";
@@ -112,18 +112,16 @@ const SERVICE_SELECT = `
   profiles!proveedor_id (
     nombre,
     verificado,
-    cobros_activos
+    cobros_activos,
+    suspension_cancelaciones_hasta
   )
 `;
 
 function validateServicesBookable(services) {
   for (const service of services) {
-    const proveedor = getProveedorFromService(service);
-    if (service?.disponible !== true || proveedor?.verificado !== true) {
-      return { ok: false, error: "Algún servicio ya no está disponible" };
-    }
-    if (proveedor?.cobros_activos !== true) {
-      return { ok: false, error: COBROS_INACTIVE_MSG };
+    const issue = getServiceBookabilityIssue(service);
+    if (issue) {
+      return { ok: false, error: issue };
     }
   }
   return { ok: true };

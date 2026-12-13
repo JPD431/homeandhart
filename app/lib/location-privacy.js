@@ -82,7 +82,8 @@ export const SERVICE_PUBLIC_PROFILE_EMBED = `
     idiomas,
     badge_respuesta,
     tipo_proveedor,
-    nombre_comercial
+    nombre_comercial,
+    suspension_cancelaciones_hasta
   )
 `.trim();
 
