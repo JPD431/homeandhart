@@ -334,7 +334,8 @@ const RESERVAR_SERVICE_COLUMNS = `
   descuentos_duracion,
   capacidad_maxima,
   huespedes_incluidos,
-  precio_huesped_extra
+  precio_huesped_extra,
+  tipo_proveedor
 `;
 
 const RESERVAR_SERVICE_SELECT = `
@@ -343,7 +344,8 @@ const RESERVAR_SERVICE_SELECT = `
     nombre,
     apellido,
     verificado,
-    cobros_activos
+    cobros_activos,
+    tipo_proveedor
   )
 `;
 
@@ -356,7 +358,8 @@ const RESERVAR_MAIN_SERVICE_SELECT = `
     idiomas,
     verificado,
     location_zone,
-    cobros_activos
+    cobros_activos,
+    tipo_proveedor
   )
 `;
 
