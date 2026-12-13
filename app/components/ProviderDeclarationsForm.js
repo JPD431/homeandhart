@@ -14,7 +14,30 @@ const LIGHT = BRAND.light;
 const WARM = BRAND.warm;
 
 /**
+ * POST /api/auth/provider-declarations (exportado para tests).
+ * @param {Record<string, unknown>} payload
+ * @param {typeof fetch} [fetchImpl]
+ */
+export async function postProviderDeclarations(payload, fetchImpl = fetch) {
+  const res = await fetchImpl("/api/auth/provider-declarations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || "No se pudieron guardar las declaraciones.");
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+/**
  * Formulario reutilizable: tipo proveedor + NIF + 3 casillas + aviso comisión.
+ * Usa <div> (no <form>) para poder montarse dentro de otro formulario
+ * (p. ej. editar-perfil) sin anidar forms ni disparar el submit exterior.
  * @param {{
  *   onCompleted: (result: {
  *     tipo_proveedor: string,
@@ -60,7 +83,8 @@ export default function ProviderDeclarationsForm({
     (tipoProveedor !== "profesional" || isValidSpanishNifCif(nifCif));
 
   async function handleSubmit(e) {
-    e.preventDefault();
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
     setError("");
 
     const payload = {
@@ -83,15 +107,7 @@ export default function ProviderDeclarationsForm({
 
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/provider-declarations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || t.errorGuardar);
-      }
+      const data = await postProviderDeclarations(payload);
       onCompleted?.({
         tipo_proveedor: data.tipo_proveedor,
         nif_cif: data.nif_cif ?? null,
@@ -104,8 +120,18 @@ export default function ProviderDeclarationsForm({
     }
   }
 
+  /** Evita que Enter envíe el <form> exterior (editar-perfil). */
+  function onFieldKeyDown(e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (canSubmit) {
+      void handleSubmit(e);
+    }
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" data-testid="provider-declarations">
       <p className="text-sm leading-relaxed text-[#555]">{t.intro}</p>
 
       <p
@@ -159,6 +185,7 @@ export default function ProviderDeclarationsForm({
             value={nifCif}
             onChange={(e) => setNifCif(e.target.value)}
             onBlur={() => setNifCifBlurred(true)}
+            onKeyDown={onFieldKeyDown}
             placeholder={t.placeholderNifCif}
             aria-invalid={nifInlineError ? "true" : undefined}
             aria-describedby={nifInlineError ? "provider-nif-cif-error" : undefined}
@@ -168,7 +195,6 @@ export default function ProviderDeclarationsForm({
               border: `1px solid ${nifInlineError ? "#f1c0c0" : BORDER}`,
               color: "#1a1a1a",
             }}
-            required
           />
           {nifInlineError ? (
             <p
@@ -194,6 +220,7 @@ export default function ProviderDeclarationsForm({
               value={nombreComercial}
               maxLength={NOMBRE_COMERCIAL_MAX_LEN}
               onChange={(e) => setNombreComercial(e.target.value)}
+              onKeyDown={onFieldKeyDown}
               placeholder={t.placeholderNombreComercial}
               className="min-h-[44px] w-full rounded-md px-3 text-sm"
               style={{
@@ -242,14 +269,15 @@ export default function ProviderDeclarationsForm({
       ) : null}
 
       <button
-        type="submit"
+        type="button"
         disabled={!canSubmit}
+        onClick={handleSubmit}
         className="min-h-[44px] rounded-lg text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
         style={{ backgroundColor: PRIMARY }}
       >
         {loading ? t.guardando : submitLabel || t.continuar}
       </button>
-    </form>
+    </div>
   );
 }
 
@@ -262,7 +290,6 @@ function DeclarationCheckbox({ id, checked, onChange, children }) {
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
         className="mt-1 h-5 w-5 shrink-0 cursor-pointer"
-        required
       />
       <span className="text-xs leading-relaxed text-[#444]">{children}</span>
     </label>

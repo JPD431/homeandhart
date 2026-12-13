@@ -1441,6 +1441,8 @@ function EditarPerfilContent() {
         : prev,
     );
     setShowProviderDeclarations(false);
+    setActiveTab("servicios");
+    router.replace(buildEditarPerfilTabHref("servicios"), { scroll: false });
     if (pendingCreateAfterDeclarations) {
       setPendingCreateAfterDeclarations(false);
       setEditingId(null);
