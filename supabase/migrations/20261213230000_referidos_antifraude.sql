@@ -148,7 +148,6 @@ BEGIN
     stripe_account_id = NULL,
     credito_disponible = 0,
     verificado = false,
-    documentos_completos = false,
     cobros_activos = false,
     ninos_documentacion_aprobada = false,
     mascotas_documentacion_aprobada = false,
