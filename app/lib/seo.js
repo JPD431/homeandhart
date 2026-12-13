@@ -208,12 +208,12 @@ export const PAGE_COPY = {
     es: {
       title: "Hazte proveedor",
       description:
-        "Únete a Home&Heart como niñera, anfitrión o cuidador de mascotas. Las 3 primeras reservas sin comisión.",
+        "Únete a Home&Heart como niñera, anfitrión o cuidador de mascotas. En alojamiento y mascotas, tus primeras reservas pueden ser sin comisión de proveedor.",
     },
     en: {
       title: "Become a provider",
       description:
-        "Join Home&Heart as a nanny, host or pet carer. Your first 3 bookings are commission-free.",
+        "Join Home&Heart as a nanny, host or pet carer. For accommodation and pets, your first bookings can be free of the provider fee.",
     },
   },
   terminos: {

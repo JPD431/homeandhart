@@ -225,7 +225,7 @@ function proveedorVerificadoHtml(data) {
       </p>
       <p style="margin:20px 0 0;text-align:center;">
         <span style="display:inline-block;background:#e6f4f0;color:${BRAND_GREEN};font-size:13px;font-weight:700;padding:10px 18px;border-radius:20px;">
-          Tus primeras 3 reservas son SIN comisión
+          En alojamiento y mascotas, tus primeras 3 reservas pueden ser SIN comisión de proveedor
         </span>
       </p>
       <div style="margin:24px 0 0;padding:18px;background:${BRAND_WARM};border-radius:8px;">
@@ -3405,15 +3405,15 @@ export async function dispatchPlatformEmail(payload = {}) {
       const lang = data.lang === "en" ? "en" : "es";
       const copy = {
         es: {
-          subject: `Tu reserva sin comisión de referido caduca el ${caducaFmt || "próximamente"} · Home&Heart`,
+          subject: `Tu cupo sin comisión de referido caduca el ${caducaFmt || "próximamente"} · Home&Heart`,
           title: "Tu premio de referido caduca pronto",
-          body: `Hola, tu reserva sin comisión de referido caduca el <strong>${caducaFmt || "próximamente"}</strong>. Úsala antes de esa fecha en tu próxima reserva.`,
+          body: `Hola, tu cupo sin comisión de referido caduca el <strong>${caducaFmt || "próximamente"}</strong>. Úsalo antes de esa fecha donde haya comisión (p. ej. mascotas o niñeras como cliente; alojamiento o mascotas como proveedor).`,
           cta: "Ir al dashboard →",
         },
         en: {
-          subject: `Your referral fee-free booking expires on ${caducaFmt || "soon"} · Home&Heart`,
+          subject: `Your referral fee-free slot expires on ${caducaFmt || "soon"} · Home&Heart`,
           title: "Your referral reward expires soon",
-          body: `Hi, your referral fee-free booking expires on <strong>${caducaFmt || "soon"}</strong>. Use it before that date on your next booking.`,
+          body: `Hi, your referral fee-free slot expires on <strong>${caducaFmt || "soon"}</strong>. Use it before that date where a fee applies (e.g. pets or childcare as a client; accommodation or pets as a provider).`,
           cta: "Go to dashboard →",
         },
       };

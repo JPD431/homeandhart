@@ -6,6 +6,7 @@ import {
   getProviderPayoutFactor,
   normalizeCommissionVertical,
 } from "@/app/lib/comisiones-vertical";
+import { providerSinComisionPromoApplies } from "@/app/lib/sin-comision-visibility";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 
@@ -94,10 +95,12 @@ export default function ProviderCommissionNotice({ verticales = [] }) {
           );
         })}
       </ul>
-      <p className="mt-3 text-[13px] font-normal not-italic leading-relaxed text-[#4a4a4a]">
-        {tc.sinComision ||
-          "Las primeras reservas sin comisión no pagan comisión si aún las tienes disponibles."}
-      </p>
+      {providerSinComisionPromoApplies(rows) && (
+        <p className="mt-3 text-[13px] font-normal not-italic leading-relaxed text-[#4a4a4a]">
+          {tc.sinComision ||
+            "En alojamiento y mascotas, tus primeras reservas sin comisión no pagan comisión de proveedor mientras te queden cupos."}
+        </p>
+      )}
     </div>
   );
 }

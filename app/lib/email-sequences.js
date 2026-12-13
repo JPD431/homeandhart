@@ -20,7 +20,7 @@ export const sequences = {
     delay: 0,
   },
   proveedor_verificado: {
-    asunto: "🎉 ¡Tu perfil está activo! Primeras 3 reservas sin comisión",
+    asunto: "🎉 ¡Tu perfil está activo! Cupos sin comisión en alojamiento y mascotas",
     delay: 0,
   },
   proveedor_sin_actividad: {
