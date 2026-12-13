@@ -8,6 +8,11 @@ const { releaseReservaSinComision } = vi.hoisted(() => ({
 
 vi.mock("@/app/lib/sin-comision-claim", () => ({
   releaseReservaSinComision: (...args) => releaseReservaSinComision(...args),
+  discardSinComisionClaim: vi.fn(async () => true),
+}));
+
+vi.mock("@/app/lib/referido-cupos", () => ({
+  restoreReferidoCupoOnCancel: vi.fn(async () => "not_found"),
 }));
 
 import {

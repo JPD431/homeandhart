@@ -1,5 +1,9 @@
 import { isCanceladoEstado } from "@/app/lib/booking-display";
-import { releaseReservaSinComision } from "@/app/lib/sin-comision-claim";
+import {
+  discardSinComisionClaim,
+  releaseReservaSinComision,
+} from "@/app/lib/sin-comision-claim";
+import { restoreReferidoCupoOnCancel } from "@/app/lib/referido-cupos";
 
 /** Misma key que en bookings/complete al reclamar el cupo del cliente. */
 export function sinComisionClienteIdempotencyKey(grupoReserva) {
@@ -18,6 +22,7 @@ export function bookingUsoReservaSinComisionCliente(booking) {
  * Devuelve el cupo del cliente al cancelar (antes de completar).
  * - Solo si bookings.cliente_sin_comision === true
  * - En grupos: solo cuando no queda otra línea activa del mismo grupo con el cupo
+ * - Si el cupo era de referido y ya caducó: no restaura contador
  * - Idempotente: releaseReservaSinComision borra el claim; reintentos no suman otra vez
  *
  * @param {import("@supabase/supabase-js").SupabaseClient} supabaseAdmin
@@ -75,6 +80,33 @@ export async function restaurarReservaSinComisionClienteCancel(
   }
 
   const key = sinComisionClienteIdempotencyKey(grupo);
+
+  let cupoResult = "not_found";
+  try {
+    cupoResult = await restoreReferidoCupoOnCancel(supabaseAdmin, {
+      bookingId: booking.id,
+      claimKey: key,
+    });
+  } catch (cupoErr) {
+    console.error(
+      `${logPrefix} Error restaurando cupo de referido:`,
+      cupoErr?.message ?? cupoErr,
+      { bookingId: booking.id },
+    );
+    throw cupoErr;
+  }
+
+  if (cupoResult === "expired") {
+    await discardSinComisionClaim(supabaseAdmin, key);
+    return {
+      restored: false,
+      skipped: true,
+      reason: "cupo_caducado",
+      idempotencyKey: key,
+      cupoResult,
+    };
+  }
+
   const restored = await releaseReservaSinComision(supabaseAdmin, key);
 
   return {
@@ -82,5 +114,6 @@ export async function restaurarReservaSinComisionClienteCancel(
     skipped: restored !== true,
     reason: restored === true ? "restored" : "already_released",
     idempotencyKey: key,
+    cupoResult,
   };
 }
