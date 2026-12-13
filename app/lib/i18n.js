@@ -1652,6 +1652,8 @@ export const translations = {
       seleccionaFechaDisponible: "Selecciona una fecha disponible",
       seleccionaFechas: "Selecciona fechas",
       mensajePlaceholder: (nombre) => `Mensaje para ${nombre} (opcional)...`,
+      avisoMicrochipMascotas:
+        "Recuerda que perros, gatos y hurones deben estar identificados con microchip y registrados, según la normativa. Si tu perro es de una raza considerada potencialmente peligrosa, debes cumplir también la normativa aplicable (licencia, registro y seguro). Estas obligaciones son del propietario del animal.",
       reservarBajoGrupo: (nombre) => `Reservar bajo el grupo familiar ${nombre}`,
       ofertaActiva: (precio, sufijo) => `Oferta activa: ${precio}€${sufijo}`,
       siCancelarasAhora: (pct, importe, opts = {}) => {
@@ -3452,6 +3454,8 @@ export const translations = {
       seleccionaFechaDisponible: "Select an available date",
       seleccionaFechas: "Select dates",
       mensajePlaceholder: (nombre) => `Message for ${nombre} (optional)...`,
+      avisoMicrochipMascotas:
+        "Remember that dogs, cats and ferrets must be identified with a microchip and registered, as required by law. If your dog is of a breed considered potentially dangerous, you must also meet the applicable rules (licence, registration and insurance). These obligations fall on the animal's owner.",
       reservarBajoGrupo: (nombre) => `Book under the family group ${nombre}`,
       ofertaActiva: (precio, sufijo) => `Active offer: ${precio}€${sufijo}`,
       siCancelarasAhora: (pct, importe, opts = {}) => {
