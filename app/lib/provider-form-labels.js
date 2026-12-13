@@ -79,7 +79,8 @@ export const DIRECCION_LABELS = {
 
 export const DOCUMENT_LABELS = {
   title: "Tus documentos",
-  subtitle: "Solo te pedimos lo necesario. Si ya lo subiste, no hace falta otra vez.",
+  subtitle:
+    "Solo te pedimos lo necesario. Si ya lo subiste, no hace falta otra vez. Te recomendamos contar con un seguro de responsabilidad civil adecuado a tu actividad; Home & Heart no lo exige ni lo contrata por ti.",
   yaLoTenemos: "✓ Ya lo tenemos",
   listo: "Listo",
   faltaSubir: "Falta subir",

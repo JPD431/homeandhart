@@ -21,6 +21,15 @@ describe("ProviderDeclarationsForm (sin form anidado)", () => {
     expect(html).toContain('data-testid="provider-declarations"');
   });
 
+  it("muestra el aviso de seguro de responsabilidad civil sin casilla", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProviderDeclarationsForm, { onCompleted: () => {} }),
+    );
+    expect(html).toContain("seguro de responsabilidad civil");
+    expect(html).toContain("no lo exige ni lo contrata");
+    expect(html).not.toMatch(/id="provider-seguro-rc"/i);
+  });
+
   it("muestra casillas verticales solo para verticales pendientes", () => {
     const withVertical = renderToStaticMarkup(
       createElement(ProviderDeclarationsForm, {

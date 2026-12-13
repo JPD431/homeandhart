@@ -6179,12 +6179,12 @@ export default function ReservarPage() {
                 <p className="mt-3 text-center text-[9px] text-[#6b6b6b]">
                   {t?.reservar?.pagoSeguro
                     ? t.reservar.pagoSeguro(freeCancelDateStr)
-                    : `Pago seguro con Stripe · Cancelación gratuita hasta ${freeCancelDateStr}`}
+                    : `Pago con Stripe · Cancelación gratuita hasta ${freeCancelDateStr}`}
                 </p>
               )}
               {!freeCancelDateStr && (
                 <p className="mt-3 text-center text-[9px] text-[#6b6b6b]">
-                  {t?.reservar?.pagoSeguroSimple ?? "Pago seguro con Stripe"}
+                  {t?.reservar?.pagoSeguroSimple ?? "Pago con Stripe"}
                 </p>
               )}
             </div>

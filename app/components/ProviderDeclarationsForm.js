@@ -348,6 +348,10 @@ export default function ProviderDeclarationsForm({
         </p>
       ) : null}
 
+      <p className="m-0 text-xs leading-relaxed text-[#5c5c5c]">
+        {t.avisoSeguroRc}
+      </p>
+
       {error ? (
         <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
           {error}
