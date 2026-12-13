@@ -221,6 +221,10 @@ export function validateProviderDeclarations(payload = {}, opts = {}) {
     consents.responsabilidad_fiscal = isTruthyConsent(
       payload.responsabilidad_fiscal,
     );
+    // Opcional: promoción de perfil/anuncios (antes en registro).
+    consents.autorizacion_publicidad = isTruthyConsent(
+      payload.autorizacion_publicidad,
+    );
 
     for (const key of REQUIRED_PROVIDER_DECLARATION_KEYS) {
       if (!consents[key]) missing.push(key);
@@ -332,6 +336,9 @@ export function buildProviderDeclarationConsentRows(userId, validated, opts = {}
       PROVIDER_DECLARATION_TYPES.stripeConnect,
       PROVIDER_DECLARATION_TYPES.responsabilidadFiscal,
     );
+    if (validated.consents?.autorizacion_publicidad === true) {
+      types.push("autorizacion_publicidad");
+    }
   }
   for (const [docType, accepted] of Object.entries(validated.consents || {})) {
     if (

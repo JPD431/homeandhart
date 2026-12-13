@@ -78,6 +78,7 @@ export default function ProviderDeclarationsForm({
   const [veracidadNormativa, setVeracidadNormativa] = useState(false);
   const [stripeConnect, setStripeConnect] = useState(false);
   const [responsabilidadFiscal, setResponsabilidadFiscal] = useState(false);
+  const [autorizacionPublicidad, setAutorizacionPublicidad] = useState(false);
   const [verticalConsents, setVerticalConsents] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -146,6 +147,7 @@ export default function ProviderDeclarationsForm({
       payload.veracidad_normativa = veracidadNormativa;
       payload.stripe_connect = stripeConnect;
       payload.responsabilidad_fiscal = responsabilidadFiscal;
+      payload.autorizacion_publicidad = autorizacionPublicidad;
     }
 
     const local = validateProviderDeclarations(payload, {
@@ -315,6 +317,13 @@ export default function ProviderDeclarationsForm({
             onChange={setResponsabilidadFiscal}
           >
             {t.consentResponsabilidadFiscal}
+          </DeclarationCheckbox>
+          <DeclarationCheckbox
+            id="provider-autorizacion-publicidad"
+            checked={autorizacionPublicidad}
+            onChange={setAutorizacionPublicidad}
+          >
+            {t.consentAutorizacionPublicidad}
           </DeclarationCheckbox>
         </>
       ) : null}

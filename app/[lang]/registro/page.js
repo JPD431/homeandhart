@@ -11,14 +11,17 @@ import {
   resolveAuthRedirect,
 } from "@/app/lib/auth-redirect";
 import { supabase } from "@/app/lib/supabase";
-import { LEGAL_DOC_PATHS } from "@/app/lib/legal-versions";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 import { AuthError, AuthStatus } from "@/app/components/AuthShell";
 import { authErrorMessage } from "@/app/lib/auth-errors";
 import { trackEvent } from "@/app/lib/analytics";
 import { MIN_PASSWORD_LENGTH } from "@/app/lib/password-policy";
-import { validateRequiredRegistrationConsents } from "@/app/lib/registration-consents";
+import {
+  buildConsentsFromUiCheckboxes,
+  validateRequiredRegistrationConsents,
+} from "@/app/lib/registration-consents";
+import RegistrationConsentsFields from "@/app/components/RegistrationConsentsFields";
 
 const PRIMARY = "#1d4f91";
 const DARK = "#163a6b";
@@ -233,38 +236,6 @@ function AuthShell({ children }) {
   );
 }
 
-function ConsentCheckbox({
-  id,
-  checked,
-  onChange,
-  children,
-  required = false,
-  errorField = "",
-}) {
-  return (
-    <label
-      htmlFor={id}
-      className="flex min-h-[44px] cursor-pointer items-start gap-3"
-    >
-      <input
-        type="checkbox"
-        id={id}
-        aria-required={required ? "true" : undefined}
-        aria-describedby={
-          required && errorField === "terminos" ? "registro-error" : undefined
-        }
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="mt-1 h-5 w-5 shrink-0 cursor-pointer"
-        required={required}
-      />
-      <span style={{ fontSize: 11, color: "#666", lineHeight: 1.6 }}>
-        {children}
-      </span>
-    </label>
-  );
-}
-
 function RegistroForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -284,12 +255,9 @@ function RegistroForm() {
   const [error, setError] = useState("");
   const [errorField, setErrorField] = useState("");
   const [loading, setLoading] = useState(false);
-  const [mayorEdad, setMayorEdad] = useState(false);
-  const [terminosCancelaciones, setTerminosCancelaciones] = useState(false);
+  const [condicionesUso, setCondicionesUso] = useState(false);
   const [privacidad, setPrivacidad] = useState(false);
-  const [intermediacion, setIntermediacion] = useState(false);
   const [marketingEmail, setMarketingEmail] = useState(false);
-  const [autorizacionPublicidad, setAutorizacionPublicidad] = useState(false);
   const [mensajeVerificacion, setMensajeVerificacion] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [resendMessage, setResendMessage] = useState("");
@@ -344,14 +312,12 @@ function RegistroForm() {
       return;
     }
 
-    const consents = {
-      mayor_edad: mayorEdad,
-      terminos_cancelaciones: terminosCancelaciones,
+    const consents = buildConsentsFromUiCheckboxes({
+      condicionesUso,
       privacidad,
-      intermediacion,
-      marketing_email: marketingEmail,
-      autorizacion_publicidad: autorizacionPublicidad,
-    };
+      marketingEmail,
+      autorizacionPublicidad: false,
+    });
     const consentCheck = validateRequiredRegistrationConsents(consents);
     if (!consentCheck.ok) {
       setError(t.registro.errorTerminos);
@@ -487,12 +453,7 @@ function RegistroForm() {
     setResendMessage(t.registro.reenviado);
   }
 
-  const canSubmit =
-    !loading &&
-    mayorEdad &&
-    terminosCancelaciones &&
-    privacidad &&
-    intermediacion;
+  const canSubmit = !loading && condicionesUso && privacidad;
 
   if (mensajeVerificacion) {
     return (
@@ -807,86 +768,18 @@ function RegistroForm() {
           )}
         </div>
 
-        <div className="mb-5 flex flex-col gap-3">
-          <ConsentCheckbox
-            id="mayor-edad"
-            checked={mayorEdad}
-            onChange={setMayorEdad}
-            required
+        <div className="mb-5">
+          <RegistrationConsentsFields
+            t={t.registro}
+            condicionesUso={condicionesUso}
+            onCondicionesUso={setCondicionesUso}
+            privacidad={privacidad}
+            onPrivacidad={setPrivacidad}
+            marketingEmail={marketingEmail}
+            onMarketingEmail={setMarketingEmail}
             errorField={errorField}
-          >
-            {t.registro.consentMayorEdad}
-          </ConsentCheckbox>
-
-          <ConsentCheckbox
-            id="terminos-cancelaciones"
-            checked={terminosCancelaciones}
-            onChange={setTerminosCancelaciones}
-            required
-            errorField={errorField}
-          >
-            {t.registro.consentTerminosA}
-            <Link
-              href={LEGAL_DOC_PATHS.terminos}
-              target="_blank"
-              style={{ color: PRIMARY, textDecoration: "underline" }}
-            >
-              {t.registro.consentTerminosLink}
-            </Link>
-            {t.registro.consentTerminosB}
-            <Link
-              href={LEGAL_DOC_PATHS.cancelaciones}
-              target="_blank"
-              style={{ color: PRIMARY, textDecoration: "underline" }}
-            >
-              {t.registro.consentCancelacionesLink}
-            </Link>
-            {t.registro.consentTerminosC}
-          </ConsentCheckbox>
-
-          <ConsentCheckbox
-            id="privacidad"
-            checked={privacidad}
-            onChange={setPrivacidad}
-            required
-            errorField={errorField}
-          >
-            {t.registro.consentPrivacidadA}
-            <Link
-              href={LEGAL_DOC_PATHS.privacidad}
-              target="_blank"
-              style={{ color: PRIMARY, textDecoration: "underline" }}
-            >
-              {t.registro.consentPrivacidadLink}
-            </Link>
-            {t.registro.consentPrivacidadB}
-          </ConsentCheckbox>
-
-          <ConsentCheckbox
-            id="intermediacion"
-            checked={intermediacion}
-            onChange={setIntermediacion}
-            required
-            errorField={errorField}
-          >
-            {t.registro.consentIntermediacion}
-          </ConsentCheckbox>
-
-          <ConsentCheckbox
-            id="marketing-email"
-            checked={marketingEmail}
-            onChange={setMarketingEmail}
-          >
-            {t.registro.consentMarketingEmail}
-          </ConsentCheckbox>
-
-          <ConsentCheckbox
-            id="autorizacion-publicidad"
-            checked={autorizacionPublicidad}
-            onChange={setAutorizacionPublicidad}
-          >
-            {t.registro.consentAutorizacionPublicidad}
-          </ConsentCheckbox>
+            idPrefix="registro"
+          />
         </div>
 
         {error && (
