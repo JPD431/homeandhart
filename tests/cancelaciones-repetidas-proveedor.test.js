@@ -320,12 +320,36 @@ describe("cancelaciones-repetidas-proveedor (regla)", () => {
     expect(block.blocked).toContain("2026-01-01");
   });
 
-  it("FAQ y wiring sin tocar legal; migración sin GRANT a authenticated", () => {
+  it("FAQ y email 2.ª alineados: fechas bloqueadas + aviso 3.ª", () => {
     expect(translations.es.garantia.faq3A).toMatch(/2\.ª cancelación/);
+    expect(translations.es.garantia.faq3A).toMatch(/bloquea en su calendario/);
+    expect(translations.es.garantia.faq3A).toMatch(/suspendidos 7 días/);
+    expect(translations.es.garantia.faq3A).toMatch(/no se ven afectadas/);
     expect(translations.es.garantia.faq3A).not.toMatch(/valoración/);
     expect(translations.en.garantia.faq3A).toMatch(/2nd cancellation/i);
+    expect(translations.en.garantia.faq3A).toMatch(/blocks that booking's dates/i);
+    expect(translations.en.garantia.faq3A).toMatch(/suspended for 7 days/i);
     expect(translations.en.garantia.faq3A).not.toMatch(/rating/);
 
+    const emailSrc = readFileSync(
+      join(process.cwd(), "app/lib/platform-email-dispatch.js"),
+      "utf8",
+    );
+    expect(emailSrc).toMatch(
+      /Es tu segunda cancelación en los últimos 12 meses\. Hemos bloqueado en tu calendario/,
+    );
+    expect(emailSrc).toMatch(
+      /Si cancelas una tercera reserva, tus anuncios quedarán suspendidos durante 7 días/,
+    );
+    expect(emailSrc).toMatch(
+      /This is your second cancellation in the last 12 months\. We have blocked the cancelled booking's dates/,
+    );
+    expect(emailSrc).toMatch(
+      /If you cancel a third booking, your listings will be suspended for 7 days/,
+    );
+  });
+
+  it("FAQ y wiring sin tocar legal; migración sin GRANT a authenticated", () => {
     const migration = readFileSync(
       join(
         process.cwd(),

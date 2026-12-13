@@ -3306,12 +3306,12 @@ export async function dispatchPlatformEmail(payload = {}) {
         es: {
           subject: "Segunda cancelación en 12 meses · Home&Heart",
           title: "Segunda cancelación",
-          body: "Es tu segunda cancelación en 12 meses. Una tercera suspenderá tus anuncios durante una semana.",
+          body: "Es tu segunda cancelación en los últimos 12 meses. Hemos bloqueado en tu calendario las fechas de la reserva cancelada, para que no se puedan volver a ofrecer. Si cancelas una tercera reserva, tus anuncios quedarán suspendidos durante 7 días y no podrán recibir nuevas reservas. Las reservas ya confirmadas no se verán afectadas.",
         },
         en: {
           subject: "Second cancellation in 12 months · Home&Heart",
           title: "Second cancellation",
-          body: "This is your second cancellation in 12 months. A third will suspend your listings for one week.",
+          body: "This is your second cancellation in the last 12 months. We have blocked the cancelled booking's dates on your calendar so they cannot be offered again. If you cancel a third booking, your listings will be suspended for 7 days and will not be able to take new bookings. Confirmed bookings will not be affected.",
         },
       };
       const t = copy[lang];
