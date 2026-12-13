@@ -176,10 +176,24 @@ async function buildTransfersForPayment(supabase, paymentIntentId) {
  * Captura un PaymentIntent y transfiere al proveedor (misma lógica que capture-payment).
  * Llamada directa desde route, cron o liberar-proveedor — sin HTTP interno.
  */
+/** Estados en los que no debe liberarse el pago por la vía normal. */
+export const ESTADOS_BLOQUEAN_CAPTURA = new Set([
+  "incidencia",
+  "incidencia_resuelta",
+  "cancelada",
+  "cancelada_proveedor",
+  "cancelada_garantia",
+  "rechazada",
+]);
+
 export async function capturarYTransferirPago(
   supabase,
   paymentIntentId,
-  { logPrefix = "[capturar-y-transferir]" } = {},
+  {
+    logPrefix = "[capturar-y-transferir]",
+    /** true solo para resoluciones admin (liberar proveedor) sobre incidencia. */
+    allowBlockedEstados = false,
+  } = {},
 ) {
   if (!paymentIntentId) {
     return { success: false, error: "Falta paymentIntentId" };
@@ -187,7 +201,7 @@ export async function capturarYTransferirPago(
 
   const { data: existingBookings, error: existingBookingsError } = await supabase
     .from("bookings")
-    .select("id, pago_liberado_at")
+    .select("id, pago_liberado_at, estado")
     .eq("payment_intent_id", paymentIntentId);
 
   if (existingBookingsError) {
@@ -195,6 +209,26 @@ export async function capturarYTransferirPago(
       success: false,
       error: "No se pudo comprobar el estado del pago",
     };
+  }
+
+  if (!allowBlockedEstados && existingBookings?.length) {
+    const bloqueadas = existingBookings.filter((b) =>
+      ESTADOS_BLOQUEAN_CAPTURA.has(b.estado),
+    );
+    if (bloqueadas.length > 0) {
+      const estados = [...new Set(bloqueadas.map((b) => b.estado))].join(", ");
+      const msg = `No se puede capturar/transferir: reserva(s) en estado bloqueado (${estados})`;
+      console.error(`${logPrefix} ${msg}`, {
+        payment_intent_id: paymentIntentId,
+        booking_ids: bloqueadas.map((b) => b.id),
+      });
+      return {
+        success: false,
+        error: msg,
+        error_code: "estado_bloqueado",
+        blocked_estados: [...new Set(bloqueadas.map((b) => b.estado))],
+      };
+    }
   }
 
   if (
