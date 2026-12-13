@@ -823,6 +823,10 @@ function ServiceEditForm({
           className={inputClass}
           style={{ borderColor: BRAND.border }}
         />
+        <p className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]">
+          {t?.declaraciones?.avisoMensajeLibre ||
+            "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio."}
+        </p>
       </div>
       <div id="listing-section-fotos" className="sm:col-span-2 scroll-mt-24">
         <ServicePhotoUploadField
@@ -3103,6 +3107,11 @@ function EditarPerfilContent() {
                   className={`${inputClass} resize-y`}
                   style={{ borderColor: BRAND.border }}
                 />
+                <p className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]">
+                  {t.editarPerfil.cuentanosAvisoSalud ||
+                    t?.declaraciones?.avisoMensajeLibre ||
+                    "No incluyas datos de salud ni de otras personas."}
+                </p>
               </div>
               <div className="mt-4">
                 <label className="mb-1.5 block text-xs font-medium text-[#444]">{PROFILE_LABELS.idiomas}</label>
@@ -3256,6 +3265,10 @@ function EditarPerfilContent() {
             <div className="mt-4">
               <label className="mb-1.5 block text-xs font-medium text-[#444]">{PROFILE_LABELS.bio}</label>
               <textarea rows={4} value={descripcion} onChange={(e) => { markDirty(); setDescripcion(e.target.value); }} className={`${inputClass} resize-y`} style={{ borderColor: BRAND.border }} />
+              <p className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]">
+                {t?.declaraciones?.avisoMensajeLibre ||
+                  "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio."}
+              </p>
             </div>
             <div className="mt-4">
               <label className="mb-1.5 block text-xs font-medium text-[#444]">{PROFILE_LABELS.personalidadEdit}</label>

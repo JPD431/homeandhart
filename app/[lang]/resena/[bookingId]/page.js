@@ -458,6 +458,10 @@ export default function ResenaPage() {
                   className="w-full resize-y rounded-xl border px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#1d4f91]/30"
                   style={{ borderColor: BRAND.border }}
                 />
+                <p className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]">
+                  {t.declaraciones?.avisoMensajeLibre ||
+                    "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio."}
+                </p>
               </div>
 
               <label

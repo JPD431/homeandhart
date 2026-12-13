@@ -189,6 +189,10 @@ export default function ReportarModal({
                 className={`${inputClass} resize-y`}
                 style={{ borderColor: BRAND.border }}
               />
+              <p className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]">
+                {t?.declaraciones?.avisoMensajeLibre ||
+                  "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio."}
+              </p>
             </div>
 
             <label

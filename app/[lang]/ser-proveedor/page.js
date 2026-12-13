@@ -1355,6 +1355,10 @@ export default function SerProveedorPage() {
               {PROFILE_LABELS.bio} <span className="text-red-500">*</span>
             </label>
             <textarea rows={4} value={sobreTi} onChange={(e) => setSobreTi(e.target.value)} className={inputClass} style={{ borderColor: BRAND.border }} />
+            <p className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]">
+              {t?.declaraciones?.avisoMensajeLibre ||
+                "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio."}
+            </p>
           </div>
           <div className="mt-4">
             <label className="mb-1.5 block text-xs font-medium text-[#444]">
@@ -1424,6 +1428,10 @@ export default function SerProveedorPage() {
                 className={inputClass}
                 style={{ borderColor: BRAND.border }}
               />
+              <p className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]">
+                {t?.declaraciones?.avisoMensajeLibre ||
+                  "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio."}
+              </p>
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#444]">{servicePrecioLabel("alojamiento")}</label>
@@ -1545,6 +1553,10 @@ export default function SerProveedorPage() {
                 className={inputClass}
                 style={{ borderColor: BRAND.border }}
               />
+              <p className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]">
+                {t?.declaraciones?.avisoMensajeLibre ||
+                  "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio."}
+              </p>
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#444]">{t.serProveedor.anosExperiencia}</label>
@@ -1657,6 +1669,10 @@ export default function SerProveedorPage() {
                 className={inputClass}
                 style={{ borderColor: BRAND.border }}
               />
+              <p className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]">
+                {t?.declaraciones?.avisoMensajeLibre ||
+                  "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio."}
+              </p>
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#444]">{t.serProveedor.anosExperiencia}</label>

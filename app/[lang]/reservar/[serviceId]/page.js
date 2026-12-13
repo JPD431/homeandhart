@@ -4968,6 +4968,14 @@ export default function ReservarPage() {
                 {t?.declaraciones?.avisoMensajeLibre ||
                   "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio."}
               </p>
+              {new Set(
+                selectedServices.map((s) => s?.proveedor_id).filter(Boolean),
+              ).size > 1 ? (
+                <p className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]">
+                  {t?.reservar?.avisoMensajeMultiProveedor ||
+                    "Este mensaje lo verán todos los proveedores de tu reserva"}
+                </p>
+              ) : null}
               {selectedServices.some((s) => s?.vertical === "mascotas") ? (
                 <p
                   className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]"
