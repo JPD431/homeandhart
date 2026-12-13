@@ -97,6 +97,7 @@ import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 import { useModo } from "@/app/lib/ModoContext";
 import { startStripeConnectOnboarding } from "@/app/lib/stripe-connect-client";
+import ProviderCommissionNotice from "@/app/components/ProviderCommissionNotice";
 import ProviderDeclarationsForm from "@/app/components/ProviderDeclarationsForm";
 import { profileNeedsProviderDeclarations } from "@/app/lib/provider-declarations";
 
@@ -1876,6 +1877,9 @@ export default function SerProveedorPage() {
                 </li>
               ))}
             </ul>
+          </div>
+          <div className="mt-6">
+            <ProviderCommissionNotice verticales={verticalesSeleccionados} />
           </div>
           <button
             type="button"

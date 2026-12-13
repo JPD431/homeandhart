@@ -67,6 +67,7 @@ export async function POST(request) {
     .update({
       tipo_proveedor: validated.tipo_proveedor,
       nif_cif: validated.nif_cif,
+      nombre_comercial: validated.nombre_comercial,
     })
     .eq("id", user.id);
 
@@ -99,5 +100,6 @@ export async function POST(request) {
     success: true,
     tipo_proveedor: validated.tipo_proveedor,
     nif_cif: validated.nif_cif,
+    nombre_comercial: validated.nombre_comercial,
   });
 }

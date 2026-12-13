@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BRAND } from "@/app/components/brand";
 import { getNifCifInlineError, isValidSpanishNifCif } from "@/app/lib/nif-cif";
 import { validateProviderDeclarations } from "@/app/lib/provider-declarations";
+import { NOMBRE_COMERCIAL_MAX_LEN } from "@/app/lib/provider-display";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 
@@ -15,7 +16,11 @@ const WARM = BRAND.warm;
 /**
  * Formulario reutilizable: tipo proveedor + NIF + 3 casillas + aviso comisión.
  * @param {{
- *   onCompleted: (result: { tipo_proveedor: string, nif_cif: string | null }) => void,
+ *   onCompleted: (result: {
+ *     tipo_proveedor: string,
+ *     nif_cif: string | null,
+ *     nombre_comercial: string | null,
+ *   }) => void,
  *   submitLabel?: string,
  * }} props
  */
@@ -27,6 +32,7 @@ export default function ProviderDeclarationsForm({
   const t = useTranslation(lang).providerDeclarations;
   const [tipoProveedor, setTipoProveedor] = useState("");
   const [nifCif, setNifCif] = useState("");
+  const [nombreComercial, setNombreComercial] = useState("");
   const [nifCifBlurred, setNifCifBlurred] = useState(false);
   const [veracidadNormativa, setVeracidadNormativa] = useState(false);
   const [stripeConnect, setStripeConnect] = useState(false);
@@ -60,6 +66,7 @@ export default function ProviderDeclarationsForm({
     const payload = {
       tipo_proveedor: tipoProveedor,
       nif_cif: nifCif,
+      nombre_comercial: nombreComercial,
       veracidad_normativa: veracidadNormativa,
       stripe_connect: stripeConnect,
       responsabilidad_fiscal: responsabilidadFiscal,
@@ -88,6 +95,7 @@ export default function ProviderDeclarationsForm({
       onCompleted?.({
         tipo_proveedor: data.tipo_proveedor,
         nif_cif: data.nif_cif ?? null,
+        nombre_comercial: data.nombre_comercial ?? null,
       });
     } catch (err) {
       setError(err?.message || t.errorGuardar);
@@ -120,6 +128,7 @@ export default function ProviderDeclarationsForm({
                 if (opt.id !== "profesional") {
                   setNifCif("");
                   setNifCifBlurred(false);
+                  setNombreComercial("");
                 }
               }}
               className="min-h-[44px] flex-1 rounded-lg px-3 py-2 text-left text-sm font-medium"
@@ -170,6 +179,33 @@ export default function ProviderDeclarationsForm({
               {nifInlineError}
             </p>
           ) : null}
+
+          <div className="mt-3">
+            <label
+              htmlFor="provider-nombre-comercial"
+              className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#6b6b6b]"
+            >
+              {t.labelNombreComercial}
+            </label>
+            <input
+              id="provider-nombre-comercial"
+              type="text"
+              autoComplete="organization"
+              value={nombreComercial}
+              maxLength={NOMBRE_COMERCIAL_MAX_LEN}
+              onChange={(e) => setNombreComercial(e.target.value)}
+              placeholder={t.placeholderNombreComercial}
+              className="min-h-[44px] w-full rounded-md px-3 text-sm"
+              style={{
+                background: WARM,
+                border: `1px solid ${BORDER}`,
+                color: "#1a1a1a",
+              }}
+            />
+            <p className="mt-1.5 text-[13px] font-normal not-italic leading-relaxed text-[#4a4a4a]">
+              {t.ayudaNombreComercial}
+            </p>
+          </div>
         </div>
       ) : null}
 

@@ -5,7 +5,9 @@ import FavoritoButton from "@/app/components/FavoritoButton";
 import ReportarPerfilButton from "@/app/components/ReportarPerfilButton";
 import ServiceAnuncioContentTranslated from "@/app/components/ServiceAnuncioContentTranslated";
 import ProveedorPreguntarButton from "@/app/components/ProveedorPreguntarButton";
+import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
 import { SERIF } from "@/app/components/brand";
+import { formatProviderPublicName } from "@/app/lib/provider-display";
 import {
   ProveedorBioText,
   ProveedorTranslateButton,
@@ -41,7 +43,7 @@ const VERTICAL_COLORS = {
 const GOLD = "#c8922a";
 
 const PROFILES_PUBLIC_SELECT =
-  "id, nombre, apellido, foto_perfil, foto_url, ciudad, location_zone, descripcion, idiomas, verificado, badge_respuesta, tiempo_respuesta_horas, role, anos_experiencia, fecha_registro";
+  "id, nombre, apellido, foto_perfil, foto_url, ciudad, location_zone, descripcion, idiomas, verificado, badge_respuesta, tiempo_respuesta_horas, role, anos_experiencia, fecha_registro, tipo_proveedor, nombre_comercial";
 
 function getInitials(nombre, apellido) {
   const first = nombre?.trim()?.[0] ?? "";
@@ -403,7 +405,7 @@ export default async function ProveedorPage({ params }) {
     cliente_nombre: namesMap[review.cliente_id] || "Cliente",
   }));
 
-  const fullName = [profile.nombre, profile.apellido].filter(Boolean).join(" ");
+  const fullName = formatProviderPublicName(profile);
   const zone = profile.location_zone || profile.ciudad || "España";
   const bio = profile.descripcion || "";
   const languages = Array.isArray(profile.idiomas) ? profile.idiomas : [];
@@ -496,6 +498,9 @@ export default async function ProveedorPage({ params }) {
               >
                 {fullName || tp.proveedorFallback}
               </h1>
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+                <ProveedorTipoBadge tipo={profile.tipo_proveedor} />
+              </div>
               <p className="mt-1 text-[12px] text-[#6b6b6b]">{zone}</p>
 
               <div className="mt-2 flex flex-wrap items-center justify-center gap-2 lg:justify-start">

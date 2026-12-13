@@ -1435,6 +1435,7 @@ function EditarPerfilContent() {
         ? {
             ...prev,
             tipo_proveedor: result.tipo_proveedor,
+            nombre_comercial: result.nombre_comercial ?? null,
             nif_cif: result.nif_cif,
           }
         : prev,

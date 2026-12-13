@@ -605,8 +605,14 @@ export const translations = {
       tipoProveedorTitulo: "Tipo de proveedor",
       tipoParticular: "Particular",
       tipoProfesional: "Profesional (autónomo o empresa)",
+      tipoParticularCorto: "Particular",
+      tipoProfesionalCorto: "Profesional",
       labelNifCif: "NIF / CIF",
       placeholderNifCif: "Ej. 12345678Z o B12345678",
+      labelNombreComercial: "Nombre comercial o razón social (opcional)",
+      placeholderNombreComercial: "Ej. Casa Luna o Luna Servicios S.L.",
+      ayudaNombreComercial:
+        "Si eres autónomo y no tienes razón social, déjalo en blanco",
       consentVeracidadNormativa:
         "Declaro que la información que facilito es veraz y que cumplo la normativa aplicable a mi actividad (licencias, registros y obligaciones fiscales cuando corresponda).",
       consentStripeConnect:
@@ -625,6 +631,17 @@ export const translations = {
       errorNifCifInline:
         "El NIF/CIF no es válido. Revisa que tenga los 9 caracteres y que no falte ninguno.",
       errorGuardar: "No se pudieron guardar las declaraciones. Inténtalo de nuevo.",
+    },
+    providerCommissionNotice: {
+      titulo: "Comisión de Home & Heart",
+      intro:
+        "Antes de publicar, esto es lo que retenemos sobre el precio base de tu servicio:",
+      verticalAlojamiento: "Alojamiento",
+      verticalMascotas: "Mascotas",
+      verticalNinos: "Niñeras",
+      ejemplo: "Si tu servicio cuesta {base} €, recibirás {neto} €.",
+      sinComision:
+        "Las primeras reservas sin comisión no pagan comisión si aún las tienes disponibles.",
     },
     pasaporte: {
       cargando: "Cargando tu pasaporte…",
@@ -2377,8 +2394,14 @@ export const translations = {
       tipoProveedorTitulo: "Provider type",
       tipoParticular: "Individual",
       tipoProfesional: "Professional (self-employed or company)",
+      tipoParticularCorto: "Individual",
+      tipoProfesionalCorto: "Professional",
       labelNifCif: "Tax ID (NIF / CIF)",
       placeholderNifCif: "E.g. 12345678Z or B12345678",
+      labelNombreComercial: "Trading name or company name (optional)",
+      placeholderNombreComercial: "E.g. Casa Luna or Luna Services Ltd",
+      ayudaNombreComercial:
+        "If you are self-employed and do not have a company name, leave this blank",
       consentVeracidadNormativa:
         "I declare that the information I provide is true and that I comply with the rules applicable to my activity (licences, registers and tax obligations where required).",
       consentStripeConnect:
@@ -2397,6 +2420,17 @@ export const translations = {
       errorNifCifInline:
         "The NIF/CIF is not valid. Check that it has 9 characters and that none are missing.",
       errorGuardar: "Could not save the declarations. Please try again.",
+    },
+    providerCommissionNotice: {
+      titulo: "Home & Heart commission",
+      intro:
+        "Before you publish, this is what we retain on the base price of your service:",
+      verticalAlojamiento: "Accommodation",
+      verticalMascotas: "Pets",
+      verticalNinos: "Babysitting",
+      ejemplo: "If your service costs {base} €, you will receive {neto} €.",
+      sinComision:
+        "Your first commission-free bookings do not pay commission while you still have them available.",
     },
     pasaporte: {
       cargando: "Loading your passport…",
