@@ -106,6 +106,39 @@ export function shouldShowComisionGestionNoDevueltaAviso(opts = {}) {
   return shouldRetainClientCommission(opts.hoursUntilStart);
 }
 
+/** Sufijos i18n de la modalidad de cancelación (checkout) sobre comisión no devuelta. */
+const CANCEL_POLICY_COMISION_CLAUSE_RE =
+  /\s*[·•]\s*(?:la comisión de gestión no se devuelve con ≤7 días|management fee not refunded within ≤7 days)\s*$/i;
+
+/**
+ * Descripción de modalidad de cancelación en checkout:
+ * quita la frase de comisión si la comisión del cliente es 0
+ * (alojamiento, reserva sin comisión, etc.).
+ *
+ * @param {string | null | undefined} description
+ * @param {{
+ *   comision_cliente?: number|string|null,
+ *   vertical?: string|null,
+ *   clienteSinComision?: boolean,
+ * }} [opts]
+ */
+export function cancelPolicyDescriptionForCheckout(description, opts = {}) {
+  const text = typeof description === "string" ? description.trim() : "";
+  if (!text) return text;
+
+  let comisionMayorQueCero = false;
+  if (opts.comision_cliente != null && opts.comision_cliente !== "") {
+    comisionMayorQueCero = Number(opts.comision_cliente) > 0;
+  } else if (opts.clienteSinComision === true) {
+    comisionMayorQueCero = false;
+  } else {
+    comisionMayorQueCero = getClientCommissionRate(opts.vertical) > 0;
+  }
+
+  if (comisionMayorQueCero) return text;
+  return text.replace(CANCEL_POLICY_COMISION_CLAUSE_RE, "").trim();
+}
+
 /**
  * Reembolso al cliente + reparto plataforma/proveedor al cancelar el cliente.
  *

@@ -140,13 +140,18 @@ import {
   openStripeDashboard,
   startStripeConnectOnboarding,
 } from "@/app/lib/stripe-connect-client";
+import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
 import ProviderCommissionNotice from "@/app/components/ProviderCommissionNotice";
 import ProviderDeclarationsForm from "@/app/components/ProviderDeclarationsForm";
 import {
   normalizeProviderType,
   profileNeedsProviderDeclarations,
 } from "@/app/lib/provider-declarations";
-import { NOMBRE_COMERCIAL_MAX_LEN } from "@/app/lib/provider-display";
+import {
+  formatProviderPublicName,
+  NOMBRE_COMERCIAL_MAX_LEN,
+  resolveServiceTipoProveedor,
+} from "@/app/lib/provider-display";
 import { normalizeNifCif } from "@/app/lib/nif-cif";
 
 /** Params antiguos de pestañas por vertical → redirigen a ?tab=servicios */
@@ -1121,15 +1126,29 @@ function Card({ title, headerRight, children }) {
   );
 }
 
-function PreviewPanel({ fotoPreview, nombre, apellido, ciudad, services }) {
+function PreviewPanel({
+  fotoPreview,
+  nombre,
+  apellido,
+  ciudad,
+  nombreComercial,
+  perfilTipoProveedor,
+  services,
+}) {
   const { lang } = useLang();
   const t = useTranslation(lang);
-  const displayName = [nombre, apellido].filter(Boolean).join(" ") || "Tu nombre";
+  const displayName =
+    formatProviderPublicName({
+      nombre,
+      apellido,
+      nombre_comercial: nombreComercial,
+    }) || "Tu nombre";
   const initials = [nombre?.[0], apellido?.[0]].filter(Boolean).join("").toUpperCase() || "?";
   const firstService = services.find((s) => s.disponible) || services[0];
-  const verticalMeta = firstService
-    ? VERTICALS.find((v) => v.id === firstService.vertical)
-    : null;
+  const tipoBadge = resolveServiceTipoProveedor(
+    { tipo_proveedor: firstService?.details?.tipo_proveedor },
+    { tipo_proveedor: perfilTipoProveedor },
+  );
   const priceUnit =
     firstService?.vertical === "alojamiento"
       ? t.serProveedor.precioNoche
@@ -1163,6 +1182,7 @@ function PreviewPanel({ fotoPreview, nombre, apellido, ciudad, services }) {
           <h3 className="font-semibold text-[#1a1a1a]" style={{ fontFamily: SERIF }}>
             {displayName}
           </h3>
+          <ProveedorTipoBadge tipo={tipoBadge} className="mt-0.5 block" />
           {ciudad && <p className="text-xs text-[#666]">{ciudad}</p>}
           <div className="mt-2 flex flex-wrap gap-1">
             {services.map((s) => {
@@ -3284,7 +3304,15 @@ function EditarPerfilContent() {
         />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_280px]" style={{ padding: "20px 24px" }}>
           <div>{renderTabContent()}</div>
-          <PreviewPanel fotoPreview={fotoPreview} nombre={nombre} apellido={apellido} ciudad={ciudad} services={services} />
+          <PreviewPanel
+            fotoPreview={fotoPreview}
+            nombre={nombre}
+            apellido={apellido}
+            ciudad={ciudad}
+            nombreComercial={nombreComercial}
+            perfilTipoProveedor={perfil?.tipo_proveedor}
+            services={services}
+          />
         </div>
       </form>
 
