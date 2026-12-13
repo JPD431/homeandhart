@@ -83,6 +83,7 @@ import {
 } from "@/app/lib/cancelacion-politica";
 import {
   calcularCancelacionCliente,
+  cancelPolicyDescriptionForCheckout,
   shouldShowComisionGestionNoDevueltaAviso,
 } from "@/app/lib/cancelacion-cliente-reparto";
 import { formatPenalizacionImporteLabel } from "@/app/lib/penalizacion-cancel-proveedor";
@@ -5096,7 +5097,19 @@ export default function ReservarPage() {
                             {svcPolicy.name}
                           </p>
                           <p className="mt-0.5 text-[11px] leading-relaxed text-[#854d0e]">
-                            {svcPolicy.description}
+                            {cancelPolicyDescriptionForCheckout(
+                              svcPolicy.description,
+                              {
+                                comision_cliente: line?.ready
+                                  ? Math.max(
+                                      0,
+                                      Number(line.total) - Number(line.base),
+                                    )
+                                  : undefined,
+                                vertical: svc.vertical,
+                                clienteSinComision,
+                              },
+                            )}
                           </p>
                           {!isBundle &&
                             refundPercentNow !== null &&

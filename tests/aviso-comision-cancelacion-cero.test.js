@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cancelPolicyDescriptionForCheckout,
   shouldShowComisionGestionNoDevueltaAviso,
   getClientCommissionForCancelAviso,
 } from "@/app/lib/cancelacion-cliente-reparto";
@@ -98,6 +99,44 @@ describe("wasClientCommissionRetainedOnCancel", () => {
         reembolso_cliente_total: 100,
       }),
     ).toBe(false);
+  });
+});
+
+describe("cancelPolicyDescriptionForCheckout", () => {
+  const esConFrase =
+    "Cancelación gratuita hasta 24h antes · 50% de reembolso dentro de las 24h previas · la comisión de gestión no se devuelve con ≤7 días";
+  const esSinFrase =
+    "Cancelación gratuita hasta 24h antes · 50% de reembolso dentro de las 24h previas";
+  const enConFrase =
+    "Free cancellation up to 24h before · 50% refund within the 24h prior · management fee not refunded within ≤7 days";
+
+  it("quita la frase si comisión cliente es 0 (alojamiento / sin comisión)", () => {
+    expect(
+      cancelPolicyDescriptionForCheckout(esConFrase, { comision_cliente: 0 }),
+    ).toBe(esSinFrase);
+    expect(
+      cancelPolicyDescriptionForCheckout(esConFrase, {
+        vertical: "alojamiento",
+      }),
+    ).toBe(esSinFrase);
+    expect(
+      cancelPolicyDescriptionForCheckout(esConFrase, {
+        vertical: "ninos",
+        clienteSinComision: true,
+      }),
+    ).toBe(esSinFrase);
+    expect(
+      cancelPolicyDescriptionForCheckout(enConFrase, { comision_cliente: 0 }),
+    ).not.toMatch(/management fee/i);
+  });
+
+  it("mantiene la frase si hay comisión cliente > 0", () => {
+    expect(
+      cancelPolicyDescriptionForCheckout(esConFrase, { comision_cliente: 12 }),
+    ).toBe(esConFrase);
+    expect(
+      cancelPolicyDescriptionForCheckout(esConFrase, { vertical: "ninos" }),
+    ).toBe(esConFrase);
   });
 });
 
