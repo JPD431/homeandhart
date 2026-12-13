@@ -2204,22 +2204,26 @@ export default function SerProveedorPage() {
               . Completa estos pasos para poder recibir reservas.
             </p>
           ) : null}
-          <div
-            style={{
-              background: "#e6f4f0",
-              borderRadius: 8,
-              padding: "14px 20px",
-              display: "inline-block",
-              marginBottom: 20,
-            }}
-          >
-            <div style={{ fontSize: 12, color: "#0e7a5c", fontWeight: 500 }}>
-              {t.serProveedor.recuerda}
+          {verticalesSeleccionados?.some(
+            (v) => v === "alojamiento" || v === "mascotas",
+          ) && (
+            <div
+              style={{
+                background: "#e6f4f0",
+                borderRadius: 8,
+                padding: "14px 20px",
+                display: "inline-block",
+                marginBottom: 20,
+              }}
+            >
+              <div style={{ fontSize: 12, color: "#0e7a5c", fontWeight: 500 }}>
+                {t.serProveedor.recuerda}
+              </div>
+              <div style={{ fontSize: 11, color: "#555", marginTop: 4 }}>
+                {t.serProveedor.primeras3}
+              </div>
             </div>
-            <div style={{ fontSize: 11, color: "#555", marginTop: 4 }}>
-              {t.serProveedor.primeras3}
-            </div>
-          </div>
+          )}
           <div
             style={{
               display: "flex",

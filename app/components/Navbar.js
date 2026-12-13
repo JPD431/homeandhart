@@ -25,6 +25,10 @@ import NotificationBell from "@/app/components/NotificationBell";
 import OnboardingPendienteBanner, {
   ContinuarAltaProveedorLink,
 } from "@/app/components/OnboardingPendienteBanner";
+import {
+  getReservasSinComisionCliente,
+  shouldShowClienteSinComisionCounter,
+} from "@/app/lib/sin-comision-visibility";
 
 const PRIMARY = "#1d4f91";
 const BORDER = "#e8e4de";
@@ -197,10 +201,6 @@ function SectionLabel({ children }) {
   );
 }
 
-function getReservasSinComisionCliente(perfil) {
-  return Number(perfil?.reservas_sin_comision_cliente) || 0;
-}
-
 function ClienteDropdownLinks({
   reservasActivas,
   sinComision,
@@ -240,7 +240,11 @@ function ClienteDropdownLinks({
         href="/dashboard?tab=referidos"
         icon="🎁"
         label={t.navbar.referidos}
-        badge={sinComision > 0 ? `${sinComision} ${t.navbar.sinComision}` : null}
+        badge={
+          shouldShowClienteSinComisionCounter(sinComision)
+            ? `${sinComision} ${t.navbar.sinComision}`
+            : null
+        }
         badgeStyle={{ backgroundColor: "#e6f4f0", color: "#0e7a5c" }}
         onNavigate={onNavigate}
       />

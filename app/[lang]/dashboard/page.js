@@ -40,6 +40,12 @@ import { friendlyLoadError, withLoadTimeout } from '@/app/lib/with-load-timeout'
 import { useLang } from '@/app/lib/LangContext';
 import { generateCodigoReferido } from '@/app/lib/referidos-core';
 import { useTranslation } from '@/app/lib/i18n';
+import {
+  getReservasSinComisionCliente,
+  getReservasSinComisionProveedor,
+  shouldShowClienteSinComisionCounter,
+  shouldShowProveedorSinComisionCounter,
+} from "@/app/lib/sin-comision-visibility";
 
 const BRAND = {
   blue: '#1d4f91',
@@ -49,14 +55,6 @@ const BRAND = {
   border: '#e8e4de',
   dark: '#2a3a4a'
 };
-
-function getReservasSinComisionCliente(perfil) {
-  return Number(perfil?.reservas_sin_comision_cliente) || 0;
-}
-
-function getReservasSinComisionProveedor(perfil) {
-  return Number(perfil?.reservas_sin_comision_proveedor) || 0;
-}
 
 function DashboardContent() {
   const router = useRouter();
@@ -571,7 +569,7 @@ function TabCliente({ perfil, reservas, favoritos, viajes, router, BRAND, copiar
           </div>
           <div style={{display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 10}}>
             {perfil?.codigo_referido && <span style={{fontSize: 8, padding: '2px 7px', borderRadius: 8, background: '#e8f0fb', color: '#163a6b'}}>{perfil.codigo_referido}</span>}
-            {getReservasSinComisionCliente(perfil) > 0 && (
+            {shouldShowClienteSinComisionCounter(getReservasSinComisionCliente(perfil)) && (
               <span style={{fontSize: 8, padding: '2px 7px', borderRadius: 8, background: '#e6f4f0', color: '#085041'}}>
                 {getReservasSinComisionCliente(perfil)} {t.dashboard.sinComision}
               </span>
@@ -657,7 +655,9 @@ function TabCliente({ perfil, reservas, favoritos, viajes, router, BRAND, copiar
             <button onClick={() => copiarLink(perfil?.codigo_referido)} style={{ minHeight: 44, fontSize: 10, color: BRAND.blue, border: `0.5px solid ${BRAND.blue}`, padding: '8px 12px', borderRadius: 4, background: '#fff', cursor: 'pointer', whiteSpace: 'nowrap' }}>{t.dashboard.copiarLink}</button>
           </div>
           <p style={{fontSize: 10, color: '#888', lineHeight: 1.5}}>{t.dashboard.referidosInfoCorta}</p>
-          <div style={{marginTop: 8, fontSize: 11, color: '#666', display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '0.5px solid #f5f3f0'}}><span>{t.dashboard.reservasSinComision}</span><span style={{fontWeight: 500, color: '#0e7a5c'}}>{getReservasSinComisionCliente(perfil)} 🎁</span></div>
+          {shouldShowClienteSinComisionCounter(getReservasSinComisionCliente(perfil)) && (
+            <div style={{marginTop: 8, fontSize: 11, color: '#666', display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '0.5px solid #f5f3f0'}}><span>{t.dashboard.reservasSinComision}</span><span style={{fontWeight: 500, color: '#0e7a5c'}}>{getReservasSinComisionCliente(perfil)} 🎁</span></div>
+          )}
         </div>
       </div>
     </div>
@@ -679,7 +679,12 @@ function TabProveedor({ perfil, userEmail, router, BRAND, highlightBookingId, t 
   const [connectLoading, setConnectLoading] = useState(false);
   const [connectError, setConnectError] = useState('');
   const [cancelaciones12m, setCancelaciones12m] = useState(null);
+  const [providerVerticals, setProviderVerticals] = useState([]);
   const weakListings = useWeakAlojamientoListings(perfil?.id);
+  const showProveedorCupos = shouldShowProveedorSinComisionCounter(
+    getReservasSinComisionProveedor(perfil),
+    providerVerticals,
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -692,6 +697,32 @@ function TabProveedor({ perfil, userEmail, router, BRAND, highlightBookingId, t 
         }
       } catch {
         /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [perfil?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!perfil?.id) {
+        setProviderVerticals([]);
+        return;
+      }
+      try {
+        const { data } = await supabase
+          .from("services")
+          .select("vertical")
+          .eq("proveedor_id", perfil.id);
+        if (!cancelled) {
+          setProviderVerticals(
+            (data || []).map((s) => s.vertical).filter(Boolean),
+          );
+        }
+      } catch {
+        if (!cancelled) setProviderVerticals([]);
       }
     })();
     return () => {
@@ -927,11 +958,13 @@ function TabProveedor({ perfil, userEmail, router, BRAND, highlightBookingId, t 
         </div>
       )}
       <div style={{ textAlign: 'center', padding: '24px 0 16px' }}>
-        <div style={{ background: '#e6f4f0', borderRadius: 8, padding: '12px 16px', marginBottom: 16 }}>
-          <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>{t.dashboard.sinComisionTitulo}</div>
-          <div style={{ fontSize: 20, fontWeight: 600, color: '#0e7a5c' }}>{getReservasSinComisionProveedor(perfil)} 🎁</div>
-          <div style={{ fontSize: 10, color: '#666', marginTop: 4 }}>{t.dashboard.sinComisionSubtitulo}</div>
-        </div>
+        {showProveedorCupos && (
+          <div style={{ background: '#e6f4f0', borderRadius: 8, padding: '12px 16px', marginBottom: 16 }}>
+            <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>{t.dashboard.sinComisionTitulo}</div>
+            <div style={{ fontSize: 20, fontWeight: 600, color: '#0e7a5c' }}>{getReservasSinComisionProveedor(perfil)} 🎁</div>
+            <div style={{ fontSize: 10, color: '#666', marginTop: 4 }}>{t.dashboard.sinComisionSubtitulo}</div>
+          </div>
+        )}
 
         {cobrosActivos ? (
           <div
@@ -1875,18 +1908,20 @@ function TabReferidos({ perfil, BRAND, copiarLink, t }) {
           <div style={{fontSize: 20, fontWeight: 500, color: BRAND.blue, letterSpacing: '.04em'}}>{perfil?.codigo_referido || '—'}</div>
         </div>
         <p style={{fontSize: 12, color: '#888', lineHeight: 1.7, marginBottom: 16}}>{t.dashboard.referidosDesc}</p>
-        <div style={{background: '#e6f4f0', borderRadius: 6, padding: 12, marginBottom: 14}}>
-          <div style={{fontSize: 11, color: '#085041', fontWeight: 500, marginBottom: 4}}>{t.dashboard.tusReservasSinComision}</div>
-          <div style={{fontSize: 28, fontWeight: 200, color: '#0e7a5c'}}>{getReservasSinComisionCliente(perfil)}</div>
-          {caducaLabel && (
-            <div style={{fontSize: 11, color: '#085041', marginTop: 8}}>
-              {t.dashboard.referidosProximaCaducidad} {caducaLabel}
+        {shouldShowClienteSinComisionCounter(getReservasSinComisionCliente(perfil)) && (
+          <div style={{background: '#e6f4f0', borderRadius: 6, padding: 12, marginBottom: 14}}>
+            <div style={{fontSize: 11, color: '#085041', fontWeight: 500, marginBottom: 4}}>{t.dashboard.tusReservasSinComision}</div>
+            <div style={{fontSize: 28, fontWeight: 200, color: '#0e7a5c'}}>{getReservasSinComisionCliente(perfil)}</div>
+            {caducaLabel && (
+              <div style={{fontSize: 11, color: '#085041', marginTop: 8}}>
+                {t.dashboard.referidosProximaCaducidad} {caducaLabel}
+              </div>
+            )}
+            <div style={{fontSize: 10, color: '#5a7a70', marginTop: 6, lineHeight: 1.5}}>
+              {t.dashboard.referidosCaducidadNota}
             </div>
-          )}
-          <div style={{fontSize: 10, color: '#5a7a70', marginTop: 6, lineHeight: 1.5}}>
-            {t.dashboard.referidosCaducidadNota}
           </div>
-        </div>
+        )}
         <button onClick={() => copiarLink(perfil?.codigo_referido)} style={{ width: '100%', minHeight: 44, background: BRAND.blue, color: '#fff', border: 'none', padding: 12, borderRadius: 5, fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>{t.dashboard.copiarLinkInvitacion}</button>
       </div>
     </div>

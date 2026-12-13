@@ -38,6 +38,10 @@ import {
 } from "@/app/lib/lugar-servicio";
 import { getUserFamiliaActiva } from "@/app/lib/familia";
 import {
+  getReservasSinComisionCliente,
+  shouldShowClienteSinComisionInCheckout,
+} from "@/app/lib/sin-comision-visibility";
+import {
   buildBundleStateSnapshot,
   clearBundleStateFromSession,
   createBundleStatePersister,
@@ -56,7 +60,6 @@ import {
   getServiceModalidadesRows,
   resolveBillingForService,
 } from "@/app/lib/pricing-reserva";
-import { orderWouldChargeClientCommission } from "@/app/lib/comisiones-vertical";
 import {
   formatReservationDatesBlockedMessage,
   getLocalTodayStr,
@@ -122,10 +125,6 @@ import {
 const stripePromise = loadStripe(
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
 );
-
-function getReservasSinComisionCliente(perfil) {
-  return Number(perfil?.reservas_sin_comision_cliente) || 0;
-}
 
 function getCancelPoliciesT(t) {
   const r = t.reservar;
@@ -3382,11 +3381,10 @@ export default function ReservarPage() {
       };
     }
 
-    const wouldChargeClient = orderWouldChargeClientCommission(
+    const clienteSinComision = shouldShowClienteSinComisionInCheckout(
       selectedServices.map((s) => s.vertical),
+      getReservasSinComisionCliente(perfilCliente),
     );
-    const clienteSinComision =
-      wouldChargeClient && getReservasSinComisionCliente(perfilCliente) > 0;
     const lines = selectedServices.map((svc) => {
       const entry = cartByServiceId[svc.id];
       const svcForPrice = entry?.service ?? svc;
@@ -3552,9 +3550,10 @@ export default function ReservarPage() {
 
   const showModalidadSelector = modalidadesActivas.length > 1;
 
-  const clienteSinComision =
-    orderWouldChargeClientCommission(selectedServices.map((s) => s.vertical)) &&
-    getReservasSinComisionCliente(perfilCliente) > 0;
+  const clienteSinComision = shouldShowClienteSinComisionInCheckout(
+    selectedServices.map((s) => s.vertical),
+    getReservasSinComisionCliente(perfilCliente),
+  );
 
   const incompletePriceLine = priceSummary.lines.find((l) => !l.ready);
 

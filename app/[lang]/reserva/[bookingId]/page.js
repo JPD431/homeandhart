@@ -21,6 +21,7 @@ import {
   shouldShowProveedorIngresoDetalle,
 } from "@/app/lib/booking-display";
 import { getIngresoProveedorFromBooking } from "@/app/lib/ingresos-proveedor";
+import { providerSinComisionAppliesToVertical } from "@/app/lib/sin-comision-visibility";
 import {
   calcularRepartoIndemnizacion,
   formatPenalizacionImporteLabel,
@@ -572,6 +573,7 @@ export default function ReservaDetallePage() {
     : null;
   const showSinComisionBadge =
     showProveedorIngreso &&
+    providerSinComisionAppliesToVertical(vertical) &&
     (booking.proveedor_sin_comision === true ||
       (pendingPago && sinComisionProveedorPerfil));
   const statusDescription =

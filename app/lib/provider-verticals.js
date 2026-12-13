@@ -37,7 +37,7 @@ export const VERTICALES_CARDS = [
     beneficios: [
       "Tú pones el precio y las normas",
       "Pagos seguros con Stripe",
-      "Sin comisión los primeros 3 meses",
+      "Las primeras reservas pueden ser sin comisión de proveedor",
     ],
   },
   {

@@ -33,4 +33,17 @@ describe("ProviderCommissionNotice", () => {
     expect(COMMISSION_BY_VERTICAL.mascotas.provider).toBe(0.05);
     expect(COMMISSION_BY_VERTICAL.ninos.provider).toBe(0);
   });
+
+  it("muestra el pie de cupos sin comisión solo si hay alojamiento o mascotas", () => {
+    const withPets = renderToStaticMarkup(
+      createElement(ProviderCommissionNotice, { verticales: ["mascotas"] }),
+    );
+    expect(withPets).toMatch(/alojamiento y mascotas|accommodation and pets/i);
+
+    const onlyNinos = renderToStaticMarkup(
+      createElement(ProviderCommissionNotice, { verticales: ["ninos"] }),
+    );
+    expect(onlyNinos).not.toMatch(/alojamiento y mascotas|accommodation and pets/i);
+    expect(onlyNinos).not.toMatch(/primeras reservas|first commission-free/i);
+  });
 });

@@ -30,6 +30,7 @@ import {
   marketingEmailLayout,
 } from "@/app/lib/email-layouts";
 import { buildProviderContactEmailFields } from "@/app/lib/service-contact";
+import { providerSinComisionPromoApplies } from "@/app/lib/sin-comision-visibility";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -214,8 +215,20 @@ function proveedorBienvenidaHtml(data) {
 
 function proveedorVerificadoHtml(data) {
   const nombre = data.nombre || "proveedor";
+  const showCuposChip = providerSinComisionPromoApplies(
+    data.verticales || [],
+  );
+  const cuposChipHtml = showCuposChip
+    ? `<p style="margin:20px 0 0;text-align:center;">
+        <span style="display:inline-block;background:#e6f4f0;color:${BRAND_GREEN};font-size:13px;font-weight:700;padding:10px 18px;border-radius:20px;">
+          En alojamiento y mascotas, tus primeras 3 reservas pueden ser SIN comisión de proveedor
+        </span>
+      </p>`
+    : "";
   return marketingEmailLayout({
-    title: sequences.proveedor_verificado.asunto,
+    title: showCuposChip
+      ? sequences.proveedor_verificado.asunto
+      : "🎉 ¡Tu perfil está activo! · Home&Heart",
     headerHtml: `<p style="margin:0;font-size:28px;">🎉</p>`,
     headerBg: `background:linear-gradient(160deg, ${BRAND_GREEN} 0%, #0a5c45 100%);`,
     bodyHtml: `
@@ -223,11 +236,7 @@ function proveedorVerificadoHtml(data) {
       <p style="margin:16px 0 0;font-size:14px;color:#444;line-height:1.7;text-align:center;">
         Hola <strong>${nombre}</strong>, tu perfil ya está <strong>activo</strong> y visible para las familias.
       </p>
-      <p style="margin:20px 0 0;text-align:center;">
-        <span style="display:inline-block;background:#e6f4f0;color:${BRAND_GREEN};font-size:13px;font-weight:700;padding:10px 18px;border-radius:20px;">
-          Tus primeras 3 reservas son SIN comisión
-        </span>
-      </p>
+      ${cuposChipHtml}
       <div style="margin:24px 0 0;padding:18px;background:${BRAND_WARM};border-radius:8px;">
         <p style="margin:0 0 10px;font-size:14px;font-weight:600;color:#1a1a1a;">Consejos para tu primera reserva</p>
         <p style="margin:6px 0;font-size:14px;color:#444;line-height:1.7;">✓ Responde rápido a los mensajes</p>
@@ -396,10 +405,38 @@ async function sendMarketingSequenceEmail(data) {
 
   const payload = { ...data, email };
 
+  if (
+    tipo === "proveedor_verificado" &&
+    !Array.isArray(payload.verticales) &&
+    userId
+  ) {
+    try {
+      const supabaseAdmin = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL,
+        process.env.SUPABASE_SERVICE_ROLE_KEY,
+      );
+      const { data: services } = await supabaseAdmin
+        .from("services")
+        .select("vertical")
+        .eq("proveedor_id", userId);
+      payload.verticales = (services || [])
+        .map((s) => s.vertical)
+        .filter(Boolean);
+    } catch {
+      payload.verticales = [];
+    }
+  }
+
+  const subject =
+    tipo === "proveedor_verificado" &&
+    !providerSinComisionPromoApplies(payload.verticales || [])
+      ? "🎉 ¡Tu perfil está activo! · Home&Heart"
+      : sequence.asunto;
+
   const result = await resend.emails.send({
     from: FROM,
     to: email,
-    subject: sequence.asunto,
+    subject,
     html: buildHtml(payload),
   });
 
@@ -3405,15 +3442,15 @@ export async function dispatchPlatformEmail(payload = {}) {
       const lang = data.lang === "en" ? "en" : "es";
       const copy = {
         es: {
-          subject: `Tu reserva sin comisión de referido caduca el ${caducaFmt || "próximamente"} · Home&Heart`,
+          subject: `Tu cupo sin comisión de referido caduca el ${caducaFmt || "próximamente"} · Home&Heart`,
           title: "Tu premio de referido caduca pronto",
-          body: `Hola, tu reserva sin comisión de referido caduca el <strong>${caducaFmt || "próximamente"}</strong>. Úsala antes de esa fecha en tu próxima reserva.`,
+          body: `Hola, tu cupo sin comisión de referido caduca el <strong>${caducaFmt || "próximamente"}</strong>. Úsalo antes de esa fecha donde haya comisión (p. ej. mascotas o niñeras como cliente; alojamiento o mascotas como proveedor).`,
           cta: "Ir al dashboard →",
         },
         en: {
-          subject: `Your referral fee-free booking expires on ${caducaFmt || "soon"} · Home&Heart`,
+          subject: `Your referral fee-free slot expires on ${caducaFmt || "soon"} · Home&Heart`,
           title: "Your referral reward expires soon",
-          body: `Hi, your referral fee-free booking expires on <strong>${caducaFmt || "soon"}</strong>. Use it before that date on your next booking.`,
+          body: `Hi, your referral fee-free slot expires on <strong>${caducaFmt || "soon"}</strong>. Use it before that date where a fee applies (e.g. pets or childcare as a client; accommodation or pets as a provider).`,
           cta: "Go to dashboard →",
         },
       };
