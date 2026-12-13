@@ -157,6 +157,24 @@ export function needsAnyProviderDeclarations(
 }
 
 /**
+ * Casilla vertical en "+ Crear anuncio": solo tras elegir vertical y si falta aceptar.
+ * No usar el default preseleccionado ni anuncios ya existentes.
+ * @param {boolean} createVerticalPicked
+ * @param {unknown} vertical
+ * @param {Iterable<string> | Set<string> | string[] | null | undefined} acceptedTypes
+ */
+export function shouldShowCreateVerticalDeclaration(
+  createVerticalPicked,
+  vertical,
+  acceptedTypes = [],
+) {
+  if (!createVerticalPicked) return false;
+  const n = normalizeProviderVertical(vertical);
+  if (!n) return false;
+  return needsVerticalProviderDeclarations([n], acceptedTypes);
+}
+
+/**
  * @param {unknown} value
  * @returns {"particular" | "profesional" | null}
  */

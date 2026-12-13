@@ -9,6 +9,7 @@ import {
   needsAnyProviderDeclarations,
   needsVerticalProviderDeclarations,
   profileNeedsProviderDeclarations,
+  shouldShowCreateVerticalDeclaration,
   validateProviderDeclarations,
 } from "@/app/lib/provider-declarations";
 
@@ -255,6 +256,25 @@ describe("vertical declaration helpers", () => {
     ).toBe(false);
     expect(
       needsAnyProviderDeclarations({}, ["alojamiento"], ["derecho_alojamiento"]),
+    ).toBe(true);
+  });
+
+  it("shouldShowCreateVerticalDeclaration solo tras elegir vertical pendiente", () => {
+    expect(
+      shouldShowCreateVerticalDeclaration(false, "alojamiento", []),
+    ).toBe(false);
+    expect(
+      shouldShowCreateVerticalDeclaration(true, "alojamiento", []),
+    ).toBe(true);
+    expect(
+      shouldShowCreateVerticalDeclaration(true, "ninos", [
+        "requisitos_legales_ninos",
+      ]),
+    ).toBe(false);
+    expect(
+      shouldShowCreateVerticalDeclaration(true, "mascotas", [
+        "derecho_alojamiento",
+      ]),
     ).toBe(true);
   });
 });
