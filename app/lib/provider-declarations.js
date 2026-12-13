@@ -14,14 +14,120 @@ export const PROVIDER_DECLARATION_TYPES = {
   responsabilidadFiscal: "responsabilidad_fiscal",
 };
 
+/** Declaraciones específicas por vertical de anuncio. */
+export const VERTICAL_DECLARATION_TYPES = {
+  alojamiento: "derecho_alojamiento",
+  ninos: "requisitos_legales_ninos",
+  mascotas: "requisitos_legales_mascotas",
+};
+
+export const VERTICAL_DECLARATION_TYPE_LIST = Object.values(
+  VERTICAL_DECLARATION_TYPES,
+);
+
 export const REQUIRED_PROVIDER_DECLARATION_KEYS = [
   "veracidad_normativa",
   "stripe_connect",
   "responsabilidad_fiscal",
 ];
 
+export const ALL_PROVIDER_DECLARATION_TYPES = [
+  ...REQUIRED_PROVIDER_DECLARATION_KEYS,
+  ...VERTICAL_DECLARATION_TYPE_LIST,
+];
+
 /**
- * ¿Falta completar el paso de declaraciones antes de publicar?
+ * @param {unknown} value
+ * @returns {"alojamiento" | "ninos" | "mascotas" | null}
+ */
+export function normalizeProviderVertical(value) {
+  if (value === "alojamiento" || value === "ninos" || value === "mascotas") {
+    return value;
+  }
+  return null;
+}
+
+/**
+ * @param {unknown} verticals
+ * @returns {Array<"alojamiento" | "ninos" | "mascotas">}
+ */
+export function normalizeProviderVerticals(verticals = []) {
+  const list = Array.isArray(verticals) ? verticals : [];
+  const out = [];
+  const seen = new Set();
+  for (const v of list) {
+    const n = normalizeProviderVertical(v);
+    if (!n || seen.has(n)) continue;
+    seen.add(n);
+    out.push(n);
+  }
+  return out;
+}
+
+/**
+ * @param {string | null | undefined} vertical
+ * @returns {string | null}
+ */
+export function verticalDeclarationType(vertical) {
+  const n = normalizeProviderVertical(vertical);
+  return n ? VERTICAL_DECLARATION_TYPES[n] : null;
+}
+
+/**
+ * Tipos de declaración vertical exigidos por las verticales dadas.
+ * @param {unknown} verticals
+ * @returns {string[]}
+ */
+export function getRequiredVerticalDeclarationTypes(verticals = []) {
+  return normalizeProviderVerticals(verticals)
+    .map((v) => VERTICAL_DECLARATION_TYPES[v])
+    .filter(Boolean);
+}
+
+/**
+ * @param {unknown} accepted
+ * @returns {Set<string>}
+ */
+export function toAcceptedDeclarationSet(accepted) {
+  if (accepted instanceof Set) return accepted;
+  if (Array.isArray(accepted)) {
+    return new Set(
+      accepted.filter((t) => typeof t === "string" && t.length > 0),
+    );
+  }
+  return new Set();
+}
+
+/**
+ * Declaraciones verticales aún no aceptadas.
+ * @param {unknown} verticals
+ * @param {Iterable<string> | Set<string> | string[] | null | undefined} acceptedTypes
+ * @returns {string[]}
+ */
+export function getMissingVerticalDeclarationTypes(
+  verticals = [],
+  acceptedTypes = [],
+) {
+  const accepted = toAcceptedDeclarationSet(acceptedTypes);
+  return getRequiredVerticalDeclarationTypes(verticals).filter(
+    (docType) => !accepted.has(docType),
+  );
+}
+
+/**
+ * ¿Falta alguna declaración de vertical para publicar/activar?
+ * @param {unknown} verticals
+ * @param {Iterable<string> | Set<string> | string[] | null | undefined} acceptedTypes
+ */
+export function needsVerticalProviderDeclarations(
+  verticals = [],
+  acceptedTypes = [],
+) {
+  return getMissingVerticalDeclarationTypes(verticals, acceptedTypes).length > 0;
+}
+
+/**
+ * ¿Falta completar el paso de declaraciones de perfil (tipo / NIF)?
  * @param {{ tipo_proveedor?: string | null, nif_cif?: string | null } | null | undefined} perfil
  */
 export function profileNeedsProviderDeclarations(perfil) {
@@ -31,6 +137,23 @@ export function profileNeedsProviderDeclarations(perfil) {
     return true;
   }
   return false;
+}
+
+/**
+ * ¿Hay que pedir declaraciones (perfil y/o verticales pendientes)?
+ * @param {{ tipo_proveedor?: string | null, nif_cif?: string | null } | null | undefined} perfil
+ * @param {unknown} verticals
+ * @param {Iterable<string> | Set<string> | string[] | null | undefined} acceptedTypes
+ */
+export function needsAnyProviderDeclarations(
+  perfil,
+  verticals = [],
+  acceptedTypes = [],
+) {
+  return (
+    profileNeedsProviderDeclarations(perfil) ||
+    needsVerticalProviderDeclarations(verticals, acceptedTypes)
+  );
 }
 
 /**
@@ -46,48 +169,102 @@ export function normalizeProviderType(value) {
 
 /**
  * @param {Record<string, unknown>} payload
+ * @param {{
+ *   requiredVerticalTypes?: string[],
+ *   skipProfileFields?: boolean,
+ * }} [opts]
  * @returns {{
  *   ok: true,
- *   tipo_proveedor: "particular" | "profesional",
+ *   tipo_proveedor: "particular" | "profesional" | null,
  *   nif_cif: string | null,
  *   nombre_comercial: string | null,
- *   consents: { veracidad_normativa: boolean, stripe_connect: boolean, responsabilidad_fiscal: boolean },
+ *   consents: Record<string, boolean>,
+ *   skipProfileFields: boolean,
  * } | { ok: false, error: string, missing: string[] }}
  */
-export function validateProviderDeclarations(payload = {}) {
+export function validateProviderDeclarations(payload = {}, opts = {}) {
   const missing = [];
-  const tipo = normalizeProviderType(payload.tipo_proveedor);
-  if (!tipo) missing.push("tipo_proveedor");
+  const skipProfileFields = opts.skipProfileFields === true;
+  const requiredVerticalTypes = (
+    Array.isArray(opts.requiredVerticalTypes)
+      ? opts.requiredVerticalTypes
+      : []
+  ).filter((t) => VERTICAL_DECLARATION_TYPE_LIST.includes(t));
 
-  const consents = {
-    veracidad_normativa: isTruthyConsent(payload.veracidad_normativa),
-    stripe_connect: isTruthyConsent(payload.stripe_connect),
-    responsabilidad_fiscal: isTruthyConsent(payload.responsabilidad_fiscal),
-  };
+  /** @type {Record<string, boolean>} */
+  const consents = {};
 
-  for (const key of REQUIRED_PROVIDER_DECLARATION_KEYS) {
-    if (!consents[key]) missing.push(key);
-  }
+  if (!skipProfileFields) {
+    const tipo = normalizeProviderType(payload.tipo_proveedor);
+    if (!tipo) missing.push("tipo_proveedor");
 
-  const nif = normalizeNifCif(payload.nif_cif);
-  if (tipo === PROVIDER_TYPES.profesional) {
-    if (!nif) {
-      missing.push("nif_cif");
-    } else if (!isValidSpanishNifCif(nif)) {
+    consents.veracidad_normativa = isTruthyConsent(payload.veracidad_normativa);
+    consents.stripe_connect = isTruthyConsent(payload.stripe_connect);
+    consents.responsabilidad_fiscal = isTruthyConsent(
+      payload.responsabilidad_fiscal,
+    );
+
+    for (const key of REQUIRED_PROVIDER_DECLARATION_KEYS) {
+      if (!consents[key]) missing.push(key);
+    }
+
+    const nif = normalizeNifCif(payload.nif_cif);
+    if (tipo === PROVIDER_TYPES.profesional) {
+      if (!nif) {
+        missing.push("nif_cif");
+      } else if (!isValidSpanishNifCif(nif)) {
+        return {
+          ok: false,
+          missing: ["nif_cif"],
+          error: "El NIF/CIF no tiene un formato válido.",
+        };
+      }
+    }
+
+    const nombreNorm = normalizeNombreComercial(payload.nombre_comercial);
+    if (!nombreNorm.ok) {
       return {
         ok: false,
-        missing: ["nif_cif"],
-        error: "El NIF/CIF no tiene un formato válido.",
+        missing: ["nombre_comercial"],
+        error: nombreNorm.error,
       };
     }
+
+    for (const docType of requiredVerticalTypes) {
+      consents[docType] = isTruthyConsent(payload[docType]);
+      if (!consents[docType]) missing.push(docType);
+    }
+
+    if (missing.length > 0) {
+      return {
+        ok: false,
+        missing,
+        error:
+          "Debes indicar el tipo de proveedor (y NIF/CIF si eres profesional) y marcar las declaraciones obligatorias.",
+      };
+    }
+
+    return {
+      ok: true,
+      tipo_proveedor: tipo,
+      nif_cif: tipo === PROVIDER_TYPES.profesional ? nif : null,
+      nombre_comercial:
+        tipo === PROVIDER_TYPES.profesional ? nombreNorm.nombre_comercial : null,
+      consents,
+      skipProfileFields: false,
+    };
   }
 
-  const nombreNorm = normalizeNombreComercial(payload.nombre_comercial);
-  if (!nombreNorm.ok) {
+  for (const docType of requiredVerticalTypes) {
+    consents[docType] = isTruthyConsent(payload[docType]);
+    if (!consents[docType]) missing.push(docType);
+  }
+
+  if (requiredVerticalTypes.length === 0) {
     return {
       ok: false,
-      missing: ["nombre_comercial"],
-      error: nombreNorm.error,
+      missing: ["required_vertical_types"],
+      error: "No hay declaraciones pendientes que guardar.",
     };
   }
 
@@ -95,25 +272,29 @@ export function validateProviderDeclarations(payload = {}) {
     return {
       ok: false,
       missing,
-      error:
-        "Debes indicar el tipo de proveedor (y NIF/CIF si eres profesional) y marcar las tres declaraciones obligatorias.",
+      error: "Debes marcar las declaraciones obligatorias de tu actividad.",
     };
   }
 
   return {
     ok: true,
-    tipo_proveedor: tipo,
-    nif_cif: tipo === PROVIDER_TYPES.profesional ? nif : null,
-    nombre_comercial:
-      tipo === PROVIDER_TYPES.profesional ? nombreNorm.nombre_comercial : null,
+    tipo_proveedor: null,
+    nif_cif: null,
+    nombre_comercial: null,
     consents,
+    skipProfileFields: true,
   };
 }
 
 /**
  * @param {string} userId
- * @param {ReturnType<typeof validateProviderDeclarations> & { ok: true }} validated
- * @param {{ ipAddress?: string | null, acceptedAt?: string, source?: string }} [opts]
+ * @param {Extract<ReturnType<typeof validateProviderDeclarations>, { ok: true }>} validated
+ * @param {{
+ *   ipAddress?: string | null,
+ *   acceptedAt?: string,
+ *   source?: string,
+ *   alreadyAccepted?: Iterable<string> | string[],
+ * }} [opts]
  */
 export function buildProviderDeclarationConsentRows(userId, validated, opts = {}) {
   const source = opts.source || "api";
@@ -123,17 +304,65 @@ export function buildProviderDeclarationConsentRows(userId, validated, opts = {}
       ? opts.ipAddress.trim().slice(0, 128)
       : null;
   const version = LEGAL_DOCS_VERSION;
+  const already = toAcceptedDeclarationSet(opts.alreadyAccepted);
 
+  /** @type {string[]} */
+  const types = [];
+  if (!validated.skipProfileFields) {
+    types.push(
+      PROVIDER_DECLARATION_TYPES.veracidadNormativa,
+      PROVIDER_DECLARATION_TYPES.stripeConnect,
+      PROVIDER_DECLARATION_TYPES.responsabilidadFiscal,
+    );
+  }
+  for (const [docType, accepted] of Object.entries(validated.consents || {})) {
+    if (
+      VERTICAL_DECLARATION_TYPE_LIST.includes(docType) &&
+      accepted === true &&
+      !types.includes(docType)
+    ) {
+      types.push(docType);
+    }
+  }
+
+  return types
+    .filter((document_type) => !already.has(document_type))
+    .map((document_type) => ({
+      user_id: userId,
+      document_type,
+      document_version: version,
+      accepted_at: acceptedAt,
+      source,
+      ip_address: ip,
+    }));
+}
+
+/**
+ * Carga document_type de declaraciones de proveedor ya aceptadas.
+ * @param {import("@supabase/supabase-js").SupabaseClient} admin
+ * @param {string} userId
+ * @returns {Promise<string[]>}
+ */
+export async function loadAcceptedProviderDeclarationTypes(admin, userId) {
+  if (!admin || !userId) return [];
+  const { data, error } = await admin
+    .from("user_consents")
+    .select("document_type")
+    .eq("user_id", userId)
+    .in("document_type", ALL_PROVIDER_DECLARATION_TYPES);
+
+  if (error) {
+    console.error(
+      "[provider-declarations] loadAcceptedProviderDeclarationTypes:",
+      error.message,
+    );
+    return [];
+  }
   return [
-    PROVIDER_DECLARATION_TYPES.veracidadNormativa,
-    PROVIDER_DECLARATION_TYPES.stripeConnect,
-    PROVIDER_DECLARATION_TYPES.responsabilidadFiscal,
-  ].map((document_type) => ({
-    user_id: userId,
-    document_type,
-    document_version: version,
-    accepted_at: acceptedAt,
-    source,
-    ip_address: ip,
-  }));
+    ...new Set(
+      (data || [])
+        .map((r) => r.document_type)
+        .filter((t) => typeof t === "string"),
+    ),
+  ];
 }

@@ -20,6 +20,32 @@ describe("ProviderDeclarationsForm (sin form anidado)", () => {
     expect(html).not.toMatch(/type="submit"/);
     expect(html).toContain('data-testid="provider-declarations"');
   });
+
+  it("muestra casillas verticales solo para verticales pendientes", () => {
+    const withVertical = renderToStaticMarkup(
+      createElement(ProviderDeclarationsForm, {
+        onCompleted: () => {},
+        verticales: ["alojamiento", "ninos"],
+        acceptedDocumentTypes: ["derecho_alojamiento"],
+        requireProfileFields: false,
+      }),
+    );
+    expect(withVertical).toContain('id="provider-requisitos_legales_ninos"');
+    expect(withVertical).not.toContain('id="provider-derecho_alojamiento"');
+    expect(withVertical).toContain(
+      "requisitos legales para cuidar de menores",
+    );
+
+    const none = renderToStaticMarkup(
+      createElement(ProviderDeclarationsForm, {
+        onCompleted: () => {},
+        verticales: ["alojamiento"],
+        acceptedDocumentTypes: ["derecho_alojamiento"],
+        requireProfileFields: false,
+      }),
+    );
+    expect(none).not.toContain('id="provider-derecho_alojamiento"');
+  });
 });
 
 describe("postProviderDeclarations", () => {

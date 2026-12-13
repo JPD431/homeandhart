@@ -126,6 +126,7 @@ import {
   proveedorPuedePublicar,
   providerMissingContactBanner,
   PROVIDER_DECLARATIONS_REQUIRED_MSG,
+  PROVIDER_VERTICAL_DECLARATION_REQUIRED_MSG,
   resolveDisponibleForSave,
   REVISION_PENDIENTE_MSG,
   servicioRevisionAprobada,
@@ -144,6 +145,8 @@ import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
 import ProviderCommissionNotice from "@/app/components/ProviderCommissionNotice";
 import ProviderDeclarationsForm from "@/app/components/ProviderDeclarationsForm";
 import {
+  getMissingVerticalDeclarationTypes,
+  needsAnyProviderDeclarations,
   normalizeProviderType,
   profileNeedsProviderDeclarations,
 } from "@/app/lib/provider-declarations";
@@ -1267,6 +1270,8 @@ function EditarPerfilContent() {
   const [showProviderDeclarations, setShowProviderDeclarations] = useState(false);
   const [pendingCreateAfterDeclarations, setPendingCreateAfterDeclarations] =
     useState(false);
+  const [acceptedDeclarationTypes, setAcceptedDeclarationTypes] = useState([]);
+  const [declarationsVerticales, setDeclarationsVerticales] = useState([]);
   const [togglingDisponibleId, setTogglingDisponibleId] = useState(null);
   const [newVertical, setNewVertical] = useState("alojamiento");
   const [newServiceDetails, setNewServiceDetails] = useState(emptyServiceDetails());
@@ -1320,6 +1325,18 @@ function EditarPerfilContent() {
 
           if (profileError) throw profileError;
           if (cancelled) return;
+
+          try {
+            const declRes = await fetch("/api/auth/provider-declarations", {
+              credentials: "same-origin",
+            });
+            const declData = await declRes.json().catch(() => ({}));
+            if (!cancelled && declRes.ok && Array.isArray(declData.accepted)) {
+              setAcceptedDeclarationTypes(declData.accepted);
+            }
+          } catch {
+            /* no bloquear carga del perfil */
+          }
 
           if (perfilData) {
             setNombre(perfilData.nombre || "");
@@ -1512,14 +1529,28 @@ function EditarPerfilContent() {
   }
 
   function openCreateAnuncio() {
-    if (profileNeedsProviderDeclarations(perfil)) {
+    const verticalForCreate = "alojamiento";
+    const verticalesGate = [
+      ...new Set([
+        ...services.map((s) => s.vertical).filter(Boolean),
+        verticalForCreate,
+      ]),
+    ];
+    if (
+      needsAnyProviderDeclarations(
+        perfil,
+        verticalesGate,
+        acceptedDeclarationTypes,
+      )
+    ) {
+      setDeclarationsVerticales(verticalesGate);
       setPendingCreateAfterDeclarations(true);
       setShowProviderDeclarations(true);
       router.replace(buildEditarPerfilTabHref("servicios"), { scroll: false });
       return;
     }
     setEditingId(null);
-    setNewVertical("alojamiento");
+    setNewVertical(verticalForCreate);
     setNewServiceDetails({
       ...emptyServiceDetails(),
       tipo_proveedor: defaultTipoForNewService(),
@@ -1530,13 +1561,22 @@ function EditarPerfilContent() {
   }
 
   function handleProviderDeclarationsCompleted(result) {
+    if (Array.isArray(result.accepted)) {
+      setAcceptedDeclarationTypes(result.accepted);
+    }
     setPerfil((prev) =>
       prev
         ? {
             ...prev,
-            tipo_proveedor: result.tipo_proveedor,
-            nombre_comercial: result.nombre_comercial ?? null,
-            nif_cif: result.nif_cif,
+            ...(result.tipo_proveedor
+              ? { tipo_proveedor: result.tipo_proveedor }
+              : {}),
+            ...(result.nombre_comercial != null
+              ? { nombre_comercial: result.nombre_comercial }
+              : {}),
+            ...(result.nif_cif !== undefined
+              ? { nif_cif: result.nif_cif }
+              : {}),
           }
         : prev,
     );
@@ -1545,6 +1585,7 @@ function EditarPerfilContent() {
     }
     setShowProviderDeclarations(false);
     setAwaitingNifForService(false);
+    setDeclarationsVerticales([]);
     setActiveTab("servicios");
     router.replace(buildEditarPerfilTabHref("servicios"), { scroll: false });
     if (pendingCreateAfterDeclarations) {
@@ -1553,20 +1594,31 @@ function EditarPerfilContent() {
       setNewVertical("alojamiento");
       setNewServiceDetails({
         ...emptyServiceDetails(),
-        tipo_proveedor: normalizeProviderType(result.tipo_proveedor) || "particular",
+        tipo_proveedor:
+          normalizeProviderType(result.tipo_proveedor) ||
+          defaultTipoForNewService(),
       });
       setAddingService(true);
     }
   }
 
   function handleServiceNifDeclarationsCompleted(result) {
+    if (Array.isArray(result.accepted)) {
+      setAcceptedDeclarationTypes(result.accepted);
+    }
     setPerfil((prev) =>
       prev
         ? {
             ...prev,
-            tipo_proveedor: result.tipo_proveedor,
-            nombre_comercial: result.nombre_comercial ?? null,
-            nif_cif: result.nif_cif,
+            ...(result.tipo_proveedor
+              ? { tipo_proveedor: result.tipo_proveedor }
+              : {}),
+            ...(result.nombre_comercial != null
+              ? { nombre_comercial: result.nombre_comercial }
+              : {}),
+            ...(result.nif_cif !== undefined
+              ? { nif_cif: result.nif_cif }
+              : {}),
           }
         : prev,
     );
@@ -1606,14 +1658,29 @@ function EditarPerfilContent() {
           }
         : {},
       providerDocuments,
+      acceptedDeclarationTypes,
       services: services.map((s) => ({
         vertical: s.vertical,
         nru: s.details?.nru,
         details: s.details,
       })),
     }),
-    [perfil, providerDocuments, services, userEmail],
+    [perfil, providerDocuments, services, userEmail, acceptedDeclarationTypes],
   );
+
+  const declarationsRequireProfileFields =
+    profileNeedsProviderDeclarations(perfil);
+  const declarationsFormVerticales =
+    declarationsVerticales.length > 0
+      ? declarationsVerticales
+      : [
+          ...new Set(
+            [
+              ...services.map((s) => s.vertical),
+              addingService ? newVertical : null,
+            ].filter(Boolean),
+          ),
+        ];
 
   const documentosMissingForReminder = useMemo(() => {
     if (!documentosReminderVertical) return [];
@@ -1646,6 +1713,21 @@ function EditarPerfilContent() {
     if (nextDisponible) {
       if (profileNeedsProviderDeclarations(perfil)) {
         setErrorMessage(PROVIDER_DECLARATIONS_REQUIRED_MSG);
+        setDeclarationsVerticales(
+          [...new Set(services.map((s) => s.vertical).filter(Boolean))],
+        );
+        setShowProviderDeclarations(true);
+        setPendingCreateAfterDeclarations(false);
+        return;
+      }
+      if (
+        getMissingVerticalDeclarationTypes(
+          [target.vertical],
+          acceptedDeclarationTypes,
+        ).length > 0
+      ) {
+        setErrorMessage(PROVIDER_VERTICAL_DECLARATION_REQUIRED_MSG);
+        setDeclarationsVerticales([target.vertical]);
         setShowProviderDeclarations(true);
         setPendingCreateAfterDeclarations(false);
         return;
@@ -1747,6 +1829,9 @@ function EditarPerfilContent() {
             </h3>
             <ProviderDeclarationsForm
               onCompleted={handleProviderDeclarationsCompleted}
+              verticales={declarationsFormVerticales}
+              acceptedDocumentTypes={acceptedDeclarationTypes}
+              requireProfileFields={declarationsRequireProfileFields}
             />
             <button
               type="button"
@@ -1755,6 +1840,7 @@ function EditarPerfilContent() {
               onClick={() => {
                 setShowProviderDeclarations(false);
                 setPendingCreateAfterDeclarations(false);
+                setDeclarationsVerticales([]);
               }}
             >
               {t.providerDeclarations.cancelar}
@@ -1931,6 +2017,9 @@ function EditarPerfilContent() {
                         </p>
                         <ProviderDeclarationsForm
                           onCompleted={handleServiceNifDeclarationsCompleted}
+                          verticales={[service.vertical]}
+                          acceptedDocumentTypes={acceptedDeclarationTypes}
+                          requireProfileFields
                         />
                       </div>
                     ) : null}
@@ -2005,6 +2094,16 @@ function EditarPerfilContent() {
                           }
                         : {}),
                     });
+                    if (
+                      getMissingVerticalDeclarationTypes(
+                        [v.id],
+                        acceptedDeclarationTypes,
+                      ).length > 0
+                    ) {
+                      setDeclarationsVerticales([v.id]);
+                      setShowProviderDeclarations(true);
+                      setErrorMessage(PROVIDER_VERTICAL_DECLARATION_REQUIRED_MSG);
+                    }
                   }}
                   className="rounded-full border px-4 py-2 text-sm font-medium"
                   style={{
@@ -2030,6 +2129,9 @@ function EditarPerfilContent() {
                 </p>
                 <ProviderDeclarationsForm
                   onCompleted={handleServiceNifDeclarationsCompleted}
+                  verticales={[newVertical]}
+                  acceptedDocumentTypes={acceptedDeclarationTypes}
+                  requireProfileFields
                 />
               </div>
             ) : null}
@@ -2182,6 +2284,26 @@ function EditarPerfilContent() {
           t.editarPerfil.nifParaProfesional ||
             "Para ofrecer este servicio como profesional necesitamos tu NIF/CIF.",
         );
+        setSubmitting(false);
+        return;
+      }
+
+      const verticalesToSave = [
+        ...new Set(
+          [
+            ...services.map((s) => s.vertical),
+            addingService ? newVertical : null,
+          ].filter(Boolean),
+        ),
+      ];
+      const missingVerticalDecls = getMissingVerticalDeclarationTypes(
+        verticalesToSave,
+        acceptedDeclarationTypes,
+      );
+      if (missingVerticalDecls.length > 0) {
+        setDeclarationsVerticales(verticalesToSave);
+        setShowProviderDeclarations(true);
+        setErrorMessage(PROVIDER_VERTICAL_DECLARATION_REQUIRED_MSG);
         setSubmitting(false);
         return;
       }

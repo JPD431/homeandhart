@@ -104,6 +104,12 @@ export async function PATCH(request, { params }) {
 
     const contact = await loadServiceContactAdmin(serviceId, supabaseAdmin);
 
+    const { loadAcceptedProviderDeclarationTypes } = await import(
+      "@/app/lib/provider-declarations"
+    );
+    const acceptedDeclarationTypes =
+      await loadAcceptedProviderDeclarationTypes(supabaseAdmin, user.id);
+
     const documentContext = {
       accountEmail: user.email || null,
       profile: {
@@ -112,6 +118,7 @@ export async function PATCH(request, { params }) {
         doc_antecedentes_sexuales_url: perfil.doc_antecedentes_sexuales_url,
       },
       providerDocuments: docsRows ?? [],
+      acceptedDeclarationTypes,
       services: [
         {
           vertical: owned.vertical,
