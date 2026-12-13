@@ -1276,6 +1276,7 @@ export const translations = {
       contactar: "Contactar",
       verPerfil: "Ver perfil completo →",
       reservar: "Reservar",
+      nruNumeroRegistro: (nru) => `Nº de registro: ${nru}`,
       reservaDisponiblePublicar:
         "La reserva estará disponible cuando publiques el anuncio.",
       tambienFechas: "También puedes elegir fechas en la página de reserva",
@@ -3068,6 +3069,7 @@ export const translations = {
       contactar: "Contact",
       verPerfil: "View full profile →",
       reservar: "Book",
+      nruNumeroRegistro: (nru) => `Registration no.: ${nru}`,
       reservaDisponiblePublicar:
         "Booking will be available once you publish the listing.",
       tambienFechas: "You can also choose dates on the booking page",

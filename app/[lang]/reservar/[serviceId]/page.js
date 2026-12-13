@@ -94,6 +94,7 @@ import {
   checkoutConsentsReady,
 } from "@/app/lib/checkout-consents";
 import { resolveServiceTipoProveedor } from "@/app/lib/provider-display";
+import { shouldShowNruVerifiedBadge } from "@/app/lib/nru";
 import {
   formatFechaDisplay,
   formatFechasYHorasDisplay,
@@ -336,7 +337,9 @@ const RESERVAR_SERVICE_COLUMNS = `
   capacidad_maxima,
   huespedes_incluidos,
   precio_huesped_extra,
-  tipo_proveedor
+  tipo_proveedor,
+  nru,
+  nru_estado
 `;
 
 const RESERVAR_SERVICE_SELECT = `
@@ -1397,10 +1400,10 @@ function hasPetFriendly(service) {
   return /pet[-_\s]?friendly/i.test(desc);
 }
 
-function getServiceDisplayTags(service) {
+function getServiceDisplayTags(service, nruTagLabel = "NRU ✓") {
   const tags = [];
-  if (service.vertical === "alojamiento") {
-    tags.push({ text: "NRU ✓", light: "#e8f0fb", color: "#163a6b" });
+  if (shouldShowNruVerifiedBadge(service)) {
+    tags.push({ text: nruTagLabel, light: "#e8f0fb", color: "#163a6b" });
   }
   if (
     service.vertical === "alojamiento" &&
@@ -4518,7 +4521,8 @@ export default function ReservarPage() {
     service.ciudad || profile.location_zone || profile.ciudad || "España";
   const fullProviderName =
     formatShortName(profile.nombre, profile.apellido) || "Proveedor";
-  const serviceTags = getServiceDisplayTags(service);
+  const nruTagLabel = t?.proveedor?.nruTag ?? t?.reservar?.nruTag ?? "NRU ✓";
+  const serviceTags = getServiceDisplayTags(service, nruTagLabel);
   const freeCancelDeadline = getFreeCancelDeadline(
     serviceStartAt,
     service.cancellation_policy,
@@ -5541,7 +5545,10 @@ export default function ReservarPage() {
                           comp.profiles_public?.nombre,
                           comp.profiles_public?.apellido,
                         );
-                        const compTags = getServiceDisplayTags(comp);
+                        const compTags = getServiceDisplayTags(
+                          comp,
+                          t?.proveedor?.nruTag ?? t?.reservar?.nruTag ?? "NRU ✓",
+                        );
                         return (
                           <li
                             key={comp.id}

@@ -64,6 +64,7 @@ export const SERVICE_PUBLIC_COLUMNS = `
   anos_experiencia,
   revision_estado,
   nru,
+  nru_estado,
   tipo_proveedor
 `.replace(/\s+/g, " ").trim();
 
