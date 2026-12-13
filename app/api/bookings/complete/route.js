@@ -45,6 +45,7 @@ import {
   releaseReservaSinComision,
 } from "@/app/lib/sin-comision-claim";
 import { sinComisionClienteIdempotencyKey } from "@/app/lib/devolver-sin-comision-cancel";
+import { consumeReferidoCupoFifo } from "@/app/lib/referido-cupos";
 import { CANCELABLE_PI_STATUSES } from "@/app/lib/stripe-reembolso";
 import {
   COMPLETE_INSERT_SELECT,
@@ -1909,6 +1910,20 @@ async function completePerServicePayments(userId, body, request) {
     serviceMap,
   );
 
+  if (clienteSinComision && sinComisionIdempotencyKey && insertedBookings?.[0]?.id) {
+    try {
+      await consumeReferidoCupoFifo(supabaseAdmin, userId, "cliente", {
+        bookingId: insertedBookings[0].id,
+        claimKey: sinComisionIdempotencyKey,
+      });
+    } catch (cupoErr) {
+      console.error(
+        "[bookings/complete] Error enlazando booking a cupo referido:",
+        cupoErr?.message ?? cupoErr,
+      );
+    }
+  }
+
   const insertedBookingIds = insertedBookings.map((b) => b.id);
   const rollbackPaymentIntentIds = [
     ...new Set(
@@ -2475,6 +2490,20 @@ export async function POST(request) {
       contextByServiceId,
       serviceMap,
     );
+
+    if (clienteSinComision && sinComisionIdempotencyKey && insertedBookings?.[0]?.id) {
+      try {
+        await consumeReferidoCupoFifo(supabaseAdmin, userId, "cliente", {
+          bookingId: insertedBookings[0].id,
+          claimKey: sinComisionIdempotencyKey,
+        });
+      } catch (cupoErr) {
+        console.error(
+          "[bookings/complete] Error enlazando booking a cupo referido:",
+          cupoErr?.message ?? cupoErr,
+        );
+      }
+    }
 
     const insertedBookingIds = insertedBookings.map((b) => b.id);
 

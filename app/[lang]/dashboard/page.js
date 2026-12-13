@@ -1834,6 +1834,38 @@ function TabFamilia({ perfil, router, BRAND, t }) {
 }
 
 function TabReferidos({ perfil, BRAND, copiarLink, t }) {
+  const [proximaCaducidad, setProximaCaducidad] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/referidos/proxima-caducidad");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) setProximaCaducidad(data?.caduca_at || null);
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [perfil?.id]);
+
+  const caducaLabel = (() => {
+    if (!proximaCaducidad) return null;
+    try {
+      const d = new Date(proximaCaducidad);
+      const dd = String(d.getUTCDate()).padStart(2, "0");
+      const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const yyyy = d.getUTCFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    } catch {
+      return null;
+    }
+  })();
+
   return (
     <div style={{maxWidth: 480, margin: '0 auto', padding: '20px 0'}}>
       <div style={{background: '#fff', borderRadius: 10, border: `0.5px solid #e8e4de`, padding: 24}}>
@@ -1846,6 +1878,14 @@ function TabReferidos({ perfil, BRAND, copiarLink, t }) {
         <div style={{background: '#e6f4f0', borderRadius: 6, padding: 12, marginBottom: 14}}>
           <div style={{fontSize: 11, color: '#085041', fontWeight: 500, marginBottom: 4}}>{t.dashboard.tusReservasSinComision}</div>
           <div style={{fontSize: 28, fontWeight: 200, color: '#0e7a5c'}}>{getReservasSinComisionCliente(perfil)}</div>
+          {caducaLabel && (
+            <div style={{fontSize: 11, color: '#085041', marginTop: 8}}>
+              {t.dashboard.referidosProximaCaducidad} {caducaLabel}
+            </div>
+          )}
+          <div style={{fontSize: 10, color: '#5a7a70', marginTop: 6, lineHeight: 1.5}}>
+            {t.dashboard.referidosCaducidadNota}
+          </div>
         </div>
         <button onClick={() => copiarLink(perfil?.codigo_referido)} style={{ width: '100%', minHeight: 44, background: BRAND.blue, color: '#fff', border: 'none', padding: 12, borderRadius: 5, fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>{t.dashboard.copiarLinkInvitacion}</button>
       </div>

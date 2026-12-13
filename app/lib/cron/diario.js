@@ -6,6 +6,7 @@ import { runExpirarPendientes } from "@/app/lib/cron/expirar-pendientes";
 import { runCancelHoldsHuerfanos } from "@/app/lib/cron/holds-huerfanos";
 import { runReembolsosPendientesCron } from "@/app/lib/cron/reembolsos-pendientes";
 import { runReferidosPremiosCron } from "@/app/lib/cron/referidos-premios";
+import { runReferidosCuposCaducidadCron } from "@/app/lib/cron/referidos-cupos-caducidad";
 
 async function runTask(name, fn) {
   try {
@@ -52,6 +53,10 @@ export async function runCronDiario() {
     "referidos-premios",
     runReferidosPremiosCron,
   );
+  const referidos_cupos_caducidad = await runTask(
+    "referidos-cupos-caducidad",
+    runReferidosCuposCaducidadCron,
+  );
 
   const tasks = {
     actualizar_estados,
@@ -62,6 +67,7 @@ export async function runCronDiario() {
     cert_sexuales_caducidad,
     reembolsos_pendientes,
     referidos_premios,
+    referidos_cupos_caducidad,
   };
 
   const allOk = Object.values(tasks).every((t) => taskSucceeded(t));
@@ -93,6 +99,7 @@ export function buildCronSummary(tasks) {
   const cs = tasks.cert_sexuales_caducidad;
   const rp = tasks.reembolsos_pendientes;
   const refp = tasks.referidos_premios;
+  const refc = tasks.referidos_cupos_caducidad;
 
   if (ae?.status === "ok" && ae.result) {
     const { iniciadas = 0, completadas = 0, liberadas = 0 } = ae.result;
@@ -214,6 +221,26 @@ export function buildCronSummary(tasks) {
     }
   } else if (refp?.status === "error") {
     parts.push(`referidos-premios: error (${refp.error})`);
+  }
+
+  if (refc?.status === "ok" && refc.result) {
+    const {
+      scanned_expire = 0,
+      expired = 0,
+      scanned_aviso = 0,
+      avisos = 0,
+      errors = [],
+    } = refc.result;
+    parts.push(
+      `referidos-cupos: ${expired}/${scanned_expire} caducados, ${avisos}/${scanned_aviso} avisos 30d`,
+    );
+    if (Array.isArray(errors) && errors.length > 0) {
+      parts.push(
+        `${errors.length} error${errors.length === 1 ? "" : "es"} referidos-cupos: ${errors.slice(0, 3).join("; ")}`,
+      );
+    }
+  } else if (refc?.status === "error") {
+    parts.push(`referidos-cupos-caducidad: error (${refc.error})`);
   }
 
   return parts.length > 0

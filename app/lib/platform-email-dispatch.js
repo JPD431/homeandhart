@@ -3387,6 +3387,63 @@ export async function dispatchPlatformEmail(payload = {}) {
       return { ok: true, status: 200, data: { success: true } };
     }
 
+    if (tipo === "referido_cupo_aviso30") {
+      const userId = data.user_id || data.referidor_id;
+      if (isExcludedFromUserEmailSequences(userId)) {
+        return { ok: true, status: 200, data: { skipped: true } };
+      }
+      const email =
+        data.email || (userId ? await resolverEmailUsuario(userId) : null);
+      if (!email) {
+        return {
+          ok: false,
+          status: 400,
+          error: "No se encontró el email del destinatario",
+        };
+      }
+      const caducaFmt = String(data.caduca_fmt || "").replace(/</g, "&lt;");
+      const lang = data.lang === "en" ? "en" : "es";
+      const copy = {
+        es: {
+          subject: `Tu reserva sin comisión de referido caduca el ${caducaFmt || "próximamente"} · Home&Heart`,
+          title: "Tu premio de referido caduca pronto",
+          body: `Hola, tu reserva sin comisión de referido caduca el <strong>${caducaFmt || "próximamente"}</strong>. Úsala antes de esa fecha en tu próxima reserva.`,
+          cta: "Ir al dashboard →",
+        },
+        en: {
+          subject: `Your referral fee-free booking expires on ${caducaFmt || "soon"} · Home&Heart`,
+          title: "Your referral reward expires soon",
+          body: `Hi, your referral fee-free booking expires on <strong>${caducaFmt || "soon"}</strong>. Use it before that date on your next booking.`,
+          cta: "Go to dashboard →",
+        },
+      };
+      const t = copy[lang];
+      const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
+      const result = await resend.emails.send({
+        from: FROM,
+        to: email,
+        subject: t.subject,
+        html: emailLayout({
+          title: t.title,
+          bodyHtml: `
+            <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">${t.title}</h1>
+            <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#444;">
+              ${t.body}
+            </p>
+            <p style="margin:0;text-align:center;">
+              <a href="${baseUrl}/dashboard?tab=referidos" style="display:inline-block;background-color:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:15px;font-weight:600;">
+                ${t.cta}
+              </a>
+            </p>
+          `,
+        }),
+      });
+      if (result.error) {
+        return { ok: false, status: 400, error: result.error.message };
+      }
+      return { ok: true, status: 200, data: { success: true } };
+    }
+
     if (tipo === "soporte_referido_retenido") {
       const { resolveSupportNotificationEmail } = await import(
         "@/app/lib/cert-sexuales-caducidad"

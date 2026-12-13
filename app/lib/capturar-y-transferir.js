@@ -490,6 +490,7 @@ export async function capturarYTransferirPago(
             plan.proveedorId,
             "proveedor",
             plan.sinComisionClaimKey,
+            { bookingId: claimedIds[0] || null },
           );
           sinComisionClaimed = true;
         }

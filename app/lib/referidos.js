@@ -53,6 +53,7 @@ import {
   decideReferidoAntifraud,
   notifySoporteReferidoRetenido,
 } from "@/app/lib/referidos-antifraude";
+import { grantReferidoCupo } from "@/app/lib/referido-cupos";
 
 async function referidorEnMismaFamilia(supabaseAdmin, familiaId, referidorId) {
   if (!familiaId || !referidorId) return false;
@@ -230,30 +231,27 @@ export async function applyPremioReferidor(
     return { rewarded: false, reason: "referidor_missing" };
   }
 
-  const updatePayload = {
-    referidos_count: (Number(referidor.referidos_count) || 0) + 1,
-  };
+  const tipoCupo = referidor.role === "proveedor" ? "proveedor" : "cliente";
 
-  if (referidor.role === "proveedor") {
-    updatePayload.reservas_sin_comision_proveedor =
-      (Number(referidor.reservas_sin_comision_proveedor) || 0) + 1;
-  } else {
-    updatePayload.reservas_sin_comision_cliente =
-      (Number(referidor.reservas_sin_comision_cliente) || 0) + 1;
-  }
-
-  const { error: rewardError } = await supabaseAdmin
-    .from("profiles")
-    .update(updatePayload)
-    .eq("id", referidor.id);
-
-  if (rewardError) {
+  let cupoId;
+  try {
+    cupoId = await grantReferidoCupo(supabaseAdmin, {
+      referidorId: referidor.id,
+      tipo: tipoCupo,
+      logId: null,
+    });
+  } catch (grantErr) {
     console.error(
-      "[referidos] Error actualizando contadores del referidor:",
+      "[referidos] Error concediendo cupo ledger:",
       referidor.id,
-      rewardError,
+      grantErr?.message ?? grantErr,
     );
-    return { rewarded: false, reason: "reward_error" };
+    await supabaseAdmin
+      .from("profiles")
+      .update({ referido_premiado: false })
+      .eq("id", referidoUserId)
+      .eq("referido_premiado", true);
+    return { rewarded: false, reason: "cupo_grant_error" };
   }
 
   const logId = await logPremioReferido(supabaseAdmin, {
@@ -265,7 +263,35 @@ export async function applyPremioReferidor(
     senales: senales && senales.length ? senales : null,
   });
 
-  return { rewarded: true, referidorId: referidor.id, logId };
+  if (cupoId && logId) {
+    await supabaseAdmin
+      .from("referido_cupos")
+      .update({ log_id: logId })
+      .eq("id", cupoId);
+  }
+
+  const { error: countError } = await supabaseAdmin
+    .from("profiles")
+    .update({
+      referidos_count: (Number(referidor.referidos_count) || 0) + 1,
+    })
+    .eq("id", referidor.id);
+
+  if (countError) {
+    console.error(
+      "[referidos] Error actualizando referidos_count:",
+      referidor.id,
+      countError,
+    );
+  }
+
+  return {
+    rewarded: true,
+    referidorId: referidor.id,
+    logId,
+    cupoId,
+    tipoCupo,
+  };
 }
 
 /**

@@ -85,6 +85,7 @@ function makeSupabase({
     referidor: { ...referidor },
     booking: { ...booking },
     logs: [],
+    cupos: [],
     concedidos12m,
     retenidoPendiente,
     logById: logById ? { ...logById } : null,
@@ -146,7 +147,47 @@ function makeSupabase({
 
   return {
     state,
+    async rpc(name, args = {}) {
+      if (name === "grant_referido_cupo") {
+        const tipo = args.p_tipo;
+        if (tipo === "proveedor") {
+          state.referidor.reservas_sin_comision_proveedor =
+            (Number(state.referidor.reservas_sin_comision_proveedor) || 0) + 1;
+        } else {
+          state.referidor.reservas_sin_comision_cliente =
+            (Number(state.referidor.reservas_sin_comision_cliente) || 0) + 1;
+        }
+        const id = `cupo-${state.cupos.length + 1}`;
+        const concedido = new Date(args.p_concedido_at || Date.now());
+        const caduca = new Date(concedido);
+        caduca.setUTCMonth(caduca.getUTCMonth() + 6);
+        state.cupos.push({
+          id,
+          referidor_id: args.p_referidor_id,
+          log_id: args.p_log_id,
+          tipo,
+          concedido_at: concedido.toISOString(),
+          caduca_at: caduca.toISOString(),
+          estado: "disponible",
+        });
+        return { data: id, error: null };
+      }
+      return { data: null, error: null };
+    },
     from(table) {
+      if (table === "referido_cupos") {
+        return {
+          update(patch) {
+            return {
+              eq(col, val) {
+                const row = state.cupos.find((c) => c[col] === val || c.id === val);
+                if (row) Object.assign(row, patch);
+                return Promise.resolve({ error: null });
+              },
+            };
+          },
+        };
+      }
       if (table === "profiles") {
         return {
           select() {
