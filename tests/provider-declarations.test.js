@@ -2,8 +2,14 @@ import { describe, expect, it } from "vitest";
 import { LEGAL_DOCS_VERSION } from "@/app/lib/legal-versions";
 import { getNifCifInlineError, isValidSpanishNifCif } from "@/app/lib/nif-cif";
 import {
+  VERTICAL_DECLARATION_TYPES,
   buildProviderDeclarationConsentRows,
+  getMissingVerticalDeclarationTypes,
+  getRequiredVerticalDeclarationTypes,
+  needsAnyProviderDeclarations,
+  needsVerticalProviderDeclarations,
   profileNeedsProviderDeclarations,
+  shouldShowCreateVerticalDeclaration,
   validateProviderDeclarations,
 } from "@/app/lib/provider-declarations";
 
@@ -64,6 +70,7 @@ describe("validateProviderDeclarations", () => {
       nif_cif: null,
       nombre_comercial: null,
       consents: ALL,
+      skipProfileFields: false,
     });
   });
 
@@ -87,8 +94,64 @@ describe("validateProviderDeclarations", () => {
       nif_cif: "12345678Z",
       nombre_comercial: null,
       consents: ALL,
+      skipProfileFields: false,
     });
     expect(isValidSpanishNifCif("B12345674")).toBe(true);
+  });
+
+  it("exige declaraciones verticales pendientes", () => {
+    const r = validateProviderDeclarations(
+      {
+        tipo_proveedor: "particular",
+        ...ALL,
+      },
+      {
+        requiredVerticalTypes: [VERTICAL_DECLARATION_TYPES.alojamiento],
+      },
+    );
+    expect(r.ok).toBe(false);
+    expect(r.missing).toContain("derecho_alojamiento");
+
+    const ok = validateProviderDeclarations(
+      {
+        tipo_proveedor: "particular",
+        ...ALL,
+        derecho_alojamiento: true,
+      },
+      {
+        requiredVerticalTypes: [VERTICAL_DECLARATION_TYPES.alojamiento],
+      },
+    );
+    expect(ok.ok).toBe(true);
+    expect(ok.consents.derecho_alojamiento).toBe(true);
+  });
+
+  it("solo verticales con skipProfileFields", () => {
+    const fail = validateProviderDeclarations(
+      {},
+      {
+        skipProfileFields: true,
+        requiredVerticalTypes: [VERTICAL_DECLARATION_TYPES.ninos],
+      },
+    );
+    expect(fail.ok).toBe(false);
+    expect(fail.missing).toEqual(["requisitos_legales_ninos"]);
+
+    const ok = validateProviderDeclarations(
+      { requisitos_legales_ninos: true },
+      {
+        skipProfileFields: true,
+        requiredVerticalTypes: [VERTICAL_DECLARATION_TYPES.ninos],
+      },
+    );
+    expect(ok).toEqual({
+      ok: true,
+      tipo_proveedor: null,
+      nif_cif: null,
+      nombre_comercial: null,
+      consents: { requisitos_legales_ninos: true },
+      skipProfileFields: true,
+    });
   });
 
   it("nombre comercial opcional: vacío o con valor", () => {
@@ -159,6 +222,63 @@ describe("getNifCifInlineError", () => {
   });
 });
 
+describe("vertical declaration helpers", () => {
+  it("mapea verticales a document_type", () => {
+    expect(getRequiredVerticalDeclarationTypes(["alojamiento", "ninos"])).toEqual(
+      ["derecho_alojamiento", "requisitos_legales_ninos"],
+    );
+    expect(
+      getMissingVerticalDeclarationTypes(
+        ["alojamiento", "mascotas"],
+        ["derecho_alojamiento"],
+      ),
+    ).toEqual(["requisitos_legales_mascotas"]);
+    expect(
+      needsVerticalProviderDeclarations(["ninos"], ["requisitos_legales_ninos"]),
+    ).toBe(false);
+    expect(needsVerticalProviderDeclarations(["ninos"], [])).toBe(true);
+  });
+
+  it("needsAnyProviderDeclarations combina perfil y verticales", () => {
+    expect(
+      needsAnyProviderDeclarations(
+        { tipo_proveedor: "particular" },
+        ["alojamiento"],
+        [],
+      ),
+    ).toBe(true);
+    expect(
+      needsAnyProviderDeclarations(
+        { tipo_proveedor: "particular" },
+        ["alojamiento"],
+        ["derecho_alojamiento"],
+      ),
+    ).toBe(false);
+    expect(
+      needsAnyProviderDeclarations({}, ["alojamiento"], ["derecho_alojamiento"]),
+    ).toBe(true);
+  });
+
+  it("shouldShowCreateVerticalDeclaration solo tras elegir vertical pendiente", () => {
+    expect(
+      shouldShowCreateVerticalDeclaration(false, "alojamiento", []),
+    ).toBe(false);
+    expect(
+      shouldShowCreateVerticalDeclaration(true, "alojamiento", []),
+    ).toBe(true);
+    expect(
+      shouldShowCreateVerticalDeclaration(true, "ninos", [
+        "requisitos_legales_ninos",
+      ]),
+    ).toBe(false);
+    expect(
+      shouldShowCreateVerticalDeclaration(true, "mascotas", [
+        "derecho_alojamiento",
+      ]),
+    ).toBe(true);
+  });
+});
+
 describe("buildProviderDeclarationConsentRows", () => {
   it("crea 3 filas con source api e IP", () => {
     const validated = validateProviderDeclarations({
@@ -180,5 +300,49 @@ describe("buildProviderDeclarationConsentRows", () => {
     expect(rows.every((r) => r.document_version === LEGAL_DOCS_VERSION)).toBe(
       true,
     );
+  });
+
+  it("añade filas verticales y omite las ya aceptadas", () => {
+    const validated = validateProviderDeclarations(
+      {
+        tipo_proveedor: "particular",
+        ...ALL,
+        derecho_alojamiento: true,
+        requisitos_legales_mascotas: true,
+      },
+      {
+        requiredVerticalTypes: [
+          VERTICAL_DECLARATION_TYPES.alojamiento,
+          VERTICAL_DECLARATION_TYPES.mascotas,
+        ],
+      },
+    );
+    const rows = buildProviderDeclarationConsentRows("u1", validated, {
+      source: "api",
+      ipAddress: "198.51.100.2",
+      alreadyAccepted: ["veracidad_normativa", "derecho_alojamiento"],
+    });
+    expect(rows.map((r) => r.document_type)).toEqual([
+      "stripe_connect",
+      "responsabilidad_fiscal",
+      "requisitos_legales_mascotas",
+    ]);
+    expect(rows.every((r) => r.ip_address === "198.51.100.2")).toBe(true);
+  });
+
+  it("solo verticales cuando skipProfileFields", () => {
+    const validated = validateProviderDeclarations(
+      { requisitos_legales_ninos: true },
+      {
+        skipProfileFields: true,
+        requiredVerticalTypes: [VERTICAL_DECLARATION_TYPES.ninos],
+      },
+    );
+    const rows = buildProviderDeclarationConsentRows("u1", validated, {
+      source: "api",
+      ipAddress: "192.0.2.10",
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].document_type).toBe("requisitos_legales_ninos");
   });
 });

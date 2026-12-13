@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { BRAND } from "@/app/components/brand";
 import { getNifCifInlineError, isValidSpanishNifCif } from "@/app/lib/nif-cif";
-import { validateProviderDeclarations } from "@/app/lib/provider-declarations";
+import {
+  VERTICAL_DECLARATION_TYPES,
+  getMissingVerticalDeclarationTypes,
+  normalizeProviderVerticals,
+  validateProviderDeclarations,
+} from "@/app/lib/provider-declarations";
 import { NOMBRE_COMERCIAL_MAX_LEN } from "@/app/lib/provider-display";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
@@ -12,6 +17,12 @@ const PRIMARY = BRAND.primary;
 const BORDER = BRAND.border;
 const LIGHT = BRAND.light;
 const WARM = BRAND.warm;
+
+const VERTICAL_CONSENT_COPY = {
+  derecho_alojamiento: "consentDerechoAlojamiento",
+  requisitos_legales_ninos: "consentRequisitosLegalesNinos",
+  requisitos_legales_mascotas: "consentRequisitosLegalesMascotas",
+};
 
 /**
  * POST /api/auth/provider-declarations (exportado para tests).
@@ -35,21 +46,28 @@ export async function postProviderDeclarations(payload, fetchImpl = fetch) {
 }
 
 /**
- * Formulario reutilizable: tipo proveedor + NIF + 3 casillas + aviso comisión.
+ * Formulario reutilizable: tipo proveedor + NIF + declaraciones base/verticales.
  * Usa <div> (no <form>) para poder montarse dentro de otro formulario
  * (p. ej. editar-perfil) sin anidar forms ni disparar el submit exterior.
  * @param {{
  *   onCompleted: (result: {
- *     tipo_proveedor: string,
+ *     tipo_proveedor: string | null,
  *     nif_cif: string | null,
  *     nombre_comercial: string | null,
+ *     accepted?: string[],
  *   }) => void,
  *   submitLabel?: string,
+ *   verticales?: string[],
+ *   acceptedDocumentTypes?: string[],
+ *   requireProfileFields?: boolean,
  * }} props
  */
 export default function ProviderDeclarationsForm({
   onCompleted,
   submitLabel,
+  verticales = [],
+  acceptedDocumentTypes = [],
+  requireProfileFields = true,
 }) {
   const { lang } = useLang();
   const t = useTranslation(lang).providerDeclarations;
@@ -60,11 +78,27 @@ export default function ProviderDeclarationsForm({
   const [veracidadNormativa, setVeracidadNormativa] = useState(false);
   const [stripeConnect, setStripeConnect] = useState(false);
   const [responsabilidadFiscal, setResponsabilidadFiscal] = useState(false);
+  const [verticalConsents, setVerticalConsents] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const normalizedVerticals = useMemo(
+    () => normalizeProviderVerticals(verticales),
+    [verticales],
+  );
+  const requiredVerticalTypes = useMemo(
+    () =>
+      getMissingVerticalDeclarationTypes(
+        normalizedVerticals,
+        acceptedDocumentTypes,
+      ),
+    [normalizedVerticals, acceptedDocumentTypes],
+  );
+
+  const showProfileFields = requireProfileFields === true;
+
   const nifInlineKind =
-    tipoProveedor === "profesional"
+    showProfileFields && tipoProveedor === "profesional"
       ? getNifCifInlineError(nifCif, { blurred: nifCifBlurred })
       : null;
   const nifInlineError =
@@ -74,13 +108,19 @@ export default function ProviderDeclarationsForm({
         ? t.errorNifCifInline
         : "";
 
+  const verticalsOk = requiredVerticalTypes.every(
+    (docType) => verticalConsents[docType] === true,
+  );
+
   const canSubmit =
     !loading &&
-    Boolean(tipoProveedor) &&
-    veracidadNormativa &&
-    stripeConnect &&
-    responsabilidadFiscal &&
-    (tipoProveedor !== "profesional" || isValidSpanishNifCif(nifCif));
+    verticalsOk &&
+    (!showProfileFields ||
+      (Boolean(tipoProveedor) &&
+        veracidadNormativa &&
+        stripeConnect &&
+        responsabilidadFiscal &&
+        (tipoProveedor !== "profesional" || isValidSpanishNifCif(nifCif))));
 
   async function handleSubmit(e) {
     e?.preventDefault?.();
@@ -88,14 +128,30 @@ export default function ProviderDeclarationsForm({
     setError("");
 
     const payload = {
-      tipo_proveedor: tipoProveedor,
-      nif_cif: nifCif,
-      nombre_comercial: nombreComercial,
-      veracidad_normativa: veracidadNormativa,
-      stripe_connect: stripeConnect,
-      responsabilidad_fiscal: responsabilidadFiscal,
+      verticales: normalizedVerticals,
+      required_vertical_types: requiredVerticalTypes,
+      skip_profile_fields: !showProfileFields,
+      ...Object.fromEntries(
+        requiredVerticalTypes.map((docType) => [
+          docType,
+          verticalConsents[docType] === true,
+        ]),
+      ),
     };
-    const local = validateProviderDeclarations(payload);
+
+    if (showProfileFields) {
+      payload.tipo_proveedor = tipoProveedor;
+      payload.nif_cif = nifCif;
+      payload.nombre_comercial = nombreComercial;
+      payload.veracidad_normativa = veracidadNormativa;
+      payload.stripe_connect = stripeConnect;
+      payload.responsabilidad_fiscal = responsabilidadFiscal;
+    }
+
+    const local = validateProviderDeclarations(payload, {
+      requiredVerticalTypes,
+      skipProfileFields: !showProfileFields,
+    });
     if (!local.ok) {
       setError(
         local.missing?.includes("nif_cif") && nifCif.trim()
@@ -112,6 +168,7 @@ export default function ProviderDeclarationsForm({
         tipo_proveedor: data.tipo_proveedor,
         nif_cif: data.nif_cif ?? null,
         nombre_comercial: data.nombre_comercial ?? null,
+        accepted: data.accepted ?? [],
       });
     } catch (err) {
       setError(err?.message || t.errorGuardar);
@@ -134,133 +191,162 @@ export default function ProviderDeclarationsForm({
     <div className="flex flex-col gap-3" data-testid="provider-declarations">
       <p className="text-sm leading-relaxed text-[#555]">{t.intro}</p>
 
-      <p
-        className="m-0 text-[11px] font-semibold uppercase tracking-wide text-[#6b6b6b]"
-      >
-        {t.tipoProveedorTitulo}
-      </p>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        {[
-          { id: "particular", label: t.tipoParticular },
-          { id: "profesional", label: t.tipoProfesional },
-        ].map((opt) => {
-          const selected = tipoProveedor === opt.id;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => {
-                setTipoProveedor(opt.id);
-                if (opt.id !== "profesional") {
-                  setNifCif("");
-                  setNifCifBlurred(false);
-                  setNombreComercial("");
-                }
-              }}
-              className="min-h-[44px] flex-1 rounded-lg px-3 py-2 text-left text-sm font-medium"
-              style={{
-                border: `1px solid ${selected ? PRIMARY : BORDER}`,
-                background: selected ? LIGHT : "#fff",
-                color: selected ? PRIMARY : "#1a1a1a",
-              }}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
+      {showProfileFields ? (
+        <>
+          <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-[#6b6b6b]">
+            {t.tipoProveedorTitulo}
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {[
+              { id: "particular", label: t.tipoParticular },
+              { id: "profesional", label: t.tipoProfesional },
+            ].map((opt) => {
+              const selected = tipoProveedor === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setTipoProveedor(opt.id);
+                    if (opt.id !== "profesional") {
+                      setNifCif("");
+                      setNifCifBlurred(false);
+                      setNombreComercial("");
+                    }
+                  }}
+                  className="min-h-[44px] flex-1 rounded-lg px-3 py-2 text-left text-sm font-medium"
+                  style={{
+                    border: `1px solid ${selected ? PRIMARY : BORDER}`,
+                    background: selected ? LIGHT : "#fff",
+                    color: selected ? PRIMARY : "#1a1a1a",
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
 
-      {tipoProveedor === "profesional" ? (
-        <div>
-          <label
-            htmlFor="provider-nif-cif"
-            className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#6b6b6b]"
-          >
-            {t.labelNifCif}
-          </label>
-          <input
-            id="provider-nif-cif"
-            type="text"
-            autoComplete="off"
-            value={nifCif}
-            onChange={(e) => setNifCif(e.target.value)}
-            onBlur={() => setNifCifBlurred(true)}
-            onKeyDown={onFieldKeyDown}
-            placeholder={t.placeholderNifCif}
-            aria-invalid={nifInlineError ? "true" : undefined}
-            aria-describedby={nifInlineError ? "provider-nif-cif-error" : undefined}
-            className="min-h-[44px] w-full rounded-md px-3 text-sm"
-            style={{
-              background: WARM,
-              border: `1px solid ${nifInlineError ? "#f1c0c0" : BORDER}`,
-              color: "#1a1a1a",
-            }}
-          />
-          {nifInlineError ? (
-            <p
-              id="provider-nif-cif-error"
-              className="mt-1.5 text-xs leading-relaxed"
-              style={{ color: "#b42318" }}
-            >
-              {nifInlineError}
-            </p>
+          {tipoProveedor === "profesional" ? (
+            <div>
+              <label
+                htmlFor="provider-nif-cif"
+                className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#6b6b6b]"
+              >
+                {t.labelNifCif}
+              </label>
+              <input
+                id="provider-nif-cif"
+                type="text"
+                autoComplete="off"
+                value={nifCif}
+                onChange={(e) => setNifCif(e.target.value)}
+                onBlur={() => setNifCifBlurred(true)}
+                onKeyDown={onFieldKeyDown}
+                placeholder={t.placeholderNifCif}
+                aria-invalid={nifInlineError ? "true" : undefined}
+                aria-describedby={
+                  nifInlineError ? "provider-nif-cif-error" : undefined
+                }
+                className="min-h-[44px] w-full rounded-md px-3 text-sm"
+                style={{
+                  background: WARM,
+                  border: `1px solid ${nifInlineError ? "#f1c0c0" : BORDER}`,
+                  color: "#1a1a1a",
+                }}
+              />
+              {nifInlineError ? (
+                <p
+                  id="provider-nif-cif-error"
+                  className="mt-1.5 text-xs leading-relaxed"
+                  style={{ color: "#b42318" }}
+                >
+                  {nifInlineError}
+                </p>
+              ) : null}
+
+              <div className="mt-3">
+                <label
+                  htmlFor="provider-nombre-comercial"
+                  className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#6b6b6b]"
+                >
+                  {t.labelNombreComercial}
+                </label>
+                <input
+                  id="provider-nombre-comercial"
+                  type="text"
+                  autoComplete="organization"
+                  value={nombreComercial}
+                  maxLength={NOMBRE_COMERCIAL_MAX_LEN}
+                  onChange={(e) => setNombreComercial(e.target.value)}
+                  onKeyDown={onFieldKeyDown}
+                  placeholder={t.placeholderNombreComercial}
+                  className="min-h-[44px] w-full rounded-md px-3 text-sm"
+                  style={{
+                    background: WARM,
+                    border: `1px solid ${BORDER}`,
+                    color: "#1a1a1a",
+                  }}
+                />
+                <p className="mt-1.5 text-[13px] font-normal not-italic leading-relaxed text-[#4a4a4a]">
+                  {t.ayudaNombreComercial}
+                </p>
+              </div>
+            </div>
           ) : null}
 
-          <div className="mt-3">
-            <label
-              htmlFor="provider-nombre-comercial"
-              className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#6b6b6b]"
-            >
-              {t.labelNombreComercial}
-            </label>
-            <input
-              id="provider-nombre-comercial"
-              type="text"
-              autoComplete="organization"
-              value={nombreComercial}
-              maxLength={NOMBRE_COMERCIAL_MAX_LEN}
-              onChange={(e) => setNombreComercial(e.target.value)}
-              onKeyDown={onFieldKeyDown}
-              placeholder={t.placeholderNombreComercial}
-              className="min-h-[44px] w-full rounded-md px-3 text-sm"
-              style={{
-                background: WARM,
-                border: `1px solid ${BORDER}`,
-                color: "#1a1a1a",
-              }}
-            />
-            <p className="mt-1.5 text-[13px] font-normal not-italic leading-relaxed text-[#4a4a4a]">
-              {t.ayudaNombreComercial}
-            </p>
-          </div>
-        </div>
+          <DeclarationCheckbox
+            id="provider-veracidad"
+            checked={veracidadNormativa}
+            onChange={setVeracidadNormativa}
+          >
+            {t.consentVeracidadNormativa}
+          </DeclarationCheckbox>
+          <DeclarationCheckbox
+            id="provider-stripe"
+            checked={stripeConnect}
+            onChange={setStripeConnect}
+          >
+            {t.consentStripeConnect}
+          </DeclarationCheckbox>
+          <DeclarationCheckbox
+            id="provider-fiscal"
+            checked={responsabilidadFiscal}
+            onChange={setResponsabilidadFiscal}
+          >
+            {t.consentResponsabilidadFiscal}
+          </DeclarationCheckbox>
+        </>
       ) : null}
 
-      <DeclarationCheckbox
-        id="provider-veracidad"
-        checked={veracidadNormativa}
-        onChange={setVeracidadNormativa}
-      >
-        {t.consentVeracidadNormativa}
-      </DeclarationCheckbox>
-      <DeclarationCheckbox
-        id="provider-stripe"
-        checked={stripeConnect}
-        onChange={setStripeConnect}
-      >
-        {t.consentStripeConnect}
-      </DeclarationCheckbox>
-      <DeclarationCheckbox
-        id="provider-fiscal"
-        checked={responsabilidadFiscal}
-        onChange={setResponsabilidadFiscal}
-      >
-        {t.consentResponsabilidadFiscal}
-      </DeclarationCheckbox>
+      {requiredVerticalTypes.map((docType) => {
+        const copyKey = VERTICAL_CONSENT_COPY[docType];
+        const label =
+          (copyKey && t[copyKey]) ||
+          (docType === VERTICAL_DECLARATION_TYPES.alojamiento
+            ? "Declaro que soy propietario/a del alojamiento o cuento con autorización para ofrecerlo, y que cumplo las normas de la comunidad de propietarios, las licencias y los registros que le sean aplicables."
+            : docType === VERTICAL_DECLARATION_TYPES.ninos
+              ? "Declaro que cumplo los requisitos legales para cuidar de menores, incluido el certificado negativo de delitos de naturaleza sexual vigente."
+              : "Declaro que cumplo los requisitos legales para cuidar animales, incluida la normativa de tenencia y, si procede, la licencia para animales potencialmente peligrosos.");
+        return (
+          <DeclarationCheckbox
+            key={docType}
+            id={`provider-${docType}`}
+            checked={verticalConsents[docType] === true}
+            onChange={(checked) =>
+              setVerticalConsents((prev) => ({ ...prev, [docType]: checked }))
+            }
+          >
+            {label}
+          </DeclarationCheckbox>
+        );
+      })}
 
-      <p className="m-0 text-xs leading-relaxed text-[#5c5c5c]">
-        {t.avisoComisionProveedor}
-      </p>
+      {showProfileFields ? (
+        <p className="m-0 text-xs leading-relaxed text-[#5c5c5c]">
+          {t.avisoComisionProveedor}
+        </p>
+      ) : null}
 
       {error ? (
         <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">

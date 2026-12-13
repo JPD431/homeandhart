@@ -126,6 +126,7 @@ import {
   proveedorPuedePublicar,
   providerMissingContactBanner,
   PROVIDER_DECLARATIONS_REQUIRED_MSG,
+  PROVIDER_VERTICAL_DECLARATION_REQUIRED_MSG,
   resolveDisponibleForSave,
   REVISION_PENDIENTE_MSG,
   servicioRevisionAprobada,
@@ -144,8 +145,10 @@ import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
 import ProviderCommissionNotice from "@/app/components/ProviderCommissionNotice";
 import ProviderDeclarationsForm from "@/app/components/ProviderDeclarationsForm";
 import {
+  getMissingVerticalDeclarationTypes,
   normalizeProviderType,
   profileNeedsProviderDeclarations,
+  shouldShowCreateVerticalDeclaration,
 } from "@/app/lib/provider-declarations";
 import {
   formatProviderPublicName,
@@ -1267,6 +1270,11 @@ function EditarPerfilContent() {
   const [showProviderDeclarations, setShowProviderDeclarations] = useState(false);
   const [pendingCreateAfterDeclarations, setPendingCreateAfterDeclarations] =
     useState(false);
+  const [acceptedDeclarationTypes, setAcceptedDeclarationTypes] = useState([]);
+  /** Verticales concretas para el recuadro superior (activar / guardar / perfil). */
+  const [declarationsVerticales, setDeclarationsVerticales] = useState([]);
+  /** Tras elegir vertical en "+ Crear anuncio", casilla inline de esa vertical. */
+  const [createVerticalPicked, setCreateVerticalPicked] = useState(false);
   const [togglingDisponibleId, setTogglingDisponibleId] = useState(null);
   const [newVertical, setNewVertical] = useState("alojamiento");
   const [newServiceDetails, setNewServiceDetails] = useState(emptyServiceDetails());
@@ -1320,6 +1328,18 @@ function EditarPerfilContent() {
 
           if (profileError) throw profileError;
           if (cancelled) return;
+
+          try {
+            const declRes = await fetch("/api/auth/provider-declarations", {
+              credentials: "same-origin",
+            });
+            const declData = await declRes.json().catch(() => ({}));
+            if (!cancelled && declRes.ok && Array.isArray(declData.accepted)) {
+              setAcceptedDeclarationTypes(declData.accepted);
+            }
+          } catch {
+            /* no bloquear carga del perfil */
+          }
 
           if (perfilData) {
             setNombre(perfilData.nombre || "");
@@ -1486,6 +1506,7 @@ function EditarPerfilContent() {
     setActiveTab(tabId);
     setEditingId(null);
     setAddingService(false);
+    setCreateVerticalPicked(false);
     router.replace(buildEditarPerfilTabHref(tabId), { scroll: false });
   }
 
@@ -1512,13 +1533,19 @@ function EditarPerfilContent() {
   }
 
   function openCreateAnuncio() {
+    // Solo bloqueamos por declaraciones de perfil (tipo/NIF). Las de vertical
+    // se piden al elegir la vertical del nuevo anuncio o al guardar/publicar.
     if (profileNeedsProviderDeclarations(perfil)) {
+      setDeclarationsVerticales([]);
       setPendingCreateAfterDeclarations(true);
       setShowProviderDeclarations(true);
       router.replace(buildEditarPerfilTabHref("servicios"), { scroll: false });
       return;
     }
     setEditingId(null);
+    setShowProviderDeclarations(false);
+    setDeclarationsVerticales([]);
+    setCreateVerticalPicked(false);
     setNewVertical("alojamiento");
     setNewServiceDetails({
       ...emptyServiceDetails(),
@@ -1530,13 +1557,22 @@ function EditarPerfilContent() {
   }
 
   function handleProviderDeclarationsCompleted(result) {
+    if (Array.isArray(result.accepted)) {
+      setAcceptedDeclarationTypes(result.accepted);
+    }
     setPerfil((prev) =>
       prev
         ? {
             ...prev,
-            tipo_proveedor: result.tipo_proveedor,
-            nombre_comercial: result.nombre_comercial ?? null,
-            nif_cif: result.nif_cif,
+            ...(result.tipo_proveedor
+              ? { tipo_proveedor: result.tipo_proveedor }
+              : {}),
+            ...(result.nombre_comercial != null
+              ? { nombre_comercial: result.nombre_comercial }
+              : {}),
+            ...(result.nif_cif !== undefined
+              ? { nif_cif: result.nif_cif }
+              : {}),
           }
         : prev,
     );
@@ -1545,28 +1581,42 @@ function EditarPerfilContent() {
     }
     setShowProviderDeclarations(false);
     setAwaitingNifForService(false);
+    setDeclarationsVerticales([]);
+    setErrorMessage("");
     setActiveTab("servicios");
     router.replace(buildEditarPerfilTabHref("servicios"), { scroll: false });
     if (pendingCreateAfterDeclarations) {
       setPendingCreateAfterDeclarations(false);
       setEditingId(null);
+      setCreateVerticalPicked(false);
       setNewVertical("alojamiento");
       setNewServiceDetails({
         ...emptyServiceDetails(),
-        tipo_proveedor: normalizeProviderType(result.tipo_proveedor) || "particular",
+        tipo_proveedor:
+          normalizeProviderType(result.tipo_proveedor) ||
+          defaultTipoForNewService(),
       });
       setAddingService(true);
     }
   }
 
   function handleServiceNifDeclarationsCompleted(result) {
+    if (Array.isArray(result.accepted)) {
+      setAcceptedDeclarationTypes(result.accepted);
+    }
     setPerfil((prev) =>
       prev
         ? {
             ...prev,
-            tipo_proveedor: result.tipo_proveedor,
-            nombre_comercial: result.nombre_comercial ?? null,
-            nif_cif: result.nif_cif,
+            ...(result.tipo_proveedor
+              ? { tipo_proveedor: result.tipo_proveedor }
+              : {}),
+            ...(result.nombre_comercial != null
+              ? { nombre_comercial: result.nombre_comercial }
+              : {}),
+            ...(result.nif_cif !== undefined
+              ? { nif_cif: result.nif_cif }
+              : {}),
           }
         : prev,
     );
@@ -1578,9 +1628,17 @@ function EditarPerfilContent() {
 
   function cancelCreateAnuncio() {
     setAddingService(false);
+    setCreateVerticalPicked(false);
     setNewVertical("alojamiento");
     setNewServiceDetails(emptyServiceDetails());
     router.replace(buildEditarPerfilTabHref("servicios"), { scroll: false });
+  }
+
+  function handleInlineVerticalDeclarationCompleted(result) {
+    if (Array.isArray(result?.accepted)) {
+      setAcceptedDeclarationTypes(result.accepted);
+    }
+    setErrorMessage("");
   }
 
   function markDirty() {
@@ -1606,14 +1664,20 @@ function EditarPerfilContent() {
           }
         : {},
       providerDocuments,
+      acceptedDeclarationTypes,
       services: services.map((s) => ({
         vertical: s.vertical,
         nru: s.details?.nru,
         details: s.details,
       })),
     }),
-    [perfil, providerDocuments, services, userEmail],
+    [perfil, providerDocuments, services, userEmail, acceptedDeclarationTypes],
   );
+
+  const declarationsRequireProfileFields =
+    profileNeedsProviderDeclarations(perfil);
+  /** Solo las verticales explícitas del recuadro; nunca inferir de todos los anuncios. */
+  const declarationsFormVerticales = declarationsVerticales;
 
   const documentosMissingForReminder = useMemo(() => {
     if (!documentosReminderVertical) return [];
@@ -1646,6 +1710,21 @@ function EditarPerfilContent() {
     if (nextDisponible) {
       if (profileNeedsProviderDeclarations(perfil)) {
         setErrorMessage(PROVIDER_DECLARATIONS_REQUIRED_MSG);
+        setDeclarationsVerticales(
+          [...new Set(services.map((s) => s.vertical).filter(Boolean))],
+        );
+        setShowProviderDeclarations(true);
+        setPendingCreateAfterDeclarations(false);
+        return;
+      }
+      if (
+        getMissingVerticalDeclarationTypes(
+          [target.vertical],
+          acceptedDeclarationTypes,
+        ).length > 0
+      ) {
+        setErrorMessage(PROVIDER_VERTICAL_DECLARATION_REQUIRED_MSG);
+        setDeclarationsVerticales([target.vertical]);
         setShowProviderDeclarations(true);
         setPendingCreateAfterDeclarations(false);
         return;
@@ -1747,6 +1826,9 @@ function EditarPerfilContent() {
             </h3>
             <ProviderDeclarationsForm
               onCompleted={handleProviderDeclarationsCompleted}
+              verticales={declarationsFormVerticales}
+              acceptedDocumentTypes={acceptedDeclarationTypes}
+              requireProfileFields={declarationsRequireProfileFields}
             />
             <button
               type="button"
@@ -1755,6 +1837,8 @@ function EditarPerfilContent() {
               onClick={() => {
                 setShowProviderDeclarations(false);
                 setPendingCreateAfterDeclarations(false);
+                setDeclarationsVerticales([]);
+                setErrorMessage("");
               }}
             >
               {t.providerDeclarations.cancelar}
@@ -1931,6 +2015,29 @@ function EditarPerfilContent() {
                         </p>
                         <ProviderDeclarationsForm
                           onCompleted={handleServiceNifDeclarationsCompleted}
+                          verticales={[service.vertical]}
+                          acceptedDocumentTypes={acceptedDeclarationTypes}
+                          requireProfileFields
+                        />
+                      </div>
+                    ) : null}
+                    {!awaitingNifForService &&
+                    getMissingVerticalDeclarationTypes(
+                      [service.vertical],
+                      acceptedDeclarationTypes,
+                    ).length > 0 ? (
+                      <div
+                        className="mb-4 rounded-xl border p-4"
+                        style={{
+                          borderColor: BRAND.border,
+                          background: BRAND.warm,
+                        }}
+                      >
+                        <ProviderDeclarationsForm
+                          onCompleted={handleInlineVerticalDeclarationCompleted}
+                          verticales={[service.vertical]}
+                          acceptedDocumentTypes={acceptedDeclarationTypes}
+                          requireProfileFields={false}
                         />
                       </div>
                     ) : null}
@@ -1990,6 +2097,7 @@ function EditarPerfilContent() {
                   type="button"
                   onClick={() => {
                     markDirty();
+                    setCreateVerticalPicked(true);
                     setNewVertical(v.id);
                     setNewServiceDetails({
                       ...emptyServiceDetails(),
@@ -2009,45 +2117,84 @@ function EditarPerfilContent() {
                   className="rounded-full border px-4 py-2 text-sm font-medium"
                   style={{
                     borderColor:
-                      newVertical === v.id ? PRIMARY : BRAND.border,
+                      newVertical === v.id && createVerticalPicked
+                        ? PRIMARY
+                        : BRAND.border,
                     backgroundColor:
-                      newVertical === v.id ? "#e8f0fb" : "#fff",
-                    color: newVertical === v.id ? PRIMARY : "#444",
+                      newVertical === v.id && createVerticalPicked
+                        ? "#e8f0fb"
+                        : "#fff",
+                    color:
+                      newVertical === v.id && createVerticalPicked
+                        ? PRIMARY
+                        : "#444",
                   }}
                 >
                   {v.label}
                 </button>
               ))}
             </div>
-            {awaitingNifForService && addingService ? (
-              <div
-                className="mt-4 rounded-xl border p-4"
-                style={{ borderColor: BRAND.border, background: BRAND.warm }}
-              >
-                <p className="mb-3 text-sm font-semibold text-[#1a1a1a]">
-                  {t.editarPerfil.nifParaProfesional ||
-                    "Para ofrecer este servicio como profesional necesitamos tu NIF/CIF."}
-                </p>
-                <ProviderDeclarationsForm
-                  onCompleted={handleServiceNifDeclarationsCompleted}
+            {createVerticalPicked ? (
+              <>
+                {awaitingNifForService && addingService ? (
+                  <div
+                    className="mt-4 rounded-xl border p-4"
+                    style={{ borderColor: BRAND.border, background: BRAND.warm }}
+                  >
+                    <p className="mb-3 text-sm font-semibold text-[#1a1a1a]">
+                      {t.editarPerfil.nifParaProfesional ||
+                        "Para ofrecer este servicio como profesional necesitamos tu NIF/CIF."}
+                    </p>
+                    <ProviderDeclarationsForm
+                      onCompleted={handleServiceNifDeclarationsCompleted}
+                      verticales={[newVertical]}
+                      acceptedDocumentTypes={acceptedDeclarationTypes}
+                      requireProfileFields
+                    />
+                  </div>
+                ) : null}
+                {!awaitingNifForService &&
+                shouldShowCreateVerticalDeclaration(
+                  createVerticalPicked,
+                  newVertical,
+                  acceptedDeclarationTypes,
+                ) ? (
+                  <div
+                    className="mt-4 rounded-xl border p-4"
+                    style={{
+                      borderColor: BRAND.border,
+                      background: BRAND.warm,
+                    }}
+                  >
+                    <ProviderDeclarationsForm
+                      onCompleted={handleInlineVerticalDeclarationCompleted}
+                      verticales={[newVertical]}
+                      acceptedDocumentTypes={acceptedDeclarationTypes}
+                      requireProfileFields={false}
+                    />
+                  </div>
+                ) : null}
+                <ServiceEditForm
+                  vertical={newVertical}
+                  details={newServiceDetails}
+                  userId={userId}
+                  nifPresent={perfilHasNif()}
+                  onNeedNif={(need) => setAwaitingNifForService(Boolean(need))}
+                  onChange={(d) => {
+                    markDirty();
+                    setNewServiceDetails(d);
+                  }}
+                  onUploadError={setErrorMessage}
                 />
-              </div>
-            ) : null}
-            <ServiceEditForm
-              vertical={newVertical}
-              details={newServiceDetails}
-              userId={userId}
-              nifPresent={perfilHasNif()}
-              onNeedNif={(need) => setAwaitingNifForService(Boolean(need))}
-              onChange={(d) => {
-                markDirty();
-                setNewServiceDetails(d);
-              }}
-              onUploadError={setErrorMessage}
-            />
-            <div className="mt-4">
-              <ProviderCommissionNotice verticales={[newVertical]} />
-            </div>
+                <div className="mt-4">
+                  <ProviderCommissionNotice verticales={[newVertical]} />
+                </div>
+              </>
+            ) : (
+              <p className="mt-4 text-sm text-[#666]">
+                {t.editarPerfil.nuevoAnuncioDesc}
+              </p>
+            )}
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4" style={{ borderColor: BRAND.border }}>
               <button
                 type="button"
@@ -2186,6 +2333,27 @@ function EditarPerfilContent() {
         return;
       }
 
+      const verticalesToSave = [
+        ...new Set(
+          [
+            ...services.map((s) => s.vertical),
+            addingService && createVerticalPicked ? newVertical : null,
+          ].filter(Boolean),
+        ),
+      ];
+      const missingVerticalsForSave = verticalesToSave.filter(
+        (v) =>
+          getMissingVerticalDeclarationTypes([v], acceptedDeclarationTypes)
+            .length > 0,
+      );
+      if (missingVerticalsForSave.length > 0) {
+        setDeclarationsVerticales(missingVerticalsForSave);
+        setShowProviderDeclarations(true);
+        setErrorMessage(PROVIDER_VERTICAL_DECLARATION_REQUIRED_MSG);
+        setSubmitting(false);
+        return;
+      }
+
       for (const service of services) {
         const cobroError = validateModalidadCobro(
           service.details,
@@ -2214,6 +2382,12 @@ function EditarPerfilContent() {
           }
         }
       }
+      if (addingService && !createVerticalPicked) {
+        setErrorMessage(t.editarPerfil.nuevoAnuncioDesc);
+        setSubmitting(false);
+        return;
+      }
+
       if (addingService) {
         const cobroError = validateModalidadCobro(
           newServiceDetails,

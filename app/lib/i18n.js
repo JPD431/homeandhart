@@ -619,13 +619,19 @@ export const translations = {
         "Entiendo que, para recibir pagos, tendré que completar la verificación de Stripe y aceptar sus condiciones.",
       consentResponsabilidadFiscal:
         "Entiendo que soy responsable de declarar los ingresos que obtenga a través de Home & Heart.",
+      consentDerechoAlojamiento:
+        "Declaro que soy propietario/a del alojamiento o cuento con autorización para ofrecerlo, y que cumplo las normas de la comunidad de propietarios, las licencias y los registros que le sean aplicables.",
+      consentRequisitosLegalesNinos:
+        "Declaro que cumplo los requisitos legales para cuidar de menores, incluido el certificado negativo de delitos de naturaleza sexual vigente.",
+      consentRequisitosLegalesMascotas:
+        "Declaro que cumplo los requisitos legales para cuidar animales, incluida la normativa de tenencia y, si procede, la licencia para animales potencialmente peligrosos.",
       avisoComisionProveedor:
         "La comisión depende del servicio y se muestra antes de publicar tu anuncio.",
       continuar: "Guardar y continuar",
       guardando: "Guardando…",
       cancelar: "Cancelar",
       errorObligatorias:
-        "Debes indicar el tipo de proveedor (y NIF/CIF si eres profesional) y marcar las tres declaraciones obligatorias.",
+        "Debes indicar el tipo de proveedor (y NIF/CIF si eres profesional) y marcar las declaraciones obligatorias.",
       errorNifCif: "El NIF/CIF no tiene un formato válido.",
       errorNifCifVacio: "Introduce tu NIF/CIF.",
       errorNifCifInline:
@@ -2412,13 +2418,19 @@ export const translations = {
         "I understand that, to receive payments, I will need to complete Stripe verification and accept its terms.",
       consentResponsabilidadFiscal:
         "I understand that I am responsible for declaring the income I earn through Home & Heart.",
+      consentDerechoAlojamiento:
+        "I declare that I own the accommodation or am authorised to offer it, and that I comply with homeowners' association rules, licences and registers that apply to it.",
+      consentRequisitosLegalesNinos:
+        "I declare that I meet the legal requirements to care for minors, including a valid negative certificate of sexual offences.",
+      consentRequisitosLegalesMascotas:
+        "I declare that I meet the legal requirements to care for animals, including ownership rules and, where applicable, the licence for potentially dangerous animals.",
       avisoComisionProveedor:
         "The commission depends on the service and is shown before you publish your listing.",
       continuar: "Save and continue",
       guardando: "Saving…",
       cancelar: "Cancel",
       errorObligatorias:
-        "You must select your provider type (and NIF/CIF if you are a professional) and tick the three required declarations.",
+        "You must select your provider type (and NIF/CIF if you are a professional) and tick the required declarations.",
       errorNifCif: "The NIF/CIF format is not valid.",
       errorNifCifVacio: "Enter your NIF/CIF.",
       errorNifCifInline:

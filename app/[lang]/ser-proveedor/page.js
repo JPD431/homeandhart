@@ -99,7 +99,12 @@ import { useModo } from "@/app/lib/ModoContext";
 import { startStripeConnectOnboarding } from "@/app/lib/stripe-connect-client";
 import ProviderCommissionNotice from "@/app/components/ProviderCommissionNotice";
 import ProviderDeclarationsForm from "@/app/components/ProviderDeclarationsForm";
-import { profileNeedsProviderDeclarations } from "@/app/lib/provider-declarations";
+import {
+  getMissingVerticalDeclarationTypes,
+  needsAnyProviderDeclarations,
+  profileNeedsProviderDeclarations,
+} from "@/app/lib/provider-declarations";
+import { PROVIDER_VERTICAL_DECLARATION_REQUIRED_MSG } from "@/app/lib/provider-publicacion";
 
 const DARK_BLUE = "#163a6b";
 
@@ -417,6 +422,9 @@ export default function SerProveedorPage() {
   const [postOnboardingPending, setPostOnboardingPending] = useState([]);
   const [accountEmail, setAccountEmail] = useState(null);
   const [needsDeclarations, setNeedsDeclarations] = useState(false);
+  const [acceptedDeclarationTypes, setAcceptedDeclarationTypes] = useState([]);
+  const [providerProfileSnapshot, setProviderProfileSnapshot] = useState(null);
+  const [declarationsReturnKey, setDeclarationsReturnKey] = useState(null);
 
   const stepOptions = useMemo(
     () => ({
@@ -512,8 +520,32 @@ export default function SerProveedorPage() {
         setUserId(user.id);
 
         if (profile) {
-          const needsDecl = profileNeedsProviderDeclarations(profile);
+          let accepted = [];
+          try {
+            const declRes = await fetch("/api/auth/provider-declarations", {
+              credentials: "same-origin",
+            });
+            const declData = await declRes.json().catch(() => ({}));
+            if (declRes.ok && Array.isArray(declData.accepted)) {
+              accepted = declData.accepted;
+              if (!cancelled) setAcceptedDeclarationTypes(accepted);
+            }
+          } catch {
+            /* ignore */
+          }
+          const verticalesKnown = Array.isArray(profile.onboarding_verticales)
+            ? profile.onboarding_verticales
+            : [];
+          const needsDecl = needsAnyProviderDeclarations(
+            profile,
+            verticalesKnown,
+            accepted,
+          );
           setNeedsDeclarations(needsDecl);
+          setProviderProfileSnapshot({
+            tipo_proveedor: profile.tipo_proveedor ?? null,
+            nif_cif: profile.nif_cif ?? null,
+          });
           setNombre(profile.nombre || "");
           setApellido(profile.apellido || "");
           setCiudad(profile.ciudad || "");
@@ -935,6 +967,26 @@ export default function SerProveedorPage() {
           buildServicesSaveFeedback([persistResult.revisionMeta]),
         );
       }
+      if (currentStepKey === STEP_KEY.VERTICALES) {
+        const missing = getMissingVerticalDeclarationTypes(
+          verticalesSeleccionados,
+          acceptedDeclarationTypes,
+        );
+        if (missing.length > 0) {
+          const returnKey = verticalesSeleccionados.includes("alojamiento")
+            ? STEP_KEY.SERVICIO_ALOJAMIENTO
+            : verticalesSeleccionados.includes("ninos")
+              ? STEP_KEY.SERVICIO_NINOS
+              : verticalesSeleccionados.includes("mascotas")
+                ? STEP_KEY.SERVICIO_MASCOTAS
+                : STEP_KEY.DOCUMENTOS;
+          setDeclarationsReturnKey(returnKey);
+          setNeedsDeclarations(true);
+          setCurrentStepKey(STEP_KEY.DECLARACIONES);
+          if (userId) await saveOnboardingStep(userId, STEP_KEY.DECLARACIONES);
+          return;
+        }
+      }
       const idx = getStepIndex(visibleSteps, currentStepKey);
       if (idx < visibleSteps.length - 1) {
         const nextKey = visibleSteps[idx + 1].key;
@@ -970,6 +1022,19 @@ export default function SerProveedorPage() {
       const uid = user.id;
       setUserId(uid);
       setAccountEmail(user.email || null);
+
+      const missingVerticalDecls = getMissingVerticalDeclarationTypes(
+        verticalesSeleccionados,
+        acceptedDeclarationTypes,
+      );
+      if (missingVerticalDecls.length > 0) {
+        setDeclarationsReturnKey(STEP_KEY.RESUMEN);
+        setNeedsDeclarations(true);
+        setCurrentStepKey(STEP_KEY.DECLARACIONES);
+        setErrorMessage(PROVIDER_VERTICAL_DECLARATION_REQUIRED_MSG);
+        setLoading(false);
+        return;
+      }
 
       await saveProfileStep(
         uid,
@@ -1097,13 +1162,24 @@ export default function SerProveedorPage() {
   }
 
 
-  async function handleDeclarationsCompleted() {
+  async function handleDeclarationsCompleted(result) {
+    if (Array.isArray(result?.accepted)) {
+      setAcceptedDeclarationTypes(result.accepted);
+    }
+    if (result?.tipo_proveedor) {
+      setProviderProfileSnapshot({
+        tipo_proveedor: result.tipo_proveedor,
+        nif_cif: result.nif_cif ?? null,
+      });
+    }
     setNeedsDeclarations(false);
     setErrorMessage("");
-    setCurrentStepKey(STEP_KEY.PERFIL);
+    const nextKey = declarationsReturnKey || STEP_KEY.PERFIL;
+    setDeclarationsReturnKey(null);
+    setCurrentStepKey(nextKey);
     if (userId) {
       try {
-        await saveOnboardingStep(userId, STEP_KEY.PERFIL);
+        await saveOnboardingStep(userId, nextKey);
       } catch {
         /* el avance de UI ya ocurrió */
       }
@@ -1118,7 +1194,14 @@ export default function SerProveedorPage() {
             {t.providerDeclarations.titulo}
           </h2>
           <div className="mt-6 rounded-xl border bg-white p-4 sm:p-5" style={{ borderColor: BRAND.border }}>
-            <ProviderDeclarationsForm onCompleted={handleDeclarationsCompleted} />
+            <ProviderDeclarationsForm
+              onCompleted={handleDeclarationsCompleted}
+              verticales={verticalesSeleccionados}
+              acceptedDocumentTypes={acceptedDeclarationTypes}
+              requireProfileFields={profileNeedsProviderDeclarations(
+                providerProfileSnapshot,
+              )}
+            />
           </div>
         </div>
       );
