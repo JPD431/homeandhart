@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -16,6 +16,27 @@ import {
   isCodigoReferidoFormatoNuevo,
   stripePaidEur,
 } from "@/app/lib/referidos-core";
+
+vi.mock("server-only", () => ({}));
+
+vi.mock("@/app/lib/send-platform-email", () => ({
+  sendPlatformEmail: vi.fn(async () => ({ ok: true, status: 200 })),
+}));
+
+vi.mock("@/app/lib/referidos-antifraude", async () => {
+  const actual = await vi.importActual("@/app/lib/referidos-antifraude");
+  return {
+    ...actual,
+    collectReferidoAntifraudSignals: vi.fn(async () => ({
+      card_fingerprint: false,
+      registro_ip: false,
+      telefono: false,
+      senales: [],
+    })),
+    notifySoporteReferidoRetenido: vi.fn(async () => ({ sent: true })),
+  };
+});
+
 import {
   countPremiosReferidor12m,
   rewardReferidorPrimeraReserva,
@@ -272,7 +293,17 @@ function makeSupabase({
         return {
           insert(row) {
             state.logs.push(row);
-            return Promise.resolve({ error: null });
+            const id = `log-${state.logs.length}`;
+            return {
+              select() {
+                return {
+                  maybeSingle: async () => ({ data: { id }, error: null }),
+                };
+              },
+              then(resolve) {
+                return resolve({ data: { id }, error: null });
+              },
+            };
           },
           select(_cols, opts) {
             if (opts?.head && opts?.count === "exact") {
@@ -300,10 +331,23 @@ function makeSupabase({
                 filters[col] = val;
                 return chain;
               },
+              is(col, val) {
+                filters[`is:${col}`] = val;
+                return chain;
+              },
+              order() {
+                return chain;
+              },
               limit() {
                 return chain;
               },
               maybeSingle: async () => {
+                if (
+                  filters.resultado === "retenido" &&
+                  filters[`is:resuelto_at`] === null
+                ) {
+                  return { data: null, error: null };
+                }
                 const found = state.logs.find(
                   (l) =>
                     l.resultado === (filters.resultado || "denegado") &&

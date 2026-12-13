@@ -70,10 +70,35 @@ export function collectImmediateCapturePiIds(
   ];
 }
 
+async function maybeSaveFingerprint(supabaseAdmin, stripe, paymentIntentId, paymentIntent) {
+  if (!supabaseAdmin || !paymentIntent || paymentIntent.status !== "succeeded") {
+    return;
+  }
+  try {
+    const { saveCardFingerprintForPaymentIntent } = await import(
+      "@/app/lib/user-card-fingerprints"
+    );
+    await saveCardFingerprintForPaymentIntent(
+      supabaseAdmin,
+      stripe,
+      paymentIntentId,
+      paymentIntent,
+    );
+  } catch (err) {
+    console.error(
+      "[capturar-al-confirmar] fingerprint:",
+      err?.message ?? err,
+    );
+  }
+}
+
 /**
  * @param {import("stripe").Stripe} stripe
  * @param {string | null | undefined} paymentIntentId
- * @param {{ idempotencyKey?: string }} [opts]
+ * @param {{
+ *   idempotencyKey?: string,
+ *   supabaseAdmin?: import("@supabase/supabase-js").SupabaseClient,
+ * }} [opts]
  * @returns {Promise<{
  *   ok: boolean,
  *   skipped?: boolean,
@@ -110,6 +135,12 @@ export async function capturarPaymentIntentAlConfirmar(
   }
 
   if (paymentIntent.status === "succeeded") {
+    await maybeSaveFingerprint(
+      opts.supabaseAdmin,
+      stripe,
+      paymentIntentId,
+      paymentIntent,
+    );
     return {
       ok: true,
       already_captured: true,
@@ -134,6 +165,12 @@ export async function capturarPaymentIntentAlConfirmar(
       {},
       { idempotencyKey },
     );
+    await maybeSaveFingerprint(
+      opts.supabaseAdmin,
+      stripe,
+      paymentIntentId,
+      paymentIntent,
+    );
     return {
       ok: true,
       paymentIntent,
@@ -156,6 +193,12 @@ export async function capturarPaymentIntentAlConfirmar(
         };
       }
       if (paymentIntent.status === "succeeded") {
+        await maybeSaveFingerprint(
+          opts.supabaseAdmin,
+          stripe,
+          paymentIntentId,
+          paymentIntent,
+        );
         return {
           ok: true,
           already_captured: true,

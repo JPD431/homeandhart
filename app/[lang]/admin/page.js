@@ -9,6 +9,7 @@ import AdminUsersTab from "@/app/components/admin/AdminUsersTab";
 import AdminCancelacionesTab from "@/app/components/admin/AdminCancelacionesTab";
 import AdminServiciosRevisionTab from "@/app/components/admin/AdminServiciosRevisionTab";
 import AdminSuspensionesCautelaresTab from "@/app/components/admin/AdminSuspensionesCautelaresTab";
+import AdminReferidosRetenidosTab from "@/app/components/admin/AdminReferidosRetenidosTab";
 import { BRAND, SERIF } from "@/app/components/brand";
 import { articulosIniciales, slugify } from "@/app/lib/blog-seed";
 import { getIngresoProveedorFromBooking } from "@/app/lib/ingresos-proveedor";
@@ -25,6 +26,7 @@ const TABS = [
   { id: "cancelaciones", label: "Cancelaciones" },
   { id: "servicios-revision", label: "Servicios pendientes de revisión" },
   { id: "suspensiones", label: "Suspensiones cautelares" },
+  { id: "referidos-retenidos", label: "Premios de referido retenidos" },
   { id: "pendientes", label: "Pendientes de verificar" },
   { id: "verificados", label: "Verificados" },
   { id: "rechazados", label: "Rechazados" },
@@ -297,6 +299,7 @@ function AdminPageInner() {
   const [usuariosSummary, setUsuariosSummary] = useState({ pendientes: 0, sin_dni: 0 });
   const [serviciosRevisionPendientes, setServiciosRevisionPendientes] = useState(0);
   const [suspensionesCount, setSuspensionesCount] = useState(0);
+  const [referidosRetenidosCount, setReferidosRetenidosCount] = useState(0);
   const [cancelacionesActivas, setCancelacionesActivas] = useState(0);
   /** Checkbox 18+ por proveedor (ficha) antes de Verificar DNI */
   const [edadCheckedByProvider, setEdadCheckedByProvider] = useState({});
@@ -512,6 +515,7 @@ function AdminPageInner() {
       cancelaciones: cancelacionesActivas,
       "servicios-revision": serviciosRevisionPendientes,
       suspensiones: suspensionesCount,
+      "referidos-retenidos": referidosRetenidosCount,
       pendientes: 0,
       verificados: 0,
       rechazados: 0,
@@ -528,7 +532,7 @@ function AdminPageInner() {
     result.ingresos = completedBookings.length;
     result.blog = blogPosts.length;
     return result;
-  }, [providers, completedBookings, reports, incidencias, blogPosts, usuariosSummary, cancelacionesActivas, serviciosRevisionPendientes, suspensionesCount]);
+  }, [providers, completedBookings, reports, incidencias, blogPosts, usuariosSummary, cancelacionesActivas, serviciosRevisionPendientes, suspensionesCount, referidosRetenidosCount]);
 
   const pendingReports = useMemo(
     () => reports.filter((r) => r.estado === "pendiente"),
@@ -1606,6 +1610,18 @@ function AdminPageInner() {
               setSuccessMessage("");
             }}
             onMeta={(n) => setSuspensionesCount(n)}
+          />
+        ) : activeTab === "referidos-retenidos" ? (
+          <AdminReferidosRetenidosTab
+            onSuccess={(msg) => {
+              setSuccessMessage(msg);
+              setErrorMessage("");
+            }}
+            onError={(msg) => {
+              setErrorMessage(msg);
+              setSuccessMessage("");
+            }}
+            onMeta={(n) => setReferidosRetenidosCount(n)}
           />
         ) : activeTab === "cancelaciones" ? (
           <AdminCancelacionesTab

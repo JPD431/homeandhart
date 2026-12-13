@@ -325,6 +325,23 @@ export async function capturarYTransferirPago(
 
   const chargeId = paymentIntent.latest_charge;
 
+  try {
+    const { saveCardFingerprintForPaymentIntent } = await import(
+      "@/app/lib/user-card-fingerprints"
+    );
+    await saveCardFingerprintForPaymentIntent(
+      supabase,
+      stripe,
+      paymentIntentId,
+      paymentIntent,
+    );
+  } catch (fpErr) {
+    console.error(
+      `${logPrefix} fingerprint:`,
+      fpErr?.message ?? fpErr,
+    );
+  }
+
   const {
     plans: transferPlan,
     creditoGrupo,
