@@ -2,9 +2,11 @@
 
 import Link from "@/app/components/LocaleLink";
 import ProveedorPreguntarButton from "@/app/components/ProveedorPreguntarButton";
+import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
 import { SERIF } from "@/app/components/brand";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
+import { formatProviderPublicName } from "@/app/lib/provider-display";
 import { formatProveedorRatingAvg } from "@/app/lib/reviews";
 import {
   getServiceCardInitials,
@@ -18,10 +20,6 @@ function truncateBio(text, maxLength = 200) {
   if (!trimmed) return "";
   if (trimmed.length <= maxLength) return trimmed;
   return `${trimmed.slice(0, maxLength).trimEnd()}...`;
-}
-
-function formatProviderFullName(nombre, apellido) {
-  return [nombre?.trim(), apellido?.trim()].filter(Boolean).join(" ");
 }
 
 /**
@@ -49,7 +47,7 @@ export default function AnuncioProveedorBlock({
   if (!profile || !proveedorId) return null;
 
   const theme = getServiceCardTheme(vertical);
-  const fullName = formatProviderFullName(profile.nombre, profile.apellido);
+  const fullName = formatProviderPublicName(profile);
   const initials = getServiceCardInitials(profile.nombre, profile.apellido);
   const avatarUrl = profile.foto_perfil || profile.foto_url || null;
   const bio = truncateBio(profile.descripcion);
@@ -94,6 +92,10 @@ export default function AnuncioProveedorBlock({
           >
             {fullName || t.anuncio.proveedor}
           </p>
+          <ProveedorTipoBadge
+            tipo={profile.tipo_proveedor}
+            className="mt-1"
+          />
 
           {valoracionMedia ? (
             <p className="mt-1 text-[12px]" style={{ color: STAR_COLOR }}>

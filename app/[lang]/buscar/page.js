@@ -694,7 +694,9 @@ function BuscarContent() {
             id,
             location_zone,
             ciudad,
-            documentos_completos
+            documentos_completos,
+            tipo_proveedor,
+            nombre_comercial
           )
         `,
         )

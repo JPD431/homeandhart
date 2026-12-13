@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import ServiceCardPhotoCarousel from "@/app/components/ServiceCardPhotoCarousel";
 import ProveedorPreguntarButton from "@/app/components/ProveedorPreguntarButton";
+import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
 import { supabase } from "@/app/lib/supabase";
+import { formatProviderCardName } from "@/app/lib/provider-display";
 import {
   buildAnuncioHref,
   buildReservarHref,
@@ -99,6 +101,8 @@ export default function ServiceCard({
 
   if (!service) return null;
 
+  const displayName =
+    formatProviderCardName(profile, formatServiceCardShortName) || "Proveedor";
   const photos = getServicePhotos(service);
   const anuncioHref = buildAnuncioHref(
     service.id,
@@ -226,10 +230,7 @@ export default function ServiceCard({
           <h2 className="min-w-0 truncate text-[12px] font-semibold leading-tight text-[#1a1a1a]">
             {isPreview ? (
               <>
-                <span className="font-medium text-[#2a3a4a]">
-                  {formatServiceCardShortName(profile.nombre, profile.apellido) ||
-                    "Proveedor"}
-                </span>
+                <span className="font-medium text-[#2a3a4a]">{displayName}</span>
                 <span className="font-normal text-[#6b6b6b]"> · {zone}</span>
               </>
             ) : showAnuncioLinks ? (
@@ -239,10 +240,7 @@ export default function ServiceCard({
                 className="no-underline"
                 style={{ color: "inherit" }}
               >
-                <span className="font-medium text-[#2a3a4a]">
-                  {formatServiceCardShortName(profile.nombre, profile.apellido) ||
-                    "Proveedor"}
-                </span>
+                <span className="font-medium text-[#2a3a4a]">{displayName}</span>
                 <span className="font-normal text-[#6b6b6b]"> · {zone}</span>
               </Link>
             ) : (
@@ -252,8 +250,7 @@ export default function ServiceCard({
                   onClick={(e) => e.stopPropagation()}
                   className="font-medium text-[#2a3a4a] no-underline"
                 >
-                  {formatServiceCardShortName(profile.nombre, profile.apellido) ||
-                    "Proveedor"}
+                  {displayName}
                 </Link>
                 <span className="font-normal text-[#6b6b6b]"> · {zone}</span>
               </>
@@ -269,6 +266,11 @@ export default function ServiceCard({
             </span>
           )}
         </div>
+
+        <ProveedorTipoBadge
+          tipo={profile.tipo_proveedor}
+          className="mt-0.5 block"
+        />
 
         <div className="mt-0.5 h-4 shrink-0">
           {service.titulo ? (

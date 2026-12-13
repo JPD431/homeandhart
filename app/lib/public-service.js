@@ -49,7 +49,7 @@ export async function loadPublicServiceById(serviceId) {
 }
 
 const OWNER_PROFILE_SELECT =
-  "id, nombre, apellido, foto_perfil, descripcion, ciudad, location_zone, verificado, idiomas, badge_respuesta";
+  "id, nombre, apellido, foto_perfil, descripcion, ciudad, location_zone, verificado, idiomas, badge_respuesta, tipo_proveedor, nombre_comercial";
 
 /**
  * Servicio del proveedor autenticado para vista previa (sin filtros públicos).

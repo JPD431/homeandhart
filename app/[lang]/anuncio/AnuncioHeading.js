@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "@/app/components/LocaleLink";
+import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
 import { SERIF } from "@/app/components/brand";
 import { normalizeCancelPolicy } from "@/app/lib/cancelacion-politica";
 import { useLang } from "@/app/lib/LangContext";
@@ -92,6 +93,10 @@ export function AnuncioHeading({ service, profile, accent }) {
       </h1>
 
       <p className="mt-2 text-[13px] text-[#6b6b6b]">{zone}</p>
+      <ProveedorTipoBadge
+        tipo={profile?.tipo_proveedor}
+        className="mt-1"
+      />
 
       {tags.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-1.5">

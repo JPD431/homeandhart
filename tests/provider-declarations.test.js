@@ -62,6 +62,7 @@ describe("validateProviderDeclarations", () => {
       ok: true,
       tipo_proveedor: "particular",
       nif_cif: null,
+      nombre_comercial: null,
       consents: ALL,
     });
   });
@@ -84,9 +85,56 @@ describe("validateProviderDeclarations", () => {
       ok: true,
       tipo_proveedor: "profesional",
       nif_cif: "12345678Z",
+      nombre_comercial: null,
       consents: ALL,
     });
     expect(isValidSpanishNifCif("B12345674")).toBe(true);
+  });
+
+  it("nombre comercial opcional: vacío o con valor", () => {
+    expect(
+      validateProviderDeclarations({
+        tipo_proveedor: "profesional",
+        nif_cif: "12345678Z",
+        nombre_comercial: "  ",
+        ...ALL,
+      }),
+    ).toMatchObject({
+      ok: true,
+      nombre_comercial: null,
+    });
+    expect(
+      validateProviderDeclarations({
+        tipo_proveedor: "profesional",
+        nif_cif: "12345678Z",
+        nombre_comercial: "  Casa Luna  ",
+        ...ALL,
+      }),
+    ).toMatchObject({
+      ok: true,
+      nombre_comercial: "Casa Luna",
+    });
+    expect(
+      validateProviderDeclarations({
+        tipo_proveedor: "particular",
+        nombre_comercial: "Ignorado S.L.",
+        ...ALL,
+      }),
+    ).toMatchObject({
+      ok: true,
+      nombre_comercial: null,
+    });
+  });
+
+  it("nombre comercial demasiado largo falla", () => {
+    const r = validateProviderDeclarations({
+      tipo_proveedor: "profesional",
+      nif_cif: "12345678Z",
+      nombre_comercial: "x".repeat(121),
+      ...ALL,
+    });
+    expect(r.ok).toBe(false);
+    expect(r.missing).toContain("nombre_comercial");
   });
 });
 

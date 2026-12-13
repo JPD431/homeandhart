@@ -1,5 +1,6 @@
 import { LEGAL_DOCS_VERSION } from "@/app/lib/legal-versions";
 import { isValidSpanishNifCif, normalizeNifCif } from "@/app/lib/nif-cif";
+import { normalizeNombreComercial } from "@/app/lib/provider-display";
 import { isTruthyConsent } from "@/app/lib/registration-consents";
 
 export const PROVIDER_TYPES = {
@@ -49,6 +50,7 @@ export function normalizeProviderType(value) {
  *   ok: true,
  *   tipo_proveedor: "particular" | "profesional",
  *   nif_cif: string | null,
+ *   nombre_comercial: string | null,
  *   consents: { veracidad_normativa: boolean, stripe_connect: boolean, responsabilidad_fiscal: boolean },
  * } | { ok: false, error: string, missing: string[] }}
  */
@@ -80,6 +82,15 @@ export function validateProviderDeclarations(payload = {}) {
     }
   }
 
+  const nombreNorm = normalizeNombreComercial(payload.nombre_comercial);
+  if (!nombreNorm.ok) {
+    return {
+      ok: false,
+      missing: ["nombre_comercial"],
+      error: nombreNorm.error,
+    };
+  }
+
   if (missing.length > 0) {
     return {
       ok: false,
@@ -93,6 +104,8 @@ export function validateProviderDeclarations(payload = {}) {
     ok: true,
     tipo_proveedor: tipo,
     nif_cif: tipo === PROVIDER_TYPES.profesional ? nif : null,
+    nombre_comercial:
+      tipo === PROVIDER_TYPES.profesional ? nombreNorm.nombre_comercial : null,
     consents,
   };
 }

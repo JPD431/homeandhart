@@ -78,7 +78,9 @@ export const SERVICE_PUBLIC_PROFILE_EMBED = `
     location_zone,
     verificado,
     idiomas,
-    badge_respuesta
+    badge_respuesta,
+    tipo_proveedor,
+    nombre_comercial
   )
 `.trim();
 

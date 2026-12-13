@@ -140,6 +140,7 @@ import {
   openStripeDashboard,
   startStripeConnectOnboarding,
 } from "@/app/lib/stripe-connect-client";
+import ProviderCommissionNotice from "@/app/components/ProviderCommissionNotice";
 import ProviderDeclarationsForm from "@/app/components/ProviderDeclarationsForm";
 import { profileNeedsProviderDeclarations } from "@/app/lib/provider-declarations";
 
@@ -1435,11 +1436,14 @@ function EditarPerfilContent() {
         ? {
             ...prev,
             tipo_proveedor: result.tipo_proveedor,
+            nombre_comercial: result.nombre_comercial ?? null,
             nif_cif: result.nif_cif,
           }
         : prev,
     );
     setShowProviderDeclarations(false);
+    setActiveTab("servicios");
+    router.replace(buildEditarPerfilTabHref("servicios"), { scroll: false });
     if (pendingCreateAfterDeclarations) {
       setPendingCreateAfterDeclarations(false);
       setEditingId(null);
@@ -1883,6 +1887,9 @@ function EditarPerfilContent() {
               }}
               onUploadError={setErrorMessage}
             />
+            <div className="mt-4">
+              <ProviderCommissionNotice verticales={[newVertical]} />
+            </div>
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4" style={{ borderColor: BRAND.border }}>
               <button
                 type="button"
