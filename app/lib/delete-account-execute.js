@@ -66,7 +66,7 @@ export async function executeAccountAnonymizationAndBan(
   const { data: profile, error: profileErr } = await supabaseAdmin
     .from("profiles")
     .select(
-      "doc_dni_url, doc_antecedentes_url, doc_antecedentes_sexuales_url, foto_perfil, nombre",
+      "doc_dni_url, doc_antecedentes_url, doc_antecedentes_sexuales_url, doc_antecedentes_sexuales_emitido_at, foto_perfil, nombre",
     )
     .eq("id", userId)
     .maybeSingle();

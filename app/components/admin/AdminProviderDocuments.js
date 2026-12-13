@@ -567,9 +567,19 @@ export default function AdminProviderDocuments({
             Documentación de niñera
           </p>
           <p className="mt-1 text-sm text-[#444]">
-            Revisa los 3 documentos (DNI, antecedentes penales y delitos
-            sexuales). Si están bien, aprueba; si faltan, solicítalos.
+            Revisa DNI y certificado de delitos de naturaleza sexual (con fecha
+            de emisión). Si están bien, aprueba; si faltan, solicítalos.
           </p>
+          {ninosDocsStatus.sexualesEmitidoAt ? (
+            <p className="mt-1 text-sm text-[#444]">
+              Fecha de emisión del certificado sexual:{" "}
+              <strong>{ninosDocsStatus.sexualesEmitidoAt}</strong>
+            </p>
+          ) : !ninosDocsStatus.approved ? (
+            <p className="mt-1 text-sm font-medium" style={{ color: RED }}>
+              Sin fecha de emisión del certificado sexual — no se puede aprobar.
+            </p>
+          ) : null}
 
           {ninosDocsStatus.approved ? (
             <p className="mt-2 text-sm font-medium" style={{ color: GREEN }}>
@@ -582,9 +592,9 @@ export default function AdminProviderDocuments({
                   })}`
                 : ""}
             </p>
-          ) : ninosDocsStatus.allUploaded ? (
+          ) : ninosDocsStatus.allUploaded && ninosDocsStatus.hasSexualesEmitidoAt ? (
             <p className="mt-2 text-sm font-medium" style={{ color: ORANGE }}>
-              Los 3 documentos están subidos — pendientes de aprobación.
+              Documentos subidos — pendientes de aprobación.
             </p>
           ) : (
             <p className="mt-2 text-sm font-medium" style={{ color: RED }}>
@@ -608,12 +618,14 @@ export default function AdminProviderDocuments({
                   type="button"
                   disabled={
                     !ninosDocsStatus.allUploaded ||
+                    !ninosDocsStatus.hasSexualesEmitidoAt ||
                     ninosActionLoading ||
                     actionBusy
                   }
                   onClick={handleAprobarDocumentacionNinos}
                   title={
-                    ninosDocsStatus.allUploaded
+                    ninosDocsStatus.allUploaded &&
+                    ninosDocsStatus.hasSexualesEmitidoAt
                       ? "Aprobar documentación de niñera"
                       : `Faltan: ${ninosDocsStatus.missingLabels.join(", ")}`
                   }
@@ -672,8 +684,8 @@ export default function AdminProviderDocuments({
             Documentación de mascotas
           </p>
           <p className="mt-1 text-sm text-[#444]">
-            Revisa DNI y antecedentes penales (no se exige certificado de
-            delitos sexuales). Si están bien, aprueba; si faltan, solicítalos.
+            Revisa el DNI (ya no se exigen antecedentes penales ni certificado
+            de delitos sexuales). Si está bien, aprueba; si falta, solicítalo.
           </p>
 
           {mascotasDocsStatus.approved ? (
@@ -689,7 +701,7 @@ export default function AdminProviderDocuments({
             </p>
           ) : mascotasDocsStatus.allUploaded ? (
             <p className="mt-2 text-sm font-medium" style={{ color: ORANGE }}>
-              DNI y antecedentes subidos — pendientes de aprobación.
+              DNI subido — pendiente de aprobación.
             </p>
           ) : (
             <p className="mt-2 text-sm font-medium" style={{ color: RED }}>

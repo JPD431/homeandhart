@@ -146,13 +146,11 @@ function getDocsForVertical(vertical) {
   if (vertical === "alojamiento") return ["nru", "seguro_hogar"];
   if (vertical === "ninos")
     return [
-      "certificado_antecedentes",
       "certificado_delitos_sexuales",
       "primeros_auxilios",
       "titulaciones",
     ];
-  if (vertical === "mascotas")
-    return ["certificado_antecedentes", "certificaciones"];
+  if (vertical === "mascotas") return ["certificaciones"];
   return [];
 }
 
@@ -380,6 +378,7 @@ export default function SerProveedorPage() {
   const { refreshPerfil, setModo } = useModo();
   const profilePhotoRef = useRef(null);
   const documentInputRef = useRef(null);
+  const documentUploadMetaRef = useRef(null);
   const [cobrosConnectLoading, setCobrosConnectLoading] = useState(false);
   const [cobrosConnectError, setCobrosConnectError] = useState("");
 
@@ -400,8 +399,8 @@ export default function SerProveedorPage() {
   const [documentFiles, setDocumentFiles] = useState({});
   const [savedDocUrls, setSavedDocUrls] = useState({
     doc_dni_url: null,
-    doc_antecedentes_url: null,
     doc_antecedentes_sexuales_url: null,
+    doc_antecedentes_sexuales_emitido_at: null,
   });
   const [providerDocuments, setProviderDocuments] = useState([]);
   const [uploadingDocId, setUploadingDocId] = useState(null);
@@ -565,8 +564,15 @@ export default function SerProveedorPage() {
           }
           setSavedDocUrls({
             doc_dni_url: profile.doc_dni_url || null,
-            doc_antecedentes_url: profile.doc_antecedentes_url || null,
-            doc_antecedentes_sexuales_url: profile.doc_antecedentes_sexuales_url || null,
+            doc_antecedentes_sexuales_url:
+              profile.doc_antecedentes_sexuales_url || null,
+            doc_antecedentes_sexuales_emitido_at:
+              profile.doc_antecedentes_sexuales_emitido_at
+                ? String(profile.doc_antecedentes_sexuales_emitido_at).slice(
+                    0,
+                    10,
+                  )
+                : null,
           });
           const providerDocs = await loadProviderDocuments(user.id);
           if (!cancelled) setProviderDocuments(providerDocs);
@@ -814,7 +820,8 @@ export default function SerProveedorPage() {
     setProfilePhotoPreview(URL.createObjectURL(file));
   }
 
-  function openDocumentUpload(docId) {
+  function openDocumentUpload(docId, meta) {
+    documentUploadMetaRef.current = meta || null;
     setActiveDocumentId(docId);
     documentInputRef.current?.click();
   }
@@ -822,17 +829,22 @@ export default function SerProveedorPage() {
   function handleDocumentFile(e) {
     const file = e.target.files?.[0];
     const docId = activeDocumentId;
+    const meta = documentUploadMetaRef.current;
+    documentUploadMetaRef.current = null;
     if (!file || !docId || !userId) return;
     e.target.value = "";
 
     setUploadingDocId(docId);
     setErrorMessage("");
-    persistProviderDocument(userId, docId, file)
+    persistProviderDocument(userId, docId, file, meta || {})
       .then((result) => {
         if (result.storage === "profile" && result.profileField) {
           setSavedDocUrls((prev) => ({
             ...prev,
             [result.profileField]: result.url,
+            ...(result.emitidoAt
+              ? { doc_antecedentes_sexuales_emitido_at: result.emitidoAt }
+              : {}),
           }));
         } else if (result.storage === "tabla") {
           setProviderDocuments((prev) => {

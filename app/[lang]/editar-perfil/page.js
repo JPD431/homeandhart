@@ -1240,6 +1240,7 @@ function EditarPerfilContent() {
   const sectionParam = searchParams.get("section");
   const profilePhotoRef = useRef(null);
   const documentInputRef = useRef(null);
+  const documentUploadMetaRef = useRef(null);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -1659,8 +1660,14 @@ function EditarPerfilContent() {
       profile: perfil
         ? {
             doc_dni_url: perfil.doc_dni_url,
-            doc_antecedentes_url: perfil.doc_antecedentes_url,
             doc_antecedentes_sexuales_url: perfil.doc_antecedentes_sexuales_url,
+            doc_antecedentes_sexuales_emitido_at:
+              perfil.doc_antecedentes_sexuales_emitido_at
+                ? String(perfil.doc_antecedentes_sexuales_emitido_at).slice(
+                    0,
+                    10,
+                  )
+                : null,
           }
         : {},
       providerDocuments,
@@ -2222,23 +2229,34 @@ function EditarPerfilContent() {
     setFotoPreview(URL.createObjectURL(file));
   }
 
-  function openDocumentUpload(docId) {
+  function openDocumentUpload(docId, meta) {
+    documentUploadMetaRef.current = meta || null;
     setActiveDocumentId(docId);
     documentInputRef.current?.click();
   }
 
   async function handleDocumentFile(e) {
     const file = e.target.files?.[0];
+    const meta = documentUploadMetaRef.current;
+    documentUploadMetaRef.current = null;
     if (!file || !activeDocumentId || !userId) return;
     e.target.value = "";
     setUploadingDoc(activeDocumentId);
     setErrorMessage("");
     try {
-      const result = await persistProviderDocument(userId, activeDocumentId, file);
+      const result = await persistProviderDocument(
+        userId,
+        activeDocumentId,
+        file,
+        meta || {},
+      );
       if (result.storage === "profile" && result.profileField) {
         setPerfil((prev) => ({
           ...prev,
           [result.profileField]: result.url,
+          ...(result.emitidoAt
+            ? { doc_antecedentes_sexuales_emitido_at: result.emitidoAt }
+            : {}),
         }));
       } else if (result.storage === "tabla") {
         setProviderDocuments((prev) => {

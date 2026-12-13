@@ -34,7 +34,7 @@ async function sendNinosDocsAprobadaEmail(userId, nombre) {
 
 /**
  * Admin aprueba la documentación de niñera (flag explícito, independiente de verificado).
- * Exige los 3 docs subidos server-side.
+ * Exige DNI + certificado de delitos sexuales con fecha de emisión válidos.
  */
 export async function POST(_request, { params }) {
   const admin = await getAdminUser();
@@ -47,7 +47,7 @@ export async function POST(_request, { params }) {
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
     .select(
-      "id, nombre, role, doc_dni_url, doc_antecedentes_url, doc_antecedentes_sexuales_url, ninos_documentacion_aprobada",
+      "id, nombre, role, doc_dni_url, doc_antecedentes_sexuales_url, doc_antecedentes_sexuales_emitido_at, ninos_documentacion_aprobada",
     )
     .eq("id", id)
     .maybeSingle();
@@ -79,12 +79,15 @@ export async function POST(_request, { params }) {
   }
 
   const status = getNinosDocumentacionStatus(profile);
-  if (!status.allUploaded) {
+  if (!status.allUploaded || !status.hasSexualesEmitidoAt) {
     return NextResponse.json(
       {
         error: "Faltan documentos de niñera",
         code: "ninos_documentos_faltantes",
-        faltantes: status.missingLabels,
+        faltantes:
+          status.missingLabels.length > 0
+            ? status.missingLabels
+            : ["Fecha de emisión del certificado de delitos sexuales"],
       },
       { status: 400 },
     );

@@ -55,27 +55,28 @@ export const PROVIDER_DOCUMENT_CATALOG = {
     profileField: "doc_dni_url",
     appliesTo: (verticales) => verticales.length > 0,
   },
+  /** Legacy: ya no se pide ni bloquea (columna doc_antecedentes_url se anula en migración). */
   certificado_antecedentes: {
     id: "certificado_antecedentes",
     label: "Antecedentes penales",
     scope: "comun",
     vertical: null,
-    required: true,
-    requiredForPublish: true,
+    required: false,
+    requiredForPublish: false,
     storage: "profile",
     profileField: "doc_antecedentes_url",
-    appliesTo: (verticales) =>
-      verticales.includes("ninos") || verticales.includes("mascotas"),
+    appliesTo: () => false,
   },
   certificado_delitos_sexuales: {
     id: "certificado_delitos_sexuales",
-    label: "Antecedentes sexuales",
+    label: "Certificado de delitos de naturaleza sexual",
     scope: "comun",
     vertical: null,
     required: true,
     requiredForPublish: true,
     storage: "profile",
     profileField: "doc_antecedentes_sexuales_url",
+    emitidoAtField: "doc_antecedentes_sexuales_emitido_at",
     appliesTo: (verticales) => verticales.includes("ninos"),
   },
   nru_texto: {
@@ -248,15 +249,88 @@ function hasSessionFile(sessionFiles, docId) {
   return !!(sessionFiles?.[docId] || sessionFiles?.[normalizeDocumentId(docId)]);
 }
 
+/**
+ * Fecha de emisión del certificado de delitos sexuales.
+ * Obligatorio, no futura, no anterior a 1 año (día inclusive).
+ * @param {unknown} value - YYYY-MM-DD o Date
+ * @param {{ today?: Date }} [opts]
+ * @returns {{ ok: true, date: string } | { ok: false, error: string }}
+ */
+export function validateSexualesEmitidoAt(value, opts = {}) {
+  const today = opts.today instanceof Date ? opts.today : new Date();
+  const todayUtc = new Date(
+    Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()),
+  );
+
+  let raw = "";
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    raw = value.toISOString().slice(0, 10);
+  } else if (typeof value === "string") {
+    raw = value.trim();
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    return {
+      ok: false,
+      error: "Indica la fecha de emisión del certificado (AAAA-MM-DD).",
+    };
+  }
+
+  const [y, m, d] = raw.split("-").map(Number);
+  const emitido = new Date(Date.UTC(y, m - 1, d));
+  if (
+    emitido.getUTCFullYear() !== y ||
+    emitido.getUTCMonth() !== m - 1 ||
+    emitido.getUTCDate() !== d
+  ) {
+    return { ok: false, error: "La fecha de emisión no es válida." };
+  }
+
+  if (emitido.getTime() > todayUtc.getTime()) {
+    return {
+      ok: false,
+      error: "La fecha de emisión no puede ser futura.",
+    };
+  }
+
+  const min = new Date(todayUtc);
+  min.setUTCFullYear(min.getUTCFullYear() - 1);
+  if (emitido.getTime() < min.getTime()) {
+    return {
+      ok: false,
+      error: "El certificado no puede tener más de 1 año de antigüedad.",
+    };
+  }
+
+  return { ok: true, date: raw };
+}
+
+function hasValidSexualesEmitidoAt(profile) {
+  const raw = profile?.doc_antecedentes_sexuales_emitido_at;
+  if (!raw) return false;
+  const asDate =
+    typeof raw === "string" && raw.length >= 10 ? raw.slice(0, 10) : raw;
+  return validateSexualesEmitidoAt(asDate).ok;
+}
+
 function isDocumentUploaded(def, context) {
   const profile = context.profile || {};
   const providerDocsMap = normalizeProviderDocumentsMap(context.providerDocuments);
   const sessionFiles = context.sessionFiles || {};
 
-  if (hasSessionFile(sessionFiles, def.id)) return true;
+  if (hasSessionFile(sessionFiles, def.id)) {
+    if (def.id === "certificado_delitos_sexuales") {
+      return hasValidSexualesEmitidoAt(profile);
+    }
+    return true;
+  }
 
   if (def.storage === "profile") {
-    return hasProfileUrl(profile, def.profileField);
+    if (!hasProfileUrl(profile, def.profileField)) return false;
+    if (def.id === "certificado_delitos_sexuales") {
+      return hasValidSexualesEmitidoAt(profile);
+    }
+    return true;
   }
 
   if (def.storage === "tabla") {
@@ -358,10 +432,9 @@ export function getMissingAlojamientoNruForPublish(context = {}) {
 /**
  * Documentos que bloquean publicación para una vertical.
  * - alojamiento: NRU + otros no-perfil.
- * - ninos: SIEMPRE exige docs de perfil (DNI + antecedentes + sexuales) salvo
+ * - ninos: DNI + certificado delitos sexuales (con fecha de emisión) salvo
  *   ninos_documentacion_aprobada (aprobación admin explícita).
- * - mascotas: SIEMPRE exige docs de perfil (DNI + antecedentes) salvo
- *   mascotas_documentacion_aprobada (aprobación admin explícita).
+ * - mascotas: DNI salvo mascotas_documentacion_aprobada.
  * @param {'alojamiento' | 'ninos' | 'mascotas'} vertical
  * @param {DocumentContext} context
  * @param {{ verificado?: boolean, ninos_documentacion_aprobada?: boolean, mascotas_documentacion_aprobada?: boolean } | null} [perfil]
@@ -436,31 +509,27 @@ export function canPublishAlojamiento(context) {
   );
 }
 
-/** Los 3 docs de perfil exigidos para aprobar documentación de niñera. */
+/** Docs de perfil exigidos para aprobar documentación de niñera. */
 export const NINOS_APROBACION_DOC_IDS = [
   "dni_nie",
-  "certificado_antecedentes",
   "certificado_delitos_sexuales",
 ];
 
 /** Mapeo a ids del formulario admin "Solicitar documentos". */
 export const NINOS_DOC_REQUESTABLE_IDS = {
   dni_nie: "dni_nie",
-  certificado_antecedentes: "antecedentes",
   certificado_delitos_sexuales: "delitos_sexuales",
 };
 
 /**
- * Estado de la documentación de niñera (3 docs + flag admin).
- * @param {{ doc_dni_url?: string|null, doc_antecedentes_url?: string|null, doc_antecedentes_sexuales_url?: string|null, ninos_documentacion_aprobada?: boolean, ninos_documentacion_aprobada_at?: string|null } | null} profile
- * @returns {{
- *   allUploaded: boolean,
- *   missing: DocumentDefinition[],
- *   missingLabels: string[],
- *   requestableIds: string[],
- *   approved: boolean,
- *   approvedAt: string|null,
- * }}
+ * Estado de la documentación de niñera (DNI + delitos sexuales con fecha + flag admin).
+ * @param {{
+ *   doc_dni_url?: string|null,
+ *   doc_antecedentes_sexuales_url?: string|null,
+ *   doc_antecedentes_sexuales_emitido_at?: string|null,
+ *   ninos_documentacion_aprobada?: boolean,
+ *   ninos_documentacion_aprobada_at?: string|null,
+ * } | null} profile
  */
 export function getNinosDocumentacionStatus(profile) {
   const context = { profile: profile || {} };
@@ -468,33 +537,47 @@ export function getNinosDocumentacionStatus(profile) {
     .filter(Boolean)
     .filter((def) => !isDocumentUploaded(def, context));
 
+  const emitidoAt = profile?.doc_antecedentes_sexuales_emitido_at
+    ? String(profile.doc_antecedentes_sexuales_emitido_at).slice(0, 10)
+    : null;
+  const emitidoValidation = emitidoAt
+    ? validateSexualesEmitidoAt(emitidoAt)
+    : { ok: false };
+
   return {
     allUploaded: missing.length === 0,
     missing,
-    missingLabels: missing.map((d) => d.label),
+    missingLabels: missing.map((d) => {
+      if (
+        d.id === "certificado_delitos_sexuales" &&
+        hasProfileUrl(profile || {}, "doc_antecedentes_sexuales_url") &&
+        !emitidoValidation.ok
+      ) {
+        return "Fecha de emisión del certificado de delitos sexuales";
+      }
+      return d.label;
+    }),
     requestableIds: missing
       .map((d) => NINOS_DOC_REQUESTABLE_IDS[d.id])
       .filter(Boolean),
     approved: profile?.ninos_documentacion_aprobada === true,
     approvedAt: profile?.ninos_documentacion_aprobada_at || null,
+    sexualesEmitidoAt: emitidoValidation.ok ? emitidoAt : null,
+    hasSexualesEmitidoAt: emitidoValidation.ok === true,
   };
 }
 
-/** Docs de perfil exigidos para aprobar documentación de mascotas (sin delitos sexuales). */
-export const MASCOTAS_APROBACION_DOC_IDS = [
-  "dni_nie",
-  "certificado_antecedentes",
-];
+/** Docs de perfil exigidos para aprobar documentación de mascotas (solo DNI). */
+export const MASCOTAS_APROBACION_DOC_IDS = ["dni_nie"];
 
 /** Mapeo a ids del formulario admin "Solicitar documentos". */
 export const MASCOTAS_DOC_REQUESTABLE_IDS = {
   dni_nie: "dni_nie",
-  certificado_antecedentes: "antecedentes",
 };
 
 /**
- * Estado de la documentación de mascotas (DNI + antecedentes + flag admin).
- * @param {{ doc_dni_url?: string|null, doc_antecedentes_url?: string|null, mascotas_documentacion_aprobada?: boolean, mascotas_documentacion_aprobada_at?: string|null } | null} profile
+ * Estado de la documentación de mascotas (DNI + flag admin).
+ * @param {{ doc_dni_url?: string|null, mascotas_documentacion_aprobada?: boolean, mascotas_documentacion_aprobada_at?: string|null } | null} profile
  */
 export function getMascotasDocumentacionStatus(profile) {
   const context = { profile: profile || {} };

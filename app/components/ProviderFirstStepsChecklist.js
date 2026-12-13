@@ -172,7 +172,7 @@ export default function ProviderFirstStepsChecklist({
       hint: ninosDocsOk
         ? null
         : !tieneServicio || verticals.has("ninos")
-          ? "Sube antecedentes (y el documento sexual si aplica) en tu perfil; el equipo los aprueba antes de activar anuncios de niños."
+          ? "Sube el certificado de delitos sexuales (con fecha de emisión) en tu perfil; el equipo lo aprueba antes de activar anuncios de niños."
           : "Si más adelante ofreces cuidado de niños, el equipo deberá aprobar esa documentación.",
     });
   }
