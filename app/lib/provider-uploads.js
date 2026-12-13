@@ -233,7 +233,7 @@ export async function persistProviderDocument(userId, docId, file, opts = {}) {
       throw new Error(`Sin columna de perfil para: ${docId}`);
     }
 
-    /** @type {Record<string, string>} */
+    /** @type {Record<string, string | null>} */
     const profileUpdate = {};
     let emitidoAt = null;
 
@@ -244,6 +244,7 @@ export async function persistProviderDocument(userId, docId, file, opts = {}) {
       }
       emitidoAt = validated.date;
       profileUpdate.doc_antecedentes_sexuales_emitido_at = emitidoAt;
+      // cert_sexuales_aviso*_at se reinician en DB (trigger) al cambiar emisión/URL.
     }
 
     const storagePath = await uploadDocumentToStorage(userId, profileField, file);

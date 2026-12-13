@@ -1,5 +1,6 @@
 import { runActualizarEstados } from "@/app/lib/cron/actualizar-estados";
 import { runCalcularRespuesta } from "@/app/lib/cron/calcular-respuesta";
+import { runCertSexualesCaducidad } from "@/app/lib/cron/cert-sexuales-caducidad";
 import { runEmailSequences } from "@/app/lib/cron/email-sequences";
 import { runExpirarPendientes } from "@/app/lib/cron/expirar-pendientes";
 import { runCancelHoldsHuerfanos } from "@/app/lib/cron/holds-huerfanos";
@@ -37,6 +38,10 @@ export async function runCronDiario() {
     "expirar-pendientes",
     runExpirarPendientes,
   );
+  const cert_sexuales_caducidad = await runTask(
+    "cert-sexuales-caducidad",
+    runCertSexualesCaducidad,
+  );
 
   const tasks = {
     actualizar_estados,
@@ -44,6 +49,7 @@ export async function runCronDiario() {
     email_sequences,
     holds_huerfanos,
     expirar_pendientes,
+    cert_sexuales_caducidad,
   };
 
   const allOk = Object.values(tasks).every((t) => taskSucceeded(t));
@@ -72,6 +78,7 @@ export function buildCronSummary(tasks) {
   const cr = tasks.calcular_respuesta;
   const hh = tasks.holds_huerfanos;
   const ep = tasks.expirar_pendientes;
+  const cs = tasks.cert_sexuales_caducidad;
 
   if (ae?.status === "ok" && ae.result) {
     const { iniciadas = 0, completadas = 0, liberadas = 0 } = ae.result;
@@ -130,6 +137,28 @@ export function buildCronSummary(tasks) {
     }
   } else if (ep?.status === "error") {
     parts.push(`expirar-pendientes: error (${ep.error})`);
+  }
+
+  if (cs?.status === "ok" && cs.result) {
+    const {
+      scanned = 0,
+      aviso30 = 0,
+      aviso7 = 0,
+      caducados = 0,
+      paused = 0,
+      support_sent = false,
+      errors = [],
+    } = cs.result;
+    parts.push(
+      `cert-sexuales: ${scanned} revisados, ${aviso30} aviso30, ${aviso7} aviso7, ${caducados} caducados, ${paused} anuncios pausados${support_sent ? ", resumen soporte" : ""}`,
+    );
+    if (Array.isArray(errors) && errors.length > 0) {
+      parts.push(
+        `${errors.length} error${errors.length === 1 ? "" : "es"} cert-sexuales: ${errors.slice(0, 3).join("; ")}`,
+      );
+    }
+  } else if (cs?.status === "error") {
+    parts.push(`cert-sexuales-caducidad: error (${cs.error})`);
   }
 
   return parts.length > 0
