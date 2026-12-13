@@ -15,6 +15,11 @@ export const REGISTRATION_CONSENT_TYPES = {
   autorizacionPublicidad: "autorizacion_publicidad",
 };
 
+/**
+ * Claves internas que deben quedar a true (la UI las agrupa en 2 casillas).
+ * Casilla (a) → mayor_edad + terminos_cancelaciones + intermediacion.
+ * Casilla (b) → privacidad.
+ */
 export const REQUIRED_REGISTRATION_CONSENT_KEYS = [
   "mayor_edad",
   "terminos_cancelaciones",
@@ -31,7 +36,33 @@ export function isTruthyConsent(value) {
 }
 
 /**
- * Valida las 4 casillas obligatorias del registro.
+ * Expande las 3 casillas de UI a los flags que espera el backend / trigger.
+ * (a) condicionesUso → mayor_edad + terminos_cancelaciones + intermediacion
+ * (b) privacidad
+ * (c) marketingEmail (opcional)
+ * autorizacionPublicidad solo en declaraciones de proveedor, no en registro.
+ *
+ * @param {{
+ *   condicionesUso?: unknown,
+ *   privacidad?: unknown,
+ *   marketingEmail?: unknown,
+ *   autorizacionPublicidad?: unknown,
+ * }} ui
+ */
+export function buildConsentsFromUiCheckboxes(ui = {}) {
+  const condiciones = isTruthyConsent(ui.condicionesUso);
+  return normalizeRegistrationConsents({
+    mayor_edad: condiciones,
+    terminos_cancelaciones: condiciones,
+    intermediacion: condiciones,
+    privacidad: ui.privacidad,
+    marketing_email: ui.marketingEmail,
+    autorizacion_publicidad: ui.autorizacionPublicidad,
+  });
+}
+
+/**
+ * Valida los flags internos obligatorios (4) tras expandir la UI.
  * @param {Record<string, unknown>} consents
  * @returns {{ ok: true } | { ok: false, error: string, missing: string[] }}
  */
@@ -49,7 +80,7 @@ export function validateRequiredRegistrationConsents(consents = {}) {
       ok: false,
       missing,
       error:
-        "Debes marcar las casillas obligatorias de edad, condiciones, privacidad e intermediación.",
+        "Debes marcar las casillas obligatorias de condiciones de uso y privacidad.",
     };
   }
   return { ok: true };

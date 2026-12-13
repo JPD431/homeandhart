@@ -1,15 +1,17 @@
 "use client";
 
-import Link from "@/app/components/LocaleLink";
 import { useEffect, useState } from "react";
 import { useCleanPathname } from "@/app/lib/use-clean-pathname";
 import { supabase } from "@/app/lib/supabase";
-import {
-  LEGAL_DOC_PATHS,
-  PRIVACY_VERSION,
-  TERMS_VERSION,
-} from "@/app/lib/legal-versions";
+import { PRIVACY_VERSION, TERMS_VERSION } from "@/app/lib/legal-versions";
 import { BRAND } from "@/app/components/brand";
+import { useLang } from "@/app/lib/LangContext";
+import { useTranslation } from "@/app/lib/i18n";
+import {
+  buildConsentsFromUiCheckboxes,
+  validateRequiredRegistrationConsents,
+} from "@/app/lib/registration-consents";
+import RegistrationConsentsFields from "@/app/components/RegistrationConsentsFields";
 
 const PRIMARY = BRAND.primary;
 
@@ -34,12 +36,16 @@ function shouldSkipPath(pathname) {
 /**
  * Modal bloqueante para usuarios logueados sin consentimiento vigente
  * (cuentas antiguas o tras cambio de versión de documentos).
+ * Mismas 3 casillas que el registro; (a) expande a los 4 flags internos.
  */
 export default function LegalConsentGate() {
   const pathname = useCleanPathname();
+  const { lang } = useLang();
+  const t = useTranslation(lang).registro;
   const [open, setOpen] = useState(false);
-  const [aceptaTerminos, setAceptaTerminos] = useState(false);
-  const [aceptaPrivacidad, setAceptaPrivacidad] = useState(false);
+  const [condicionesUso, setCondicionesUso] = useState(false);
+  const [privacidad, setPrivacidad] = useState(false);
+  const [marketingEmail, setMarketingEmail] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(true);
@@ -102,8 +108,15 @@ export default function LegalConsentGate() {
 
   async function handleAccept() {
     setError("");
-    if (!aceptaTerminos || !aceptaPrivacidad) {
-      setError("Debes aceptar ambos documentos para continuar.");
+    const consents = buildConsentsFromUiCheckboxes({
+      condicionesUso,
+      privacidad,
+      marketingEmail,
+      autorizacionPublicidad: false,
+    });
+    const validation = validateRequiredRegistrationConsents(consents);
+    if (!validation.ok) {
+      setError(t.errorTerminos);
       return;
     }
     setLoading(true);
@@ -114,6 +127,11 @@ export default function LegalConsentGate() {
         body: JSON.stringify({
           acepto_terminos: true,
           acepto_privacidad: true,
+          mayor_edad: consents.mayor_edad,
+          terminos_cancelaciones: consents.terminos_cancelaciones,
+          intermediacion: consents.intermediacion,
+          privacidad: consents.privacidad,
+          marketing_email: consents.marketing_email,
           source: "reaceptacion",
         }),
       });
@@ -122,8 +140,9 @@ export default function LegalConsentGate() {
         throw new Error(data.error || "No se pudo guardar");
       }
       setOpen(false);
-      setAceptaTerminos(false);
-      setAceptaPrivacidad(false);
+      setCondicionesUso(false);
+      setPrivacidad(false);
+      setMarketingEmail(false);
     } catch (err) {
       setError(err?.message || "Error al guardar el consentimiento");
     } finally {
@@ -156,47 +175,18 @@ export default function LegalConsentGate() {
           {TERMS_VERSION} / {PRIVACY_VERSION}).
         </p>
 
-        <label className="mt-5 flex min-h-[44px] cursor-pointer items-start gap-3">
-          <input
-            type="checkbox"
-            checked={aceptaTerminos}
-            onChange={(e) => setAceptaTerminos(e.target.checked)}
-            className="mt-1 h-5 w-5 shrink-0"
+        <div className="mt-5">
+          <RegistrationConsentsFields
+            t={t}
+            condicionesUso={condicionesUso}
+            onCondicionesUso={setCondicionesUso}
+            privacidad={privacidad}
+            onPrivacidad={setPrivacidad}
+            marketingEmail={marketingEmail}
+            onMarketingEmail={setMarketingEmail}
+            idPrefix="reaceptacion"
           />
-          <span className="text-xs leading-relaxed text-[#444]">
-            Acepto los{" "}
-            <Link
-              href={LEGAL_DOC_PATHS.terminos}
-              target="_blank"
-              className="font-medium underline"
-              style={{ color: PRIMARY }}
-            >
-              Términos de uso
-            </Link>{" "}
-            (v. {TERMS_VERSION})
-          </span>
-        </label>
-
-        <label className="mt-3 flex min-h-[44px] cursor-pointer items-start gap-3">
-          <input
-            type="checkbox"
-            checked={aceptaPrivacidad}
-            onChange={(e) => setAceptaPrivacidad(e.target.checked)}
-            className="mt-1 h-5 w-5 shrink-0"
-          />
-          <span className="text-xs leading-relaxed text-[#444]">
-            Acepto la{" "}
-            <Link
-              href={LEGAL_DOC_PATHS.privacidad}
-              target="_blank"
-              className="font-medium underline"
-              style={{ color: PRIMARY }}
-            >
-              Política de privacidad
-            </Link>{" "}
-            (v. {PRIVACY_VERSION})
-          </span>
-        </label>
+        </div>
 
         {error && (
           <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -207,7 +197,7 @@ export default function LegalConsentGate() {
         <button
           type="button"
           onClick={handleAccept}
-          disabled={loading || !aceptaTerminos || !aceptaPrivacidad}
+          disabled={loading || !condicionesUso || !privacidad}
           className="mt-5 min-h-[44px] w-full rounded-lg text-sm font-semibold text-white disabled:opacity-50"
           style={{ backgroundColor: PRIMARY }}
         >

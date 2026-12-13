@@ -568,22 +568,18 @@ export const translations = {
       codigoBtn: "🎁 ¿Tienes código de invitación? Añadir",
       labelCodigo: "Código de invitación",
       codigoAplicado: "✓ Aplicado · 1 reserva extra sin comisión",
-      consentMayorEdad: "Declaro que soy mayor de 18 años.",
-      consentTerminosA: "He leído y acepto las ",
-      consentTerminosLink: "Condiciones generales de uso",
-      consentTerminosB: " y la ",
-      consentCancelacionesLink:
+      consentCondicionesUsoA: "Soy mayor de 18 años y acepto las ",
+      consentCondicionesUsoLinkTerminos: "Condiciones generales de uso",
+      consentCondicionesUsoB: " y la ",
+      consentCondicionesUsoLinkCancelaciones:
         "Política de cancelaciones, reembolsos e incidencias",
-      consentTerminosC: ".",
+      consentCondicionesUsoC:
+        ". Entiendo que Home & Heart es una plataforma intermediaria y que el contrato de cada servicio se celebra directamente entre el cliente y quien lo presta.",
       consentPrivacidadA: "He leído la ",
       consentPrivacidadLink: "Política de privacidad",
       consentPrivacidadB: " y entiendo cómo se tratarán mis datos.",
-      consentIntermediacion:
-        "Entiendo que Home & Heart es una plataforma intermediaria y que el contrato de cada servicio se celebra directamente entre el cliente y quien lo presta.",
       consentMarketingEmail:
         "Quiero recibir novedades y ofertas de Home & Heart por correo electrónico. Puedo darme de baja en cualquier momento.",
-      consentAutorizacionPublicidad:
-        "Autorizo a Home & Heart a usar las fotos y textos de mi perfil y mis anuncios para promocionar la plataforma en su web, redes sociales y publicidad. Puedo retirar esta autorización en cualquier momento.",
       creando: "Creando cuenta…",
       crearBtn: "Crear cuenta gratis →",
       yaTienesCuenta: "¿Ya tienes cuenta?",
@@ -591,7 +587,7 @@ export const translations = {
       errorContrasenas: "Las contraseñas no coinciden.",
       errorContrasenaCorta: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
       errorTerminos:
-        "Debes marcar las casillas obligatorias de edad, condiciones, privacidad e intermediación.",
+        "Debes marcar las casillas obligatorias de condiciones de uso y privacidad.",
       errorCodigo: "Código no válido",
       verificacionTitulo: "Revisa tu email",
       verificacionDesc: (email) => `Te hemos enviado un enlace de verificación a ${email}. Haz clic en el enlace para activar tu cuenta.`,
@@ -623,6 +619,8 @@ export const translations = {
         "Entiendo que, para recibir pagos, tendré que completar la verificación de Stripe y aceptar sus condiciones.",
       consentResponsabilidadFiscal:
         "Entiendo que soy responsable de declarar los ingresos que obtenga a través de Home & Heart.",
+      consentAutorizacionPublicidad:
+        "Autorizo a Home & Heart a usar las fotos y textos de mi perfil y mis anuncios para promocionar la plataforma en su web, redes sociales y publicidad. Puedo retirar esta autorización en cualquier momento.",
       consentDerechoAlojamiento:
         "Declaro que soy propietario/a del alojamiento o cuento con autorización para ofrecerlo, y que cumplo las normas de la comunidad de propietarios, las licencias y los registros que le sean aplicables.",
       consentRequisitosLegalesNinos:
@@ -2384,22 +2382,18 @@ export const translations = {
       codigoBtn: "🎁 Have an invitation code? Add it",
       labelCodigo: "Invitation code",
       codigoAplicado: "✓ Applied · 1 extra booking without commission",
-      consentMayorEdad: "I declare that I am 18 years of age or older.",
-      consentTerminosA: "I have read and accept the ",
-      consentTerminosLink: "General Terms of Use",
-      consentTerminosB: " and the ",
-      consentCancelacionesLink:
+      consentCondicionesUsoA: "I am 18 years of age or older and accept the ",
+      consentCondicionesUsoLinkTerminos: "General Terms of Use",
+      consentCondicionesUsoB: " and the ",
+      consentCondicionesUsoLinkCancelaciones:
         "Cancellation, refunds and incidents Policy",
-      consentTerminosC: ".",
+      consentCondicionesUsoC:
+        ". I understand that Home & Heart is an intermediary platform and that the contract for each service is entered into directly between the client and the service provider.",
       consentPrivacidadA: "I have read the ",
       consentPrivacidadLink: "Privacy Policy",
       consentPrivacidadB: " and understand how my data will be processed.",
-      consentIntermediacion:
-        "I understand that Home & Heart is an intermediary platform and that the contract for each service is entered into directly between the client and the service provider.",
       consentMarketingEmail:
         "I want to receive news and offers from Home & Heart by email. I can unsubscribe at any time.",
-      consentAutorizacionPublicidad:
-        "I authorize Home & Heart to use the photos and texts from my profile and listings to promote the platform on its website, social media and advertising. I can withdraw this authorization at any time.",
       creando: "Creating account…",
       crearBtn: "Create free account →",
       yaTienesCuenta: "Already have an account?",
@@ -2407,7 +2401,7 @@ export const translations = {
       errorContrasenas: "Passwords do not match.",
       errorContrasenaCorta: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
       errorTerminos:
-        "You must tick the required boxes for age, terms, privacy and intermediary role.",
+        "You must tick the required boxes for terms of use and privacy.",
       errorCodigo: "Invalid code",
       verificacionTitulo: "Check your email",
       verificacionDesc: (email) => `We have sent a verification link to ${email}. Click the link to activate your account.`,
@@ -2439,6 +2433,8 @@ export const translations = {
         "I understand that, to receive payments, I will need to complete Stripe verification and accept its terms.",
       consentResponsabilidadFiscal:
         "I understand that I am responsible for declaring the income I earn through Home & Heart.",
+      consentAutorizacionPublicidad:
+        "I authorize Home & Heart to use the photos and texts from my profile and listings to promote the platform on its website, social media and advertising. I can withdraw this authorization at any time.",
       consentDerechoAlojamiento:
         "I declare that I own the accommodation or am authorised to offer it, and that I comply with homeowners' association rules, licences and registers that apply to it.",
       consentRequisitosLegalesNinos:

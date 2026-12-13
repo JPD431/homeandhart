@@ -69,7 +69,7 @@ describe("validateProviderDeclarations", () => {
       tipo_proveedor: "particular",
       nif_cif: null,
       nombre_comercial: null,
-      consents: ALL,
+      consents: { ...ALL, autorizacion_publicidad: false },
       skipProfileFields: false,
     });
   });
@@ -93,10 +93,29 @@ describe("validateProviderDeclarations", () => {
       tipo_proveedor: "profesional",
       nif_cif: "12345678Z",
       nombre_comercial: null,
-      consents: ALL,
+      consents: { ...ALL, autorizacion_publicidad: false },
       skipProfileFields: false,
     });
     expect(isValidSpanishNifCif("B12345674")).toBe(true);
+  });
+
+  it("autorizacion_publicidad opcional se incluye en filas si está marcada", () => {
+    const validated = validateProviderDeclarations({
+      tipo_proveedor: "particular",
+      ...ALL,
+      autorizacion_publicidad: true,
+    });
+    expect(validated.ok).toBe(true);
+    expect(validated.consents.autorizacion_publicidad).toBe(true);
+    const rows = buildProviderDeclarationConsentRows("u1", validated, {
+      source: "api",
+      ipAddress: "1.2.3.4",
+      acceptedAt: "2026-12-13T12:00:00.000Z",
+    });
+    expect(rows.map((r) => r.document_type)).toContain(
+      "autorizacion_publicidad",
+    );
+    expect(rows.every((r) => r.source === "api")).toBe(true);
   });
 
   it("exige declaraciones verticales pendientes", () => {
