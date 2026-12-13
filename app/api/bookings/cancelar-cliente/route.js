@@ -19,6 +19,7 @@ import {
   devolverCreditoCliente,
   roundMoney,
 } from "@/app/lib/stripe-reembolso";
+import { registrarResultadoReembolso } from "@/app/lib/reembolso-fiable";
 import { notifyBookingEvent } from "@/app/lib/notifications";
 import { registrarCancelacion } from "@/app/lib/cancelaciones";
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
@@ -601,6 +602,30 @@ async function guardarReembolsoClienteEnBooking(bookingId, reembolso) {
   }
 }
 
+/** Actualiza reembolso_estado tras el intento Stripe (completado / pendiente). */
+async function guardarEstadoReembolsoStripe(booking, reembolso) {
+  const tarjeta = Number(reembolso.tarjeta) || 0;
+  // Sin cargo de tarjeta: crédito-only o 0 € → completado sin Stripe.
+  if (!(tarjeta > 0) || !booking.payment_intent_id) {
+    const result = await registrarResultadoReembolso(supabaseAdmin, booking, {
+      stripe_ok: true,
+      incrementIntentos: true,
+    });
+    return { ...reembolso, reembolso_estado: result.estado || "completado" };
+  }
+
+  const result = await registrarResultadoReembolso(supabaseAdmin, booking, {
+    stripe_ok: reembolso.stripe_ok !== false,
+    stripe_error: reembolso.stripe_error || null,
+    incrementIntentos: true,
+  });
+  return {
+    ...reembolso,
+    reembolso_estado: result.estado,
+    reembolso_intentos: result.intentos,
+  };
+}
+
 async function liberarFechasReserva(bookingId) {
   try {
     const { error } = await supabaseAdmin
@@ -822,9 +847,13 @@ export async function POST(request) {
 
   await liberarFechasReserva(bookingId);
 
-  const reembolso = await calcularYAplicarReembolso(booking, service);
+  let reembolso = await calcularYAplicarReembolso(booking, service);
 
   await guardarReembolsoClienteEnBooking(bookingId, reembolso);
+  reembolso = await guardarEstadoReembolsoStripe(
+    { ...booking, estado: "cancelada" },
+    reembolso,
+  );
 
   const compensacion =
     await aplicarCompensacionProveedorCancelacionCliente(

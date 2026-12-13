@@ -338,6 +338,9 @@ export default function ReservaDetallePage() {
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.ok) {
       const reembolso = data.reembolso ?? {};
+      const reembolsoEstado =
+        reembolso.reembolso_estado ||
+        (reembolso.stripe_ok === false ? "pendiente" : "completado");
       setBooking((prev) => ({
         ...prev,
         estado: data.estado,
@@ -346,8 +349,13 @@ export default function ReservaDetallePage() {
           reembolso.bruto != null ? reembolso.bruto : null,
         reembolso_cliente_credito:
           reembolso.credito != null ? reembolso.credito : null,
+        reembolso_estado: reembolsoEstado,
       }));
-      setSuccessMessage(t.reserva.canceladaOk);
+      setSuccessMessage(
+        reembolsoEstado === "pendiente" || reembolsoEstado === "fallido"
+          ? t.reserva.canceladaReembolsoPendiente
+          : t.reserva.canceladaOk,
+      );
     } else {
       setErrorMessage(data.error || t.reserva.canceladaError);
     }
@@ -783,28 +791,36 @@ export default function ReservaDetallePage() {
                   ) : null}
                   {refundBreakdown && (
                     <div className="mt-3 space-y-1 rounded-lg bg-[#f7f5f2] px-3 py-2 text-xs">
-                      <p style={{ color: GREEN }}>
-                        {t.reserva.devolucion}{" "}
-                        {formatBookingPrice(refundBreakdown.reembolsoTotal)} (
-                        {refundBreakdown.reembolsoPct}%)
-                      </p>
-                      {refundBreakdown.reembolsoCredito > 0 && (
-                        <p style={{ color: GREEN }}>
-                          +
-                          {formatBookingPrice(refundBreakdown.reembolsoCredito)}{" "}
-                          {t.reserva.aTuCredito}
+                      {refundBreakdown.reembolsoPendiente ? (
+                        <p className="leading-relaxed" style={{ color: "#444" }}>
+                          {t.reserva.reembolsoEnTramite}
                         </p>
-                      )}
-                      {refundBreakdown.comisionRetenida &&
-                        t.reserva.notaComisionNoDevuelta && (
-                          <p className="leading-relaxed" style={{ color: "#888" }}>
-                            {t.reserva.notaComisionNoDevuelta}
+                      ) : (
+                        <>
+                          <p style={{ color: GREEN }}>
+                            {t.reserva.devolucion}{" "}
+                            {formatBookingPrice(refundBreakdown.reembolsoTotal)} (
+                            {refundBreakdown.reembolsoPct}%)
                           </p>
-                        )}
-                      <p className="font-semibold" style={{ color: PRIMARY }}>
-                        {t.reserva.pagasFinalmente}{" "}
-                        {formatBookingPrice(refundBreakdown.importeFinal)}
-                      </p>
+                          {refundBreakdown.reembolsoCredito > 0 && (
+                            <p style={{ color: GREEN }}>
+                              +
+                              {formatBookingPrice(refundBreakdown.reembolsoCredito)}{" "}
+                              {t.reserva.aTuCredito}
+                            </p>
+                          )}
+                          {refundBreakdown.comisionRetenida &&
+                            t.reserva.notaComisionNoDevuelta && (
+                              <p className="leading-relaxed" style={{ color: "#888" }}>
+                                {t.reserva.notaComisionNoDevuelta}
+                              </p>
+                            )}
+                          <p className="font-semibold" style={{ color: PRIMARY }}>
+                            {t.reserva.pagasFinalmente}{" "}
+                            {formatBookingPrice(refundBreakdown.importeFinal)}
+                          </p>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>

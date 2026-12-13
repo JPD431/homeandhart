@@ -3290,6 +3290,60 @@ export async function dispatchPlatformEmail(payload = {}) {
       return { ok: true, status: 200, data: { success: true } };
     }
 
+    if (tipo === "soporte_reembolso_alerta") {
+      const { resolveSupportNotificationEmail } = await import(
+        "@/app/lib/cert-sexuales-caducidad"
+      );
+      const to =
+        (typeof data.to === "string" && data.to.includes("@")
+          ? data.to
+          : null) || resolveSupportNotificationEmail();
+      const kind = data.kind === "fallido" || data.kind === "10d" ? data.kind : "pendiente";
+      const bookingId = String(data.booking_id || "").replace(/</g, "&lt;");
+      const pi = String(data.payment_intent_id || "—").replace(/</g, "&lt;");
+      const intentos = Number(data.reembolso_intentos) || 0;
+      const errMsg = String(data.reembolso_ultimo_error || "—").replace(/</g, "&lt;");
+      const desde = String(data.reembolso_pendiente_desde || "—").replace(/</g, "&lt;");
+      const tarjeta = Number(data.reembolso_tarjeta) || 0;
+      const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
+      const adminUrl = `${baseUrl}/admin`;
+
+      const titles = {
+        pendiente: "Reembolso pendiente (Stripe falló)",
+        fallido: "Reembolso fallido tras 5 intentos",
+        "10d": "Reembolso pendiente ≥10 días (SLA 14 días)",
+      };
+      const title = titles[kind] || titles.pendiente;
+
+      const result = await resend.emails.send({
+        from: FROM,
+        to,
+        subject: `[Reembolso] ${title} · ${bookingId || "reserva"}`,
+        html: emailLayout({
+          title,
+          bodyHtml: `
+            <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">${title}</h1>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Reserva:</strong> ${bookingId || "—"}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>PaymentIntent:</strong> ${pi}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Importe tarjeta:</strong> ${tarjeta.toFixed(2)} €</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Intentos:</strong> ${intentos}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Pendiente desde:</strong> ${desde}</p>
+            <p style="margin:0 0 16px;font-size:14px;line-height:1.6;"><strong>Último error:</strong> ${errMsg}</p>
+            <p style="margin:0;text-align:center;">
+              <a href="${adminUrl}" style="display:inline-block;background-color:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:15px;font-weight:600;">
+                Abrir admin →
+              </a>
+            </p>
+          `,
+        }),
+      });
+
+      if (result.error) {
+        return { ok: false, status: 400, error: result.error.message };
+      }
+      return { ok: true, status: 200, data: { success: true } };
+    }
+
     if (tipo === "soporte_contacto") {
       // Email dirigido a soporte@ — no es secuencia al usuario.
       const soporteTo = "soporte@homeandheart.es";

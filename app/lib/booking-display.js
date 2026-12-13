@@ -524,13 +524,17 @@ export function wasClientCommissionRetainedOnCancel(booking) {
 }
 
 export function getCancelRefundBreakdown(booking) {
-  if (getBookingEstado(booking) !== "cancelada") return null;
+  const estado = getBookingEstado(booking);
+  if (estado !== "cancelada" && estado !== "cancelada_proveedor") return null;
   if (booking.reembolso_cliente_total == null) return null;
 
   const precioTotal = Number(booking.precio_total) || 0;
   const reembolsoTotal = Number(booking.reembolso_cliente_total) || 0;
   const reembolsoPct = Number(booking.reembolso_cliente_pct) || 0;
   const reembolsoCredito = Number(booking.reembolso_cliente_credito) || 0;
+  const pendiente =
+    booking.reembolso_estado === "pendiente" ||
+    booking.reembolso_estado === "fallido";
 
   return {
     importeFinal: Math.max(0, precioTotal - reembolsoTotal),
@@ -538,6 +542,8 @@ export function getCancelRefundBreakdown(booking) {
     reembolsoPct,
     reembolsoCredito,
     comisionRetenida: wasClientCommissionRetainedOnCancel(booking),
+    reembolsoPendiente: pendiente,
+    reembolsoEstado: booking.reembolso_estado || null,
   };
 }
 

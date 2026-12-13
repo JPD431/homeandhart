@@ -12,7 +12,9 @@ import { calcularRepartoIndemnizacion } from "@/app/lib/penalizacion-cancel-prov
 import {
   aplicarReembolsoStripeBooking,
   calcularReembolsoTotal,
+  roundMoney,
 } from "@/app/lib/stripe-reembolso";
+import { registrarResultadoReembolso } from "@/app/lib/reembolso-fiable";
 
 const supabaseAdmin = createServiceClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -89,6 +91,48 @@ async function handleStripeForCancellation(booking) {
   );
 
   return { ...result, reembolso };
+}
+
+/** Guarda importes + reembolso_estado (completado / pendiente). */
+async function persistReembolsoCancelProveedor(booking, reembolso, stripe_ok, stripe_error) {
+  const bookingWithEstado = { ...booking, estado: "cancelada_proveedor" };
+  const { error } = await supabaseAdmin
+    .from("bookings")
+    .update({
+      reembolso_cliente_pct: 100,
+      reembolso_cliente_total: roundMoney(reembolso.bruto),
+      reembolso_cliente_credito: roundMoney(reembolso.credito),
+    })
+    .eq("id", booking.id);
+
+  if (error) {
+    console.error(
+      "[bookings/cancel-proveedor] No se pudo guardar desglose reembolso:",
+      error,
+      { bookingId: booking.id },
+    );
+  }
+
+  const tarjeta = Number(reembolso.tarjeta) || 0;
+  if (!(tarjeta > 0) || !booking.payment_intent_id) {
+    const result = await registrarResultadoReembolso(
+      supabaseAdmin,
+      bookingWithEstado,
+      { stripe_ok: true, incrementIntentos: true },
+    );
+    return result.estado || "completado";
+  }
+
+  const result = await registrarResultadoReembolso(
+    supabaseAdmin,
+    bookingWithEstado,
+    {
+      stripe_ok: stripe_ok !== false,
+      stripe_error: stripe_error || null,
+      incrementIntentos: true,
+    },
+  );
+  return result.estado;
 }
 
 /**
@@ -334,6 +378,14 @@ export async function POST(request) {
 
       if (existingPenalizacion) {
         // Recovery: reembolso Stripe + crédito aplicado son idempotentes.
+        const { data: refundRow } = await supabaseAdmin
+          .from("bookings")
+          .select(
+            "reembolso_estado, reembolso_intentos, reembolso_pendiente_desde, reembolso_ultimo_error",
+          )
+          .eq("id", bookingId)
+          .maybeSingle();
+
         let stripe_ok = true;
         let stripe_error = undefined;
         if (booking.payment_intent_id) {
@@ -349,6 +401,13 @@ export async function POST(request) {
         const creditResult = await restoreAppliedCredit(booking);
         const reembolso =
           creditResult.reembolso ?? calcularReembolsoTotal(booking);
+
+        const reembolso_estado = await persistReembolsoCancelProveedor(
+          { ...booking, ...refundRow },
+          reembolso,
+          stripe_ok,
+          stripe_error,
+        );
 
         let sinComisionRestore = { restored: false, skipped: true };
         try {
@@ -370,6 +429,7 @@ export async function POST(request) {
           already_processed: true,
           estado: "cancelada_proveedor",
           stripe_ok,
+          reembolso_estado,
           ...(stripe_error ? { stripe_error } : {}),
           penalizacion_ok: true,
           garantia_ok: true,
@@ -455,6 +515,13 @@ export async function POST(request) {
 
   const creditResult = await restoreAppliedCredit(booking);
   if (creditResult.reembolso) reembolso = creditResult.reembolso;
+
+  const reembolso_estado = await persistReembolsoCancelProveedor(
+    booking,
+    reembolso,
+    stripe_ok,
+    stripe_error,
+  );
 
   try {
     await registrarCancelacion({
@@ -575,6 +642,7 @@ export async function POST(request) {
     estado: "cancelada_proveedor",
     already_processed: !wonClaim,
     stripe_ok,
+    reembolso_estado,
     penalizacion_ok,
     garantia_ok,
     num_alternativas,

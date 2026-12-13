@@ -77,7 +77,7 @@ async function ejecutarCaptureProveedorStripe(supabaseAdmin, booking, bookingsEn
       capture = await capturarYTransferirPago(
         supabaseAdmin,
         booking.payment_intent_id,
-        { logPrefix: LOG_PREFIX },
+        { logPrefix: LOG_PREFIX, allowBlockedEstados: true },
       );
     } catch (err) {
       return {

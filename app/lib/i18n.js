@@ -392,7 +392,11 @@ export const translations = {
       notaComisionNoDevuelta:
         "La comisión de gestión no se devolvió por cancelar con menos de 7 días de antelación.",
       canceladaOk: "Reserva cancelada correctamente.",
+      canceladaReembolsoPendiente:
+        "Tu cancelación está registrada. Estamos tramitando el reembolso y te avisaremos por correo cuando esté hecho.",
       canceladaError: "No se pudo cancelar la reserva.",
+      reembolsoEnTramite:
+        "Tu cancelación está registrada. Estamos tramitando el reembolso y te avisaremos por correo cuando esté hecho.",
       incidenciaEnviada: "Incidencia enviada. Nuestro equipo la revisará y te contactará.",
     },
     familia: {
@@ -1445,6 +1449,10 @@ export const translations = {
         `¿Cancelar esta reserva? El cliente recuperará el 100 % (tarjeta y crédito). Se te aplicará una penalización de ${importe} que se descontará de tus próximos pagos.`,
       confirmarCompletar: "¿Confirmas que el servicio se realizó correctamente? Se marcará como completado y se liberará el pago al proveedor.",
       canceladaOk: "Reserva cancelada correctamente.",
+      canceladaReembolsoPendiente:
+        "Tu cancelación está registrada. Estamos tramitando el reembolso y te avisaremos por correo cuando esté hecho.",
+      reembolsoEnTramite:
+        "Tu cancelación está registrada. Estamos tramitando el reembolso y te avisaremos por correo cuando esté hecho.",
       canceladaError: "No se pudo cancelar la reserva. Inténtalo de nuevo.",
       reservaAceptada: "Reserva aceptada correctamente.",
       reservaRechazada: "Reserva rechazada. Se ha liberado el pago del cliente.",
@@ -2195,7 +2203,11 @@ export const translations = {
       notaComisionNoDevuelta:
         "The management fee was not refunded because the booking was cancelled with less than 7 days' notice.",
       canceladaOk: "Booking cancelled successfully.",
+      canceladaReembolsoPendiente:
+        "Your cancellation is registered. We are processing the refund and will email you when it is done.",
       canceladaError: "Could not cancel the booking.",
+      reembolsoEnTramite:
+        "Your cancellation is registered. We are processing the refund and will email you when it is done.",
       incidenciaEnviada: "Incident reported. Our team will review it and contact you.",
     },
     familia: {
@@ -3247,6 +3259,10 @@ export const translations = {
         `Cancel this booking? The client will recover 100% (card and credit). A penalty of ${importe} will be deducted from your future payouts.`,
       confirmarCompletar: "Confirm the service was completed correctly? It will be marked as completed and payment will be released to the provider.",
       canceladaOk: "Booking cancelled successfully.",
+      canceladaReembolsoPendiente:
+        "Your cancellation is registered. We are processing the refund and will email you when it is done.",
+      reembolsoEnTramite:
+        "Your cancellation is registered. We are processing the refund and will email you when it is done.",
       canceladaError: "Could not cancel the booking. Please try again.",
       reservaAceptada: "Booking accepted successfully.",
       reservaRechazada: "Booking declined. The client's payment has been released.",

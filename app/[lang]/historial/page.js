@@ -163,7 +163,11 @@ function BookingCard({
             {service.titulo || "Servicio Home&Heart"}
           </p>
           <div className="shrink-0 text-right">
-            {refundBreakdown ? (
+            {refundBreakdown?.reembolsoPendiente ? (
+              <p className="max-w-[11rem] text-left text-[10px] leading-snug text-[#444]">
+                {t.historial.reembolsoEnTramite}
+              </p>
+            ) : refundBreakdown ? (
               <>
                 <p className="text-[13px] font-semibold" style={{ color: PRIMARY }}>
                   {t.historial.pagas} {formatBookingPrice(refundBreakdown.importeFinal)}
@@ -504,6 +508,9 @@ export default function HistorialPage() {
 
     if (res.ok && data.ok) {
       const reembolso = data.reembolso ?? {};
+      const reembolsoEstado =
+        reembolso.reembolso_estado ||
+        (reembolso.stripe_ok === false ? "pendiente" : "completado");
       setBookings((prev) =>
         prev.map((b) =>
           b.id === booking.id
@@ -515,6 +522,7 @@ export default function HistorialPage() {
                   reembolso.bruto != null ? reembolso.bruto : null,
                 reembolso_cliente_credito:
                   reembolso.credito != null ? reembolso.credito : null,
+                reembolso_estado: reembolsoEstado,
               }
             : b,
         ),
@@ -525,7 +533,11 @@ export default function HistorialPage() {
           (prev) => Math.round((prev + creditoDevuelto) * 100) / 100,
         );
       }
-      showSuccess(t.historial.canceladaOk);
+      showSuccess(
+        reembolsoEstado === "pendiente" || reembolsoEstado === "fallido"
+          ? t.historial.canceladaReembolsoPendiente
+          : t.historial.canceladaOk,
+      );
     } else {
       const msg = data.error || t.historial.canceladaError;
       setErrorMessage(msg);
