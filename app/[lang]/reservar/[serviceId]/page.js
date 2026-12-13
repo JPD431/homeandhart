@@ -4967,6 +4967,15 @@ export default function ReservarPage() {
                 {t?.declaraciones?.avisoMensajeLibre ||
                   "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio."}
               </p>
+              {selectedServices.some((s) => s?.vertical === "mascotas") ? (
+                <p
+                  className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]"
+                  data-testid="aviso-microchip-mascotas"
+                >
+                  {t?.reservar?.avisoMicrochipMascotas ||
+                    "Recuerda que perros, gatos y hurones deben estar identificados con microchip y registrados, según la normativa. Si tu perro es de una raza considerada potencialmente peligrosa, debes cumplir también la normativa aplicable (licencia, registro y seguro). Estas obligaciones son del propietario del animal."}
+                </p>
+              ) : null}
 
               {precioListo && priceSummary.total > 0 && familiaInfo && (
                 <div
