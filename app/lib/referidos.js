@@ -1,35 +1,41 @@
-// -- ALTER TABLE profiles ADD COLUMN IF NOT EXISTS reservas_sin_comision_cliente integer DEFAULT 3;
-// -- ALTER TABLE profiles ADD COLUMN IF NOT EXISTS reservas_sin_comision_proveedor integer DEFAULT 3;
-// -- ALTER TABLE profiles ADD COLUMN IF NOT EXISTS codigo_referido text UNIQUE;
-// -- ALTER TABLE profiles ADD COLUMN IF NOT EXISTS referido_por text;
-// -- ALTER TABLE profiles ADD COLUMN IF NOT EXISTS referidos_count integer DEFAULT 0;
+export {
+  REFERIDO_MIN_PAGO_EUR,
+  REFERIDO_INCIDENCIA_HORAS,
+  REFERIDO_TOPE_ANUAL,
+  REFERIDO_TOPE_VENTANA_MESES,
+  CODIGO_REFERIDO_ALPHABET,
+  MOTIVO_TOPE_ANUAL,
+  MOTIVO_WAITING_72H,
+  MOTIVO_IMPORTE_INSUFICIENTE,
+  MOTIVO_REEMBOLSADA,
+  MOTIVO_CANCELADA,
+  MOTIVO_AUTO_DEAL,
+  MOTIVO_SAME_FAMILIA,
+  MOTIVO_CONCEDIDO,
+  normalizeNombreForCodigo,
+  generateCodigoReferido,
+  isCodigoReferidoFormatoNuevo,
+  buildReferralLink,
+  stripePaidEur,
+  bookingEstaReembolsada,
+  evaluateReferidoBookingEligibility,
+  ventanaTopeReferidosDesde,
+} from "@/app/lib/referidos-core";
 
-export function normalizeNombreForCodigo(value) {
-  return (value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z]/g, "")
-    .toUpperCase()
-    .slice(0, 6)
-    .padEnd(6, "X");
-}
+import {
+  MOTIVO_TOPE_ANUAL,
+  MOTIVO_WAITING_72H,
+  MOTIVO_AUTO_DEAL,
+  MOTIVO_SAME_FAMILIA,
+  MOTIVO_IMPORTE_INSUFICIENTE,
+  MOTIVO_REEMBOLSADA,
+  MOTIVO_CANCELADA,
+  MOTIVO_CONCEDIDO,
+  REFERIDO_TOPE_ANUAL,
+  evaluateReferidoBookingEligibility,
+  ventanaTopeReferidosDesde,
+} from "@/app/lib/referidos-core";
 
-export function generateCodigoReferido(nombre) {
-  const prefix = normalizeNombreForCodigo(nombre);
-  const random = Math.floor(100 + Math.random() * 900);
-  return `HH-${prefix}${random}`;
-}
-
-export function buildReferralLink(codigo) {
-  return `https://homeandheart.es/registro?ref=${encodeURIComponent(codigo)}`;
-}
-
-/**
- * ¿El referidor pertenece a la misma familia de la reserva?
- * @param {import("@supabase/supabase-js").SupabaseClient} supabaseAdmin
- * @param {string|null|undefined} familiaId
- * @param {string} referidorId
- */
 async function referidorEnMismaFamilia(supabaseAdmin, familiaId, referidorId) {
   if (!familiaId || !referidorId) return false;
   const { data, error } = await supabaseAdmin
@@ -51,14 +57,72 @@ async function referidorEnMismaFamilia(supabaseAdmin, familiaId, referidorId) {
   return Boolean(data);
 }
 
+async function logPremioReferido(supabaseAdmin, row) {
+  const { error } = await supabaseAdmin.from("referidos_premios_log").insert({
+    referido_id: row.referido_id,
+    referidor_id: row.referidor_id,
+    booking_id: row.booking_id ?? null,
+    resultado: row.resultado,
+    motivo: row.motivo,
+  });
+  if (error) {
+    console.error("[referidos] Error escribiendo referidos_premios_log:", error);
+  }
+}
+
+async function yaLogueadoDenegado(
+  supabaseAdmin,
+  { referidoId, bookingId, motivo },
+) {
+  let q = supabaseAdmin
+    .from("referidos_premios_log")
+    .select("id")
+    .eq("referido_id", referidoId)
+    .eq("resultado", "denegado")
+    .eq("motivo", motivo);
+  if (bookingId) {
+    q = q.eq("booking_id", bookingId);
+  }
+  const { data, error } = await q.limit(1).maybeSingle();
+  if (error) {
+    console.error("[referidos] Error leyendo log denegado:", error);
+    return false;
+  }
+  return Boolean(data);
+}
+
 /**
- * Premia al referidor cuando el referido COMPLETA una reserva (estado completada).
- * Idempotente vía referido_premiado (update atómico).
- * No premia auto-deal (proveedor = referidor) ni misma familia activa.
+ * Cuenta premios concedidos al referidor en los últimos 12 meses.
+ */
+export async function countPremiosReferidor12m(
+  supabaseAdmin,
+  referidorId,
+  opts = {},
+) {
+  const since = ventanaTopeReferidosDesde(opts.now ?? Date.now());
+  const { count, error } = await supabaseAdmin
+    .from("referidos_premios_log")
+    .select("id", { count: "exact", head: true })
+    .eq("referidor_id", referidorId)
+    .eq("resultado", "concedido")
+    .gte("created_at", since);
+
+  if (error) {
+    console.error("[referidos] Error contando tope anual:", error);
+    throw new Error(error.message || "Error contando premios de referido");
+  }
+  return Number(count) || 0;
+}
+
+/**
+ * Premia al referidor cuando el referido tiene una reserva elegible.
+ * Condiciones: completada, pago Stripe ≥ 40 €, no reembolsada/cancelada,
+ * ≥ 72 h desde fin del servicio, tope 8/12 meses.
+ * Idempotente vía referido_premiado. Si waiting_72h → no marca; el cron reintenta.
  *
- * @param {string} referidoUserId — cliente de la reserva
+ * @param {string} referidoUserId
  * @param {import("@supabase/supabase-js").SupabaseClient} supabaseAdmin
- * @param {{ bookingId: string }} opts — reserva que acaba de pasar a completada
+ * @param {{ bookingId: string, now?: Date | number }} opts
  */
 export async function rewardReferidorPrimeraReserva(
   referidoUserId,
@@ -67,6 +131,7 @@ export async function rewardReferidorPrimeraReserva(
 ) {
   const bookingId =
     typeof opts?.bookingId === "string" ? opts.bookingId.trim() : "";
+  const now = opts.now ?? Date.now();
 
   try {
     if (!referidoUserId || !bookingId) {
@@ -97,7 +162,7 @@ export async function rewardReferidorPrimeraReserva(
     const { data: booking, error: bookingError } = await supabaseAdmin
       .from("bookings")
       .select(
-        "id, cliente_id, service_id, estado, familia_id, services:service_id(proveedor_id)",
+        "id, cliente_id, service_id, estado, familia_id, fecha_inicio, fecha_fin, precio_total, credito_aplicado, payment_intent_id, reembolso_estado, reembolso_cliente_total, reembolso_cliente_credito, services:service_id(proveedor_id)",
       )
       .eq("id", bookingId)
       .maybeSingle();
@@ -115,18 +180,63 @@ export async function rewardReferidorPrimeraReserva(
       return { rewarded: false, reason: "booking_mismatch" };
     }
 
-    if (booking.estado !== "completada") {
-      return { rewarded: false, reason: "not_completed" };
+    const eligibility = evaluateReferidoBookingEligibility(booking, { now });
+    if (!eligibility.ok) {
+      if (eligibility.reason === MOTIVO_WAITING_72H) {
+        return { rewarded: false, reason: MOTIVO_WAITING_72H };
+      }
+      if (eligibility.reason === "not_completed") {
+        return { rewarded: false, reason: "not_completed" };
+      }
+
+      if (
+        eligibility.permanent &&
+        !(await yaLogueadoDenegado(supabaseAdmin, {
+          referidoId: referidoUserId,
+          bookingId,
+          motivo: eligibility.reason,
+        }))
+      ) {
+        await logPremioReferido(supabaseAdmin, {
+          referido_id: referidoUserId,
+          referidor_id: referidorId,
+          booking_id: bookingId,
+          resultado: "denegado",
+          motivo: eligibility.reason,
+        });
+        await supabaseAdmin
+          .from("profiles")
+          .update({ premio_denegado_motivo: eligibility.reason })
+          .eq("id", referidoUserId)
+          .eq("referido_premiado", false);
+      }
+
+      return { rewarded: false, reason: eligibility.reason };
     }
 
     const proveedorId = booking.services?.proveedor_id || null;
     if (proveedorId && proveedorId === referidorId) {
-      // Auto-deal: no premiar; no marcar referido_premiado (una reserva legítima posterior sí podrá).
-      console.info(
-        "[referidos] Skip premio (auto-deal proveedor=referidor)",
-        { referidoUserId, bookingId, referidorId },
-      );
-      return { rewarded: false, reason: "auto_deal" };
+      console.info("[referidos] Skip premio (auto-deal proveedor=referidor)", {
+        referidoUserId,
+        bookingId,
+        referidorId,
+      });
+      if (
+        !(await yaLogueadoDenegado(supabaseAdmin, {
+          referidoId: referidoUserId,
+          bookingId,
+          motivo: MOTIVO_AUTO_DEAL,
+        }))
+      ) {
+        await logPremioReferido(supabaseAdmin, {
+          referido_id: referidoUserId,
+          referidor_id: referidorId,
+          booking_id: bookingId,
+          resultado: "denegado",
+          motivo: MOTIVO_AUTO_DEAL,
+        });
+      }
+      return { rewarded: false, reason: MOTIVO_AUTO_DEAL };
     }
 
     if (
@@ -142,12 +252,63 @@ export async function rewardReferidorPrimeraReserva(
         referidorId,
         familiaId: booking.familia_id,
       });
-      return { rewarded: false, reason: "same_familia" };
+      if (
+        !(await yaLogueadoDenegado(supabaseAdmin, {
+          referidoId: referidoUserId,
+          bookingId,
+          motivo: MOTIVO_SAME_FAMILIA,
+        }))
+      ) {
+        await logPremioReferido(supabaseAdmin, {
+          referido_id: referidoUserId,
+          referidor_id: referidorId,
+          booking_id: bookingId,
+          resultado: "denegado",
+          motivo: MOTIVO_SAME_FAMILIA,
+        });
+      }
+      return { rewarded: false, reason: MOTIVO_SAME_FAMILIA };
+    }
+
+    let premios12m;
+    try {
+      premios12m = await countPremiosReferidor12m(supabaseAdmin, referidorId, {
+        now,
+      });
+    } catch {
+      return { rewarded: false, reason: "tope_count_error" };
+    }
+
+    if (premios12m >= REFERIDO_TOPE_ANUAL) {
+      if (
+        !(await yaLogueadoDenegado(supabaseAdmin, {
+          referidoId: referidoUserId,
+          bookingId,
+          motivo: MOTIVO_TOPE_ANUAL,
+        }))
+      ) {
+        await logPremioReferido(supabaseAdmin, {
+          referido_id: referidoUserId,
+          referidor_id: referidorId,
+          booking_id: bookingId,
+          resultado: "denegado",
+          motivo: MOTIVO_TOPE_ANUAL,
+        });
+        await supabaseAdmin
+          .from("profiles")
+          .update({ premio_denegado_motivo: MOTIVO_TOPE_ANUAL })
+          .eq("id", referidoUserId)
+          .eq("referido_premiado", false);
+      }
+      return { rewarded: false, reason: MOTIVO_TOPE_ANUAL };
     }
 
     const { data: marked, error: markError } = await supabaseAdmin
       .from("profiles")
-      .update({ referido_premiado: true })
+      .update({
+        referido_premiado: true,
+        premio_denegado_motivo: null,
+      })
       .eq("id", referidoUserId)
       .eq("referido_premiado", false)
       .select("referido_por")
@@ -209,6 +370,14 @@ export async function rewardReferidorPrimeraReserva(
       return { rewarded: false, reason: "reward_error" };
     }
 
+    await logPremioReferido(supabaseAdmin, {
+      referido_id: referidoUserId,
+      referidor_id: referidor.id,
+      booking_id: bookingId,
+      resultado: "concedido",
+      motivo: MOTIVO_CONCEDIDO,
+    });
+
     return { rewarded: true, referidorId: referidor.id };
   } catch (err) {
     console.error(
@@ -218,4 +387,104 @@ export async function rewardReferidorPrimeraReserva(
     );
     return { rewarded: false, reason: "exception" };
   }
+}
+
+/**
+ * Busca reservas completadas del invitado aún no premiado y reintenta el premio.
+ * Usado por el cron diario tras las 72 h.
+ *
+ * @param {import("@supabase/supabase-js").SupabaseClient} supabaseAdmin
+ * @param {{ limit?: number, now?: Date | number }} [opts]
+ */
+export async function processReferidosPremiosPendientes(
+  supabaseAdmin,
+  opts = {},
+) {
+  const limit = Number(opts.limit) > 0 ? Number(opts.limit) : 100;
+  const now = opts.now ?? Date.now();
+  const stats = {
+    scanned: 0,
+    rewarded: 0,
+    waiting: 0,
+    denied: 0,
+    skipped: 0,
+    errors: [],
+  };
+
+  const { data: pendientes, error } = await supabaseAdmin
+    .from("profiles")
+    .select("id, referido_por")
+    .not("referido_por", "is", null)
+    .eq("referido_premiado", false)
+    .limit(limit);
+
+  if (error) {
+    console.error("[referidos] Error listando pendientes:", error);
+    return {
+      ...stats,
+      errors: [error.message || String(error)],
+    };
+  }
+
+  for (const perfil of pendientes || []) {
+    stats.scanned += 1;
+    const { data: bookings, error: bErr } = await supabaseAdmin
+      .from("bookings")
+      .select(
+        "id, estado, fecha_inicio, fecha_fin, precio_total, credito_aplicado, reembolso_estado, reembolso_cliente_total, reembolso_cliente_credito",
+      )
+      .eq("cliente_id", perfil.id)
+      .eq("estado", "completada")
+      .order("completada_at", { ascending: true })
+      .limit(20);
+
+    if (bErr) {
+      stats.errors.push(`${perfil.id}: ${bErr.message}`);
+      continue;
+    }
+
+    if (!bookings?.length) {
+      stats.skipped += 1;
+      continue;
+    }
+
+    for (const b of bookings) {
+      const result = await rewardReferidorPrimeraReserva(
+        perfil.id,
+        supabaseAdmin,
+        { bookingId: b.id, now },
+      );
+      if (result.rewarded) {
+        stats.rewarded += 1;
+        break;
+      }
+      if (result.reason === MOTIVO_WAITING_72H) {
+        stats.waiting += 1;
+        continue;
+      }
+      if (
+        result.reason === MOTIVO_TOPE_ANUAL ||
+        result.reason === MOTIVO_AUTO_DEAL ||
+        result.reason === MOTIVO_SAME_FAMILIA ||
+        result.reason === MOTIVO_IMPORTE_INSUFICIENTE ||
+        result.reason === MOTIVO_REEMBOLSADA ||
+        result.reason === MOTIVO_CANCELADA
+      ) {
+        stats.denied += 1;
+        if (result.reason === MOTIVO_TOPE_ANUAL) {
+          break;
+        }
+        continue;
+      }
+      if (
+        result.reason === "not_eligible" ||
+        result.reason === "already_marked"
+      ) {
+        stats.skipped += 1;
+        break;
+      }
+    }
+  }
+
+  return stats;
 }

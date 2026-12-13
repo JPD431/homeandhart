@@ -783,7 +783,7 @@ function RegistroForm() {
                   }
                   value={codigoInvitacion}
                   onChange={(e) => setCodigoInvitacion(e.target.value)}
-                  placeholder="Ej: HH-MARIA3"
+                  placeholder="Ej: HH-A3F7K2MQ"
                   className="min-h-[44px]"
                   style={{ ...inputStyle, paddingLeft: 36 }}
                 />

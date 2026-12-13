@@ -29,13 +29,15 @@ export function getBookingEffectiveEndDate(booking) {
 /**
  * Instantánea UTC en la que el fin efectivo + `hours` ya ha pasado.
  * Usa medianoche UTC del día de fin + hours (coherente con el cron por fechas).
+ * @param {number} [nowMs] — inyectable para tests
  */
-export function effectiveEndElapsedAfterHours(booking, hours) {
+export function effectiveEndElapsedAfterHours(booking, hours, nowMs = Date.now()) {
   const end = getBookingEffectiveEndDate(booking);
   if (!end) return false;
   const startMs = Date.parse(`${end}T00:00:00.000Z`);
   if (!Number.isFinite(startMs)) return false;
-  return Date.now() >= startMs + hours * 60 * 60 * 1000;
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  return now >= startMs + hours * 60 * 60 * 1000;
 }
 
 /**

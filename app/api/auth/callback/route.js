@@ -86,14 +86,8 @@ async function runPostVerificationSideEffects(user) {
     const nombre = user.user_metadata?.nombre || user.email.split("@")[0];
     const apellido = user.user_metadata?.apellido || "";
     const role = user.user_metadata?.role || "cliente";
-    const codigoReferidoPropio =
-      "HH-" +
-      nombre
-        .toUpperCase()
-        .replace(/[^A-Z]/g, "")
-        .slice(0, 4)
-        .padEnd(4, "X") +
-      Math.floor(Math.random() * 9000 + 1000);
+    const { generateCodigoReferido } = await import("@/app/lib/referidos-core");
+    const codigoReferidoPropio = generateCodigoReferido();
 
     const profilePayload = {
       id: user.id,

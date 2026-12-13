@@ -5,6 +5,7 @@ import { runEmailSequences } from "@/app/lib/cron/email-sequences";
 import { runExpirarPendientes } from "@/app/lib/cron/expirar-pendientes";
 import { runCancelHoldsHuerfanos } from "@/app/lib/cron/holds-huerfanos";
 import { runReembolsosPendientesCron } from "@/app/lib/cron/reembolsos-pendientes";
+import { runReferidosPremiosCron } from "@/app/lib/cron/referidos-premios";
 
 async function runTask(name, fn) {
   try {
@@ -47,6 +48,10 @@ export async function runCronDiario() {
     "reembolsos-pendientes",
     runReembolsosPendientesCron,
   );
+  const referidos_premios = await runTask(
+    "referidos-premios",
+    runReferidosPremiosCron,
+  );
 
   const tasks = {
     actualizar_estados,
@@ -56,6 +61,7 @@ export async function runCronDiario() {
     expirar_pendientes,
     cert_sexuales_caducidad,
     reembolsos_pendientes,
+    referidos_premios,
   };
 
   const allOk = Object.values(tasks).every((t) => taskSucceeded(t));
@@ -86,6 +92,7 @@ export function buildCronSummary(tasks) {
   const ep = tasks.expirar_pendientes;
   const cs = tasks.cert_sexuales_caducidad;
   const rp = tasks.reembolsos_pendientes;
+  const refp = tasks.referidos_premios;
 
   if (ae?.status === "ok" && ae.result) {
     const { iniciadas = 0, completadas = 0, liberadas = 0 } = ae.result;
@@ -187,6 +194,26 @@ export function buildCronSummary(tasks) {
     }
   } else if (rp?.status === "error") {
     parts.push(`reembolsos-pendientes: error (${rp.error})`);
+  }
+
+  if (refp?.status === "ok" && refp.result) {
+    const {
+      scanned = 0,
+      rewarded = 0,
+      waiting = 0,
+      denied = 0,
+      errors = [],
+    } = refp.result;
+    parts.push(
+      `referidos: ${scanned} revisados, ${rewarded} premiados, ${waiting} en espera 72h, ${denied} denegados`,
+    );
+    if (Array.isArray(errors) && errors.length > 0) {
+      parts.push(
+        `${errors.length} error${errors.length === 1 ? "" : "es"} referidos: ${errors.slice(0, 3).join("; ")}`,
+      );
+    }
+  } else if (refp?.status === "error") {
+    parts.push(`referidos-premios: error (${refp.error})`);
   }
 
   return parts.length > 0

@@ -38,6 +38,7 @@ import {
 } from '@/app/lib/stripe-connect-client';
 import { friendlyLoadError, withLoadTimeout } from '@/app/lib/with-load-timeout';
 import { useLang } from '@/app/lib/LangContext';
+import { generateCodigoReferido } from '@/app/lib/referidos-core';
 import { useTranslation } from '@/app/lib/i18n';
 
 const BRAND = {
@@ -99,7 +100,7 @@ function DashboardContent() {
           if (cancelled) return;
           setPerfil(p);
           if (p && !p.codigo_referido) {
-            const codigo = 'HH-' + (p.nombre || 'USER').substring(0, 4).toUpperCase() + Math.floor(1000 + Math.random() * 9000);
+            const codigo = generateCodigoReferido();
             await supabase.from('profiles').update({ codigo_referido: codigo }).eq('id', user.id);
             p.codigo_referido = codigo;
           }
