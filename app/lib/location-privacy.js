@@ -83,7 +83,7 @@ export const SERVICE_PUBLIC_PROFILE_EMBED = `
     badge_respuesta,
     tipo_proveedor,
     nombre_comercial,
-    suspension_cancelaciones_hasta
+    suspendido_cancelaciones
   )
 `.trim();
 

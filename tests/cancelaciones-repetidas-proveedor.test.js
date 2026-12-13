@@ -334,10 +334,42 @@ describe("cancelaciones-repetidas-proveedor (regla)", () => {
       "utf8",
     );
     expect(migration).toMatch(/suspension_cancelaciones_hasta/);
+    expect(migration).toMatch(/AS suspendido_cancelaciones/);
+    expect(migration).not.toMatch(
+      /nombre_comercial,\s*\n\s*suspension_cancelaciones_hasta\s*\nFROM/m,
+    );
     expect(migration).toMatch(/GRANT SELECT ON public\.profiles_public/);
     expect(migration).not.toMatch(
       /GRANT\s+(SELECT|ALL|INSERT|UPDATE|DELETE).*\bON\s+public\.profiles\b/i,
     );
+
+    expect(
+      isSuspendidoPorCancelaciones({ suspendido_cancelaciones: true }),
+    ).toBe(true);
+    expect(
+      isSuspendidoPorCancelaciones({ suspendido_cancelaciones: false }),
+    ).toBe(false);
+
+    const privacy = readFileSync(
+      join(process.cwd(), "app/lib/location-privacy.js"),
+      "utf8",
+    );
+    expect(privacy).toMatch(/suspendido_cancelaciones/);
+    expect(privacy).not.toMatch(/suspension_cancelaciones_hasta/);
+
+    const buscar = readFileSync(
+      join(process.cwd(), "app/[lang]/buscar/page.js"),
+      "utf8",
+    );
+    expect(buscar).toMatch(/profiles_public\.suspendido_cancelaciones/);
+    expect(buscar).not.toMatch(/suspension_cancelaciones_hasta/);
+
+    const complete = readFileSync(
+      join(process.cwd(), "app/api/bookings/complete/route.js"),
+      "utf8",
+    );
+    expect(complete).toMatch(/suspension_cancelaciones_hasta/);
+    expect(complete).toMatch(/getServiceBookabilityIssue/);
 
     const cancelSrc = readFileSync(
       join(process.cwd(), "app/api/bookings/cancel-proveedor/route.js"),

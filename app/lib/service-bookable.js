@@ -26,10 +26,13 @@ export function getProveedorFromService(service) {
     ...prov,
     verificado: pub?.verificado ?? prov?.verificado,
     cobros_activos: pub?.cobros_activos ?? prov?.cobros_activos,
+    // Fecha solo desde profiles (servidor / dueño); público trae booleano.
     suspension_cancelaciones_hasta:
-      pub?.suspension_cancelaciones_hasta ??
-      prov?.suspension_cancelaciones_hasta ??
-      null,
+      prov?.suspension_cancelaciones_hasta ?? null,
+    suspendido_cancelaciones:
+      pub?.suspendido_cancelaciones === true ||
+      prov?.suspendido_cancelaciones === true ||
+      undefined,
   };
 }
 

@@ -55,7 +55,9 @@ function getZone(service, profile) {
 
 function isBookableService(service) {
   return (
-    service?.disponible === true && service?.profiles_public?.verificado === true
+    service?.disponible === true &&
+    service?.profiles_public?.verificado === true &&
+    service?.profiles_public?.suspendido_cancelaciones !== true
   );
 }
 
@@ -145,13 +147,15 @@ function CompararContent() {
             tiempo_respuesta_horas,
             idiomas,
             ciudad,
-            location_zone
+            location_zone,
+            suspendido_cancelaciones
           )
         `,
         )
         .in("id", ids)
         .eq("disponible", true)
-        .eq("profiles_public.verificado", true);
+        .eq("profiles_public.verificado", true)
+        .eq("profiles_public.suspendido_cancelaciones", false);
 
       if (fetchError) {
         setError(fetchError.message);

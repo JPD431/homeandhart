@@ -47,7 +47,7 @@ const VERTICAL_COLORS = {
 const GOLD = "#c8922a";
 
 const PROFILES_PUBLIC_SELECT =
-  "id, nombre, apellido, foto_perfil, foto_url, ciudad, location_zone, descripcion, idiomas, verificado, badge_respuesta, tiempo_respuesta_horas, role, anos_experiencia, fecha_registro, tipo_proveedor, nombre_comercial";
+  "id, nombre, apellido, foto_perfil, foto_url, ciudad, location_zone, descripcion, idiomas, verificado, badge_respuesta, tiempo_respuesta_horas, role, anos_experiencia, fecha_registro, tipo_proveedor, nombre_comercial, suspendido_cancelaciones";
 
 function getInitials(nombre, apellido) {
   const first = nombre?.trim()?.[0] ?? "";
@@ -275,17 +275,22 @@ export default async function ProveedorPage({ params }) {
     notFound();
   }
 
+  const suspendidoCancelaciones = profile.suspendido_cancelaciones === true;
+
   // Perfil público: sin dirección exacta, teléfono ni coordenadas precisas.
+  // Si está suspendido por cancelaciones, no listar anuncios reservables.
   const [
     { data: servicesRaw },
     { data: reviews },
     { data: allRatings },
     { data: referenciasCompletadas },
   ] = await Promise.all([
-    supabase
-      .from("services")
-      .select(
-        `
+    suspendidoCancelaciones
+      ? Promise.resolve({ data: [] })
+      : supabase
+          .from("services")
+          .select(
+            `
       id,
       titulo,
       vertical,
@@ -331,11 +336,11 @@ export default async function ProveedorPage({ params }) {
       nru,
       nru_estado
     `,
-      )
-      .eq("proveedor_id", id)
-      .eq("disponible", true)
-      .or("revision_estado.is.null,revision_estado.eq.aprobado")
-      .limit(50),
+          )
+          .eq("proveedor_id", id)
+          .eq("disponible", true)
+          .or("revision_estado.is.null,revision_estado.eq.aprobado")
+          .limit(50),
     supabase
       .from("reviews")
       .select("id, valoracion, comentario, created_at, cliente_id")

@@ -3,11 +3,20 @@ export const SUSPENSION_CANCELACIONES_DIAS = 7;
 
 /**
  * ¿Suspensión por cancelaciones aún vigente?
- * @param {{ suspension_cancelaciones_hasta?: string | null } | null | undefined} perfil
+ * - Desde profiles_public: usa booleano `suspendido_cancelaciones` (sin fecha).
+ * - Desde profiles / service role: puede usar `suspension_cancelaciones_hasta`.
+ * @param {{
+ *   suspendido_cancelaciones?: boolean | null,
+ *   suspension_cancelaciones_hasta?: string | null,
+ * } | null | undefined} perfil
  * @param {Date} [now]
  */
 export function isSuspendidoPorCancelaciones(perfil, now = new Date()) {
-  const raw = perfil?.suspension_cancelaciones_hasta;
+  if (!perfil) return false;
+  // Vista pública: solo booleano (sin fecha de sanción).
+  if (perfil.suspendido_cancelaciones === true) return true;
+  // profiles / service role: fecha completa.
+  const raw = perfil.suspension_cancelaciones_hasta;
   if (!raw) return false;
   const until = new Date(raw);
   if (Number.isNaN(until.getTime())) return false;

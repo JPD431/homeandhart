@@ -349,7 +349,8 @@ const RESERVAR_SERVICE_SELECT = `
     apellido,
     verificado,
     cobros_activos,
-    tipo_proveedor
+    tipo_proveedor,
+    suspendido_cancelaciones
   )
 `;
 
@@ -363,7 +364,8 @@ const RESERVAR_MAIN_SERVICE_SELECT = `
     verificado,
     location_zone,
     cobros_activos,
-    tipo_proveedor
+    tipo_proveedor,
+    suspendido_cancelaciones
   )
 `;
 
