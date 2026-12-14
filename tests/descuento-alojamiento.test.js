@@ -653,7 +653,16 @@ describe("migración descuento_alojamiento", () => {
     );
     expect(sql).toMatch(/descuento_alojamiento/);
     expect(sql).toMatch(/bienvenida/);
-    expect(sql).toMatch(/grant_referido_cupo/);
+    expect(sql).toMatch(
+      /DROP FUNCTION IF EXISTS public\.grant_referido_cupo\(uuid, text, uuid, timestamptz\);/,
+    );
+    expect(sql).toMatch(
+      /CREATE OR REPLACE FUNCTION public\.grant_referido_cupo\(\s*p_referidor_id uuid,\s*p_tipo text,\s*p_log_id uuid DEFAULT NULL,\s*p_concedido_at timestamptz DEFAULT now\(\),\s*p_origen text DEFAULT 'referido'/s,
+    );
+    // Sin wrapper de 4 args (evita PGRST203 por sobrecarga ambigua)
+    expect(sql).not.toMatch(
+      /CREATE OR REPLACE FUNCTION public\.grant_referido_cupo\(\s*p_referidor_id uuid,\s*p_tipo text,\s*p_log_id uuid DEFAULT NULL,\s*p_concedido_at timestamptz DEFAULT now\(\)\s*\)/s,
+    );
     expect(sql).toMatch(/consume_referido_cupo_fifo/);
     expect(sql).toMatch(/expire_referido_cupo/);
     expect(sql).toMatch(/retirar_premio_referido/);

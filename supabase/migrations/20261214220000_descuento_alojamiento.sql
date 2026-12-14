@@ -42,8 +42,11 @@ ALTER TABLE public.referido_cupos
   CHECK (tipo IN ('cliente', 'proveedor', 'descuento_alojamiento'));
 
 -- ---------------------------------------------------------------------------
--- grant_referido_cupo: soporta descuento_alojamiento (sin tocar contadores sin comisión)
+-- grant_referido_cupo: UNA sola firma (5 args). Drop de la 4-arg previa para
+-- evitar sobrecarga ambigua con DEFAULT (PGRST203 en PostgREST/rpc).
 -- ---------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.grant_referido_cupo(uuid, text, uuid, timestamptz);
+
 CREATE OR REPLACE FUNCTION public.grant_referido_cupo(
   p_referidor_id uuid,
   p_tipo text,
@@ -111,37 +114,8 @@ $$;
 COMMENT ON FUNCTION public.grant_referido_cupo(uuid, text, uuid, timestamptz, text) IS
   'Concede cupo (cliente/proveedor/descuento_alojamiento). Solo sin comisión incrementa contadores de perfil.';
 
-REVOKE ALL ON FUNCTION public.grant_referido_cupo(uuid, text, uuid, timestamptz) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.grant_referido_cupo(uuid, text, uuid, timestamptz) FROM anon, authenticated;
--- Nueva firma con p_origen
 REVOKE ALL ON FUNCTION public.grant_referido_cupo(uuid, text, uuid, timestamptz, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.grant_referido_cupo(uuid, text, uuid, timestamptz, text) FROM anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.grant_referido_cupo(uuid, text, uuid, timestamptz, text) TO service_role;
--- Compat: llamadas de 4 args siguen resolviendo si dejamos overload; drop old if conflict.
-DROP FUNCTION IF EXISTS public.grant_referido_cupo(uuid, text, uuid, timestamptz);
-
--- Recreate 4-arg wrapper calling 5-arg
-CREATE OR REPLACE FUNCTION public.grant_referido_cupo(
-  p_referidor_id uuid,
-  p_tipo text,
-  p_log_id uuid DEFAULT NULL,
-  p_concedido_at timestamptz DEFAULT now()
-)
-RETURNS uuid
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  RETURN public.grant_referido_cupo(
-    p_referidor_id, p_tipo, p_log_id, p_concedido_at, 'referido'
-  );
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.grant_referido_cupo(uuid, text, uuid, timestamptz) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.grant_referido_cupo(uuid, text, uuid, timestamptz) FROM anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.grant_referido_cupo(uuid, text, uuid, timestamptz) TO service_role;
 GRANT EXECUTE ON FUNCTION public.grant_referido_cupo(uuid, text, uuid, timestamptz, text) TO service_role;
 
 -- ---------------------------------------------------------------------------
