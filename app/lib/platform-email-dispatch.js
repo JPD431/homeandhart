@@ -3417,6 +3417,54 @@ export async function dispatchPlatformEmail(payload = {}) {
       return { ok: true, status: 200, data: { success: true } };
     }
 
+    if (tipo === "referido_premio_retirado") {
+      const userId = data.user_id || data.referidor_id;
+      if (isExcludedFromUserEmailSequences(userId)) {
+        return { ok: true, status: 200, data: { skipped: true } };
+      }
+      const email =
+        data.email || (userId ? await resolverEmailUsuario(userId) : null);
+      if (!email) {
+        return {
+          ok: false,
+          status: 400,
+          error: "No se encontró el email del destinatario",
+        };
+      }
+      const lang = data.lang === "en" ? "en" : "es";
+      const copy = {
+        es: {
+          subject: "Actualización de tu premio de referido · Home&Heart",
+          title: "Premio de referido actualizado",
+          body: "Hemos retirado una reserva sin comisión asociada a un referido porque la reserva se canceló o reembolsó.",
+        },
+        en: {
+          subject: "Update on your referral reward · Home&Heart",
+          title: "Referral reward updated",
+          body: "We have withdrawn a fee-free booking slot linked to a referral because the booking was cancelled or refunded.",
+        },
+      };
+      const t = copy[lang];
+      const result = await resend.emails.send({
+        from: FROM,
+        to: email,
+        subject: t.subject,
+        html: emailLayout({
+          title: t.title,
+          bodyHtml: `
+            <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">${escapeHtml(t.title)}</h1>
+            <p style="margin:0;font-size:14px;line-height:1.6;color:#444;">
+              ${escapeHtml(t.body)}
+            </p>
+          `,
+        }),
+      });
+      if (result.error) {
+        return { ok: false, status: 400, error: result.error.message };
+      }
+      return { ok: true, status: 200, data: { success: true } };
+    }
+
     if (tipo === "referido_cupo_aviso30") {
       const userId = data.user_id || data.referidor_id;
       if (isExcludedFromUserEmailSequences(userId)) {

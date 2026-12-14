@@ -996,6 +996,8 @@ export const translations = {
       referidosInfoCorta: "Por cada amigo que reserve recibirás 1 cupo extra sin comisión (caduca a los 6 meses; aplica donde hay comisión).",
       reservasSinComision: "Cupos sin comisión (mascotas y niñeras)",
       referidosCaducidadNota: "El cupo del premio de referido caduca a los 6 meses y aplica cuando hay comisión de cliente.",
+      referidoPremioRetiradoEmail:
+        "Hemos retirado una reserva sin comisión asociada a un referido porque la reserva se canceló o reembolsó.",
       referidosProximaCaducidad: "Próximo cupo de referido caduca el",
       necesitasAyudaSoporte: "¿Necesitas ayuda? Contactar con soporte",
       atascadoSoporte: "¿Atascado? Contactar con soporte",
@@ -2819,6 +2821,8 @@ export const translations = {
       referidosInfoCorta: "For every friend who books you will receive 1 extra fee-free slot (expires after 6 months; applies where a fee exists).",
       reservasSinComision: "Fee-free slots (pets & childcare)",
       referidosCaducidadNota: "The referral reward slot expires after 6 months and applies when there is a client fee.",
+      referidoPremioRetiradoEmail:
+        "We have withdrawn a fee-free booking slot linked to a referral because the booking was cancelled or refunded.",
       referidosProximaCaducidad: "Next referral slot expires on",
       necesitasAyudaSoporte: "Need help? Contact support",
       atascadoSoporte: "Stuck? Contact support",

@@ -24,6 +24,7 @@ import { notifyBookingEvent } from "@/app/lib/notifications";
 import { registrarCancelacion } from "@/app/lib/cancelaciones";
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
 import { restaurarReservaSinComisionClienteCancel } from "@/app/lib/devolver-sin-comision-cancel";
+import { retirarPremioTrasCancelacion } from "@/app/lib/referidos-retiro";
 
 const supabaseAdmin = createServiceClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -778,6 +779,15 @@ export async function POST(request) {
             { bookingId },
           );
         }
+        try {
+          await retirarPremioTrasCancelacion(supabaseAdmin, bookingId);
+        } catch (retiroErr) {
+          console.error(
+            "[bookings/cancelar-cliente] Error retirando premio referido:",
+            retiroErr?.message ?? retiroErr,
+            { bookingId },
+          );
+        }
         return NextResponse.json({
           ok: true,
           already_processed: true,
@@ -861,6 +871,16 @@ export async function POST(request) {
       service,
       reembolso,
     );
+
+  try {
+    await retirarPremioTrasCancelacion(supabaseAdmin, bookingId);
+  } catch (retiroErr) {
+    console.error(
+      "[bookings/cancelar-cliente] Error retirando premio referido:",
+      retiroErr?.message ?? retiroErr,
+      { bookingId },
+    );
+  }
 
   // Email/notif solo en el claim ganador (evita spam en reanudación concurrente).
   if (wonClaim) {
