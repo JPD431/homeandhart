@@ -35,7 +35,6 @@ import {
   getRefundPercent,
   getServiceStartDateTime,
 } from "@/app/lib/cancelacion-politica";
-import { getBookingPrecioBase } from "@/app/lib/ingresos-proveedor";
 import { buildLoginUrl } from "@/app/lib/auth-redirect";
 import { canLeaveReview } from "@/app/lib/reviews";
 import {
