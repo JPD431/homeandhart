@@ -757,7 +757,10 @@ function AdminPageInner() {
 
     const { error } = await supabase
       .from("reports")
-      .update({ estado })
+      .update({
+        estado,
+        resolved_at: new Date().toISOString(),
+      })
       .eq("id", reportId);
 
     setActionLoading(null);

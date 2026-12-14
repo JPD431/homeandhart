@@ -280,7 +280,7 @@ export async function ejecutarLiberarProveedorIncidencia(
 
   await supabaseAdmin
     .from("reports")
-    .update({ estado: "resuelto" })
+    .update({ estado: "resuelto", resolved_at: new Date().toISOString() })
     .eq("booking_id", booking.id)
     .in("estado", ["pendiente"]);
 

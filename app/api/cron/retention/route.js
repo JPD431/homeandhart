@@ -9,8 +9,8 @@ import { runCronRetention } from "@/app/lib/cron/retention";
  *
  * Auth: CRON_SECRET (igual que /api/cron/diario). Sin rate-limit de usuario.
  *
- * Activación: fijar días en app/lib/retention-policy.js y, cuando proceda,
- * añadir schedule en vercel.json. Con todo null no borra nada.
+ * Activación: pasos documentados en app/lib/retention-policy.js (RETENTION_PROPOSED).
+ * NO programar en vercel.json ni diario.js hasta activar plazos. Con null no borra nada.
  */
 export async function GET(request) {
   if (!verifyCronAuth(request)) {

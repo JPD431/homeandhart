@@ -5,12 +5,17 @@ import {
   jobInactiveAccounts,
   jobMessages,
   jobNotificationsRead,
+  jobNotificationsUnread,
   jobReferenciasPending,
   jobReportsResolved,
   jobServicePhotosOrphan,
   jobStripeAlerts,
 } from "@/app/lib/cron/retention-jobs";
-import { RETENTION, RETENTION_UNTOUCHABLE_TABLES } from "@/app/lib/retention-policy";
+import {
+  RETENTION,
+  RETENTION_PROPOSED,
+  RETENTION_UNTOUCHABLE_TABLES,
+} from "@/app/lib/retention-policy";
 
 function getAdmin() {
   if (
@@ -28,6 +33,7 @@ function getAdmin() {
 
 const JOBS = [
   { id: "notifications_read", run: jobNotificationsRead },
+  { id: "notifications_unread", run: jobNotificationsUnread },
   { id: "email_logs", run: jobEmailLogs },
   { id: "stripe_alerts", run: jobStripeAlerts },
   { id: "reports_resolved", run: jobReportsResolved },
@@ -55,11 +61,9 @@ async function logRetentionRun(admin, row) {
  * Cron de retención RGPD.
  * Por defecto dry_run=true (solo cuenta). Todo desactivado mientras RETENTION.* = null.
  *
- * Activación (cuando el abogado fije plazos en retention-policy.js):
- *   GET /api/cron/retention?dry_run=true   — simular
- *   GET /api/cron/retention?dry_run=false  — ejecutar
+ * Activación: ver pasos en app/lib/retention-policy.js (RETENTION_PROPOSED).
  * Auth: igual que otros crons (CRON_SECRET / Bearer).
- * No está en vercel.json aún; añadirlo cuando haya plazos.
+ * NO está en vercel.json ni en diario.js — no programar hasta activar plazos.
  *
  * @param {{ dryRun?: boolean }} [opts]
  */
@@ -138,9 +142,10 @@ export async function runCronRetention(opts = {}) {
     started_at: startedAt,
     finished_at: finishedAt,
     retention_policy: RETENTION,
+    retention_proposed: RETENTION_PROPOSED,
     untouchable: RETENTION_UNTOUCHABLE_TABLES,
     tasks,
     note:
-      "Por defecto dry_run=true. Plazos null = jobs skipped. No programado en vercel.json hasta tener plazos del abogado.",
+      "Por defecto dry_run=true. Plazos null = jobs skipped. No programado en vercel.json ni diario.js. Ver RETENTION_PROPOSED + pasos de activación en retention-policy.js.",
   };
 }

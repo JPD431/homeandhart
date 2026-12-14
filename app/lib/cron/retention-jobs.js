@@ -4,18 +4,35 @@ import { executeAccountAnonymizationAndBan } from "@/app/lib/delete-account-exec
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
 import { extractMediaStoragePath } from "@/app/lib/delete-account-storage";
 import { STORAGE_BUCKET_MEDIA } from "@/app/lib/storage-buckets";
+import { isExcludedFromUserEmailSequences } from "@/app/lib/email-sequence-recipients";
 import {
   INACTIVE_WARNING_GRACE_DAYS,
+  MESSAGE_INCIDENCIA_PROTECT_MONTHS,
   RETENTION,
   RETENTION_BATCH_SIZE,
   assertRetentionSafe,
   cutoffIsoFromDays,
+  effectiveEmailLogsDays,
   resolveRetentionDays,
 } from "@/app/lib/retention-policy";
+import {
+  INACTIVE_WARNING_TIPO,
+  REEMBOLSO_BLOQUEA_ESTADOS,
+  bookingProtectsMessages,
+  getInactiveAnonymizeBlockReason,
+  hasCompletedInactiveGrace,
+  isClosedReportEligibleForScrub,
+  isInactiveWarningStillValid,
+  nextMessageCursor,
+  shouldMarkInactiveWarning,
+} from "@/app/lib/retention-guards";
 
 const ACTIVE_BOOKING_STATES = ["pendiente", "confirmada", "en_curso"];
 const MSG_PLACEHOLDER = "[mensaje eliminado por antigüedad]";
-const INACTIVE_WARNING_TIPO = "cuenta_inactiva_aviso";
+/** Páginas máximas de Auth por ejecución (100 users/página). */
+const INACTIVE_AUTH_MAX_PAGES = 500;
+/** Páginas de mensajes por ejecución para no atascarse en inelegibles. */
+const MESSAGES_MAX_PAGES = 20;
 
 /**
  * @typedef {{ dryRun: boolean, affected: number, skipped?: number, details?: object, status: 'ok'|'skipped'|'error', error?: string }} JobResult
@@ -78,17 +95,51 @@ export async function jobNotificationsRead(admin, dryRun) {
 }
 
 /**
- * email_logs antiguos → DELETE
- * @param {import("@supabase/supabase-js").SupabaseClient} admin
- * @param {boolean} dryRun
+ * Notificaciones NO leídas > plazo → DELETE
+ * (propuesto 365d; efectivo solo si RETENTION.NOTIFICATIONS_UNREAD_DAYS no es null)
  */
-export async function jobEmailLogs(admin, dryRun) {
-  assertRetentionSafe(["email_logs"]);
-  const { days, result } = daysOrSkip("EMAIL_LOGS_DAYS");
+export async function jobNotificationsUnread(admin, dryRun) {
+  assertRetentionSafe(["notifications"]);
+  const { days, result } = daysOrSkip("NOTIFICATIONS_UNREAD_DAYS");
   if (result) return result;
 
   const cutoff = cutoffIsoFromDays(days);
-  // Schema: enviado_at (fallback created_at si existiera)
+  const ids = await selectIds(admin, "notifications", (q) =>
+    q.eq("leida", false).lt("created_at", cutoff),
+  );
+
+  if (dryRun || ids.length === 0) {
+    return {
+      dryRun,
+      affected: ids.length,
+      status: "ok",
+      details: { cutoff, action: dryRun ? "would_delete" : "none" },
+    };
+  }
+
+  const { error } = await admin.from("notifications").delete().in("id", ids);
+  if (error) throw error;
+  return {
+    dryRun: false,
+    affected: ids.length,
+    status: "ok",
+    details: { cutoff, action: "deleted" },
+  };
+}
+
+/**
+ * email_logs antiguos → DELETE
+ * Plazo efectivo con suelo mínimo EMAIL_LOGS_MIN_DAYS (30) para no borrar
+ * la marca de aviso de inactividad antes de la gracia.
+ */
+export async function jobEmailLogs(admin, dryRun) {
+  assertRetentionSafe(["email_logs"]);
+  const days = effectiveEmailLogsDays(RETENTION.EMAIL_LOGS_DAYS);
+  if (days == null) {
+    return skipped("EMAIL_LOGS_DAYS: desactivado");
+  }
+
+  const cutoff = cutoffIsoFromDays(days);
   let ids = [];
   try {
     ids = await selectIds(admin, "email_logs", (q) =>
@@ -109,7 +160,11 @@ export async function jobEmailLogs(admin, dryRun) {
       dryRun,
       affected: ids.length,
       status: "ok",
-      details: { cutoff, action: dryRun ? "would_delete" : "none" },
+      details: {
+        cutoff,
+        effective_days: days,
+        action: dryRun ? "would_delete" : "none",
+      },
     };
   }
 
@@ -119,7 +174,7 @@ export async function jobEmailLogs(admin, dryRun) {
     dryRun: false,
     affected: ids.length,
     status: "ok",
-    details: { cutoff, action: "deleted" },
+    details: { cutoff, effective_days: days, action: "deleted" },
   };
 }
 
@@ -132,7 +187,6 @@ export async function jobStripeAlerts(admin, dryRun) {
   if (result) return result;
 
   const cutoff = cutoffIsoFromDays(days);
-  // PK es dedupe_key, no id
   const { data, error } = await admin
     .from("stripe_descuadre_alerts")
     .select("dedupe_key")
@@ -164,7 +218,8 @@ export async function jobStripeAlerts(admin, dryRun) {
 }
 
 /**
- * Reports resueltos → scrub descripcion/motivo (no toca bookings)
+ * Reports resueltos O desestimados → scrub descripcion/motivo.
+ * Plazo desde resolved_at si existe; si no, created_at.
  */
 export async function jobReportsResolved(admin, dryRun) {
   assertRetentionSafe(["reports"]);
@@ -174,13 +229,17 @@ export async function jobReportsResolved(admin, dryRun) {
   const cutoff = cutoffIsoFromDays(days);
   const { data, error } = await admin
     .from("reports")
-    .select("id, descripcion, motivo")
-    .eq("estado", "resuelto")
-    .lt("created_at", cutoff)
+    .select("id, descripcion, motivo, estado, resolved_at, created_at")
+    .in("estado", ["resuelto", "desestimado"])
     .or("descripcion.not.is.null,motivo.not.is.null")
-    .limit(RETENTION_BATCH_SIZE);
+    .order("created_at", { ascending: true })
+    .limit(RETENTION_BATCH_SIZE * 3);
   if (error) throw error;
-  const rows = data || [];
+
+  const eligible = (data || []).filter((r) =>
+    isClosedReportEligibleForScrub(r, cutoff),
+  );
+  const rows = eligible.slice(0, RETENTION_BATCH_SIZE);
   const ids = rows.map((r) => r.id);
 
   if (dryRun || ids.length === 0) {
@@ -188,7 +247,11 @@ export async function jobReportsResolved(admin, dryRun) {
       dryRun,
       affected: ids.length,
       status: "ok",
-      details: { cutoff, action: dryRun ? "would_scrub" : "none" },
+      details: {
+        cutoff,
+        action: dryRun ? "would_scrub" : "none",
+        scanned: (data || []).length,
+      },
     };
   }
 
@@ -206,8 +269,58 @@ export async function jobReportsResolved(admin, dryRun) {
 }
 
 /**
- * Mensajes: anonimizar content si conversación sin reserva activa
- * y último mensaje anterior al cutoff.
+ * ¿Hay reserva entre A y B que protege el chat (activa o incidencia)?
+ */
+async function conversationHasActiveBooking(admin, a, b) {
+  const { data: asCliente } = await admin
+    .from("bookings")
+    .select("id, services!inner(proveedor_id)")
+    .eq("cliente_id", a)
+    .in("estado", ACTIVE_BOOKING_STATES)
+    .eq("services.proveedor_id", b)
+    .limit(1);
+  if (asCliente?.length) return true;
+
+  const { data: asProv } = await admin
+    .from("bookings")
+    .select("id, services!inner(proveedor_id)")
+    .eq("cliente_id", b)
+    .in("estado", ACTIVE_BOOKING_STATES)
+    .eq("services.proveedor_id", a)
+    .limit(1);
+  return Boolean(asProv?.length);
+}
+
+/**
+ * Incidencia abierta o resuelta < 12 meses entre participantes.
+ */
+async function conversationProtectedByIncidencia(admin, a, b) {
+  const selectCols = "id, estado, resolucion_at, services!inner(proveedor_id)";
+  const { data: asCliente } = await admin
+    .from("bookings")
+    .select(selectCols)
+    .eq("cliente_id", a)
+    .in("estado", ["incidencia", "incidencia_resuelta"])
+    .eq("services.proveedor_id", b)
+    .limit(20);
+  if ((asCliente || []).some((bk) => bookingProtectsMessages(bk))) {
+    return true;
+  }
+
+  const { data: asProv } = await admin
+    .from("bookings")
+    .select(selectCols)
+    .eq("cliente_id", b)
+    .in("estado", ["incidencia", "incidencia_resuelta"])
+    .eq("services.proveedor_id", a)
+    .limit(20);
+  return (asProv || []).some((bk) => bookingProtectsMessages(bk));
+}
+
+/**
+ * Mensajes: anonimizar content si conversación sin reserva activa,
+ * sin incidencia protegida, y último mensaje anterior al cutoff.
+ * Paginación con cursor para no atascarse si el lote más antiguo no es elegible.
  */
 export async function jobMessages(admin, dryRun) {
   assertRetentionSafe(["messages", "conversations"]);
@@ -215,95 +328,120 @@ export async function jobMessages(admin, dryRun) {
   if (result) return result;
 
   const cutoff = cutoffIsoFromDays(days);
+  /** @type {string[]} */
+  const toAnonymize = [];
+  let scanned = 0;
+  let skippedProtected = 0;
+  let skippedActiveOrRecent = 0;
+  /** @type {{ created_at: string, id: string }|null} */
+  let cursor = null;
+  let pages = 0;
 
-  // Último mensaje por conversación (lote de mensajes antiguos candidatos)
-  const { data: oldMsgs, error: msgErr } = await admin
-    .from("messages")
-    .select("id, conversation_id, content, created_at")
-    .lt("created_at", cutoff)
-    .neq("content", MSG_PLACEHOLDER)
-    .order("created_at", { ascending: true })
-    .limit(RETENTION_BATCH_SIZE);
-  if (msgErr) throw msgErr;
+  while (
+    toAnonymize.length < RETENTION_BATCH_SIZE &&
+    pages < MESSAGES_MAX_PAGES
+  ) {
+    pages += 1;
+    let q = admin
+      .from("messages")
+      .select("id, conversation_id, content, created_at")
+      .lt("created_at", cutoff)
+      .neq("content", MSG_PLACEHOLDER)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(RETENTION_BATCH_SIZE);
 
-  const candidates = oldMsgs || [];
-  if (candidates.length === 0) {
-    return {
-      dryRun,
-      affected: 0,
-      status: "ok",
-      details: { cutoff, action: "none" },
-    };
-  }
-
-  const convIds = [...new Set(candidates.map((m) => m.conversation_id))];
-  const { data: convs, error: convErr } = await admin
-    .from("conversations")
-    .select("id, participant_a_id, participant_b_id")
-    .in("id", convIds);
-  if (convErr) throw convErr;
-
-  const convMap = Object.fromEntries((convs || []).map((c) => [c.id, c]));
-
-  // Comprobar reserva activa entre participantes (por conversación)
-  const hasActive = {};
-  for (const c of convs || []) {
-    const a = c.participant_a_id;
-    const b = c.participant_b_id;
-    const { data: asCliente } = await admin
-      .from("bookings")
-      .select("id, services!inner(proveedor_id)")
-      .eq("cliente_id", a)
-      .in("estado", ACTIVE_BOOKING_STATES)
-      .eq("services.proveedor_id", b)
-      .limit(1);
-    if (asCliente?.length) {
-      hasActive[c.id] = true;
-      continue;
+    if (cursor) {
+      // Avanzar tras el último visto (cursor lexicográfico created_at,id)
+      q = q.or(
+        `created_at.gt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.gt.${cursor.id})`,
+      );
     }
-    const { data: asProv } = await admin
-      .from("bookings")
-      .select("id, services!inner(proveedor_id)")
-      .eq("cliente_id", b)
-      .in("estado", ACTIVE_BOOKING_STATES)
-      .eq("services.proveedor_id", a)
-      .limit(1);
-    hasActive[c.id] = Boolean(asProv?.length);
-  }
 
-  // Solo mensajes cuyo último mensaje de la conversación también es < cutoff
-  // (si hay actividad reciente, no tocar)
-  const lastByConv = {};
-  const { data: recentCheck } = await admin
-    .from("messages")
-    .select("conversation_id, created_at")
-    .in("conversation_id", convIds)
-    .order("created_at", { ascending: false });
-  for (const m of recentCheck || []) {
-    if (!lastByConv[m.conversation_id]) {
-      lastByConv[m.conversation_id] = m.created_at;
+    const { data: oldMsgs, error: msgErr } = await q;
+    if (msgErr) throw msgErr;
+
+    const candidates = oldMsgs || [];
+    if (candidates.length === 0) break;
+    scanned += candidates.length;
+
+    const next = nextMessageCursor(candidates);
+    if (next) cursor = next;
+
+    const convIds = [...new Set(candidates.map((m) => m.conversation_id))];
+    const { data: convs, error: convErr } = await admin
+      .from("conversations")
+      .select("id, participant_a_id, participant_b_id")
+      .in("id", convIds);
+    if (convErr) throw convErr;
+
+    const convMap = Object.fromEntries((convs || []).map((c) => [c.id, c]));
+    /** @type {Record<string, boolean>} */
+    const blocked = {};
+
+    for (const c of convs || []) {
+      const a = c.participant_a_id;
+      const b = c.participant_b_id;
+      if (await conversationHasActiveBooking(admin, a, b)) {
+        blocked[c.id] = true;
+        continue;
+      }
+      if (await conversationProtectedByIncidencia(admin, a, b)) {
+        blocked[c.id] = true;
+      }
     }
+
+    const lastByConv = {};
+    const { data: recentCheck } = await admin
+      .from("messages")
+      .select("conversation_id, created_at")
+      .in("conversation_id", convIds)
+      .order("created_at", { ascending: false });
+    for (const m of recentCheck || []) {
+      if (!lastByConv[m.conversation_id]) {
+        lastByConv[m.conversation_id] = m.created_at;
+      }
+    }
+
+    for (const m of candidates) {
+      if (toAnonymize.length >= RETENTION_BATCH_SIZE) break;
+      if (!convMap[m.conversation_id]) {
+        skippedActiveOrRecent += 1;
+        continue;
+      }
+      if (blocked[m.conversation_id]) {
+        skippedProtected += 1;
+        continue;
+      }
+      const last = lastByConv[m.conversation_id];
+      if (last && new Date(last) >= new Date(cutoff)) {
+        skippedActiveOrRecent += 1;
+        continue;
+      }
+      toAnonymize.push(m.id);
+    }
+
+    // Si el lote vino completo, hay más páginas; si no, fin.
+    if (candidates.length < RETENTION_BATCH_SIZE) break;
   }
 
-  const toAnonymize = candidates.filter((m) => {
-    if (!convMap[m.conversation_id]) return false;
-    if (hasActive[m.conversation_id]) return false;
-    const last = lastByConv[m.conversation_id];
-    if (last && new Date(last) >= new Date(cutoff)) return false;
-    return true;
-  });
-  const ids = toAnonymize.map((m) => m.id);
+  const ids = toAnonymize;
 
   if (dryRun || ids.length === 0) {
     return {
       dryRun,
       affected: ids.length,
-      skipped: candidates.length - ids.length,
+      skipped: skippedProtected + skippedActiveOrRecent,
       status: "ok",
       details: {
         cutoff,
         action: dryRun ? "would_anonymize" : "none",
-        skipped_active_or_recent: candidates.length - ids.length,
+        scanned,
+        pages,
+        skipped_incidencia_or_active: skippedProtected,
+        skipped_active_or_recent: skippedActiveOrRecent,
+        protect_months: MESSAGE_INCIDENCIA_PROTECT_MONTHS,
+        cursor_advanced: Boolean(cursor),
       },
     };
   }
@@ -317,7 +455,13 @@ export async function jobMessages(admin, dryRun) {
     dryRun: false,
     affected: ids.length,
     status: "ok",
-    details: { cutoff, action: "anonymized" },
+    details: {
+      cutoff,
+      action: "anonymized",
+      scanned,
+      pages,
+      skipped_incidencia_or_active: skippedProtected,
+    },
   };
 }
 
@@ -410,7 +554,6 @@ export async function jobReferenciasPending(admin, dryRun) {
 
 /**
  * Fotos de servicios pausados antiguos → borrar Storage + limpiar fotos en BD
- * (NO toca bookings)
  */
 export async function jobServicePhotosOrphan(admin, dryRun) {
   assertRetentionSafe(["services"]);
@@ -487,9 +630,78 @@ export async function jobServicePhotosOrphan(admin, dryRun) {
   };
 }
 
+async function getLatestInactiveWarning(admin, userId) {
+  const { data: prior } = await admin
+    .from("email_logs")
+    .select("id, enviado_at")
+    .eq("user_id", userId)
+    .eq("tipo", INACTIVE_WARNING_TIPO)
+    .order("enviado_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return prior || null;
+}
+
+async function loadInactiveBlockFlags(admin, userId, email) {
+  const isAdminOrInternal = isExcludedFromUserEmailSequences(userId, email);
+
+  const { data: profile } = await admin
+    .from("profiles")
+    .select(
+      "nombre, deuda_pendiente, saldo_pendiente_transferir, credito_disponible",
+    )
+    .eq("id", userId)
+    .maybeSingle();
+
+  const { data: refundAsCliente } = await admin
+    .from("bookings")
+    .select("id")
+    .eq("cliente_id", userId)
+    .in("reembolso_estado", [...REEMBOLSO_BLOQUEA_ESTADOS])
+    .limit(1);
+  let hasPendingOrFailedRefund = Boolean(refundAsCliente?.length);
+  if (!hasPendingOrFailedRefund) {
+    const { data: asProv } = await admin
+      .from("bookings")
+      .select("id, services!inner(proveedor_id)")
+      .eq("services.proveedor_id", userId)
+      .in("reembolso_estado", [...REEMBOLSO_BLOQUEA_ESTADOS])
+      .limit(1);
+    hasPendingOrFailedRefund = Boolean(asProv?.length);
+  }
+
+  const { data: incAsCliente } = await admin
+    .from("bookings")
+    .select("id")
+    .eq("cliente_id", userId)
+    .eq("estado", "incidencia")
+    .limit(1);
+  let hasOpenIncidencia = Boolean(incAsCliente?.length);
+  if (!hasOpenIncidencia) {
+    const { data: asProv } = await admin
+      .from("bookings")
+      .select("id, services!inner(proveedor_id)")
+      .eq("estado", "incidencia")
+      .eq("services.proveedor_id", userId)
+      .limit(1);
+    hasOpenIncidencia = Boolean(asProv?.length);
+  }
+
+  return {
+    isAdminOrInternal,
+    profile,
+    deuda_pendiente: profile?.deuda_pendiente,
+    saldo_pendiente_transferir: profile?.saldo_pendiente_transferir,
+    credito_disponible: profile?.credito_disponible,
+    hasPendingOrFailedRefund,
+    hasOpenIncidencia,
+  };
+}
+
 /**
- * Cuentas inactivas: aviso email → (gracia) → mismo flujo anonimizar+ban.
- * Respeta bloqueo por reservas activas.
+ * Cuentas inactivas: aviso email (solo si ok) → gracia 14d válida →
+ * bloqueos financieros/incidencia/admin → anonimizar+ban.
+ * Paginación completa de Auth (no limitada a ~2000).
  */
 export async function jobInactiveAccounts(admin, dryRun) {
   assertRetentionSafe([]); // no toca bookings/consents/ledgers
@@ -497,14 +709,14 @@ export async function jobInactiveAccounts(admin, dryRun) {
   if (result) return result;
 
   const cutoff = cutoffIsoFromDays(days);
-  const graceCutoff = cutoffIsoFromDays(INACTIVE_WARNING_GRACE_DAYS);
 
   let page = 1;
   const perPage = 100;
   /** @type {Array<{ id: string, email?: string, last_sign_in_at?: string, created_at?: string }>} */
   const inactive = [];
+  let scannedUsers = 0;
 
-  while (inactive.length < RETENTION_BATCH_SIZE && page <= 20) {
+  while (inactive.length < RETENTION_BATCH_SIZE && page <= INACTIVE_AUTH_MAX_PAGES) {
     const { data, error } = await admin.auth.admin.listUsers({
       page,
       perPage,
@@ -512,6 +724,7 @@ export async function jobInactiveAccounts(admin, dryRun) {
     if (error) throw error;
     const users = data?.users || [];
     if (users.length === 0) break;
+    scannedUsers += users.length;
 
     for (const u of users) {
       if (inactive.length >= RETENTION_BATCH_SIZE) break;
@@ -532,64 +745,99 @@ export async function jobInactiveAccounts(admin, dryRun) {
     page += 1;
   }
 
-  if (dryRun) {
-    return {
-      dryRun: true,
-      affected: inactive.length,
-      status: "ok",
-      details: {
-        cutoff,
-        action: "would_warn_or_anonymize",
-        sample_ids: inactive.map((u) => u.id).slice(0, 10),
-      },
-    };
-  }
-
   let warned = 0;
   let anonymized = 0;
-  let blocked = 0;
+  let wouldWarn = 0;
+  let wouldAnonymize = 0;
+  let emailFailed = 0;
   let errors = 0;
+  /** @type {Array<{ user_id: string, reason: string }>} */
+  const blocked = [];
 
   for (const u of inactive) {
-    // ¿Ya hay aviso?
-    const { data: prior } = await admin
-      .from("email_logs")
-      .select("id, enviado_at")
-      .eq("user_id", u.id)
-      .eq("tipo", INACTIVE_WARNING_TIPO)
-      .order("enviado_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const flags = await loadInactiveBlockFlags(admin, u.id, u.email);
+    const blockReason = getInactiveAnonymizeBlockReason({
+      isAdminOrInternal: flags.isAdminOrInternal,
+      deuda_pendiente: flags.deuda_pendiente,
+      saldo_pendiente_transferir: flags.saldo_pendiente_transferir,
+      credito_disponible: flags.credito_disponible,
+      hasPendingOrFailedRefund: flags.hasPendingOrFailedRefund,
+      hasOpenIncidencia: flags.hasOpenIncidencia,
+    });
 
-    if (!prior) {
+    // Admins/internas: nunca avisar ni anonimizar
+    if (blockReason === "admin_or_internal") {
+      blocked.push({ user_id: u.id, reason: blockReason });
+      continue;
+    }
+
+    const prior = await getLatestInactiveWarning(admin, u.id);
+    const warnedAt = prior?.enviado_at || null;
+    const warningValid = isInactiveWarningStillValid(
+      warnedAt,
+      u.last_sign_in_at,
+    );
+
+    if (!warningValid) {
+      if (dryRun) {
+        wouldWarn += 1;
+        continue;
+      }
       try {
-        const { data: profile } = await admin
-          .from("profiles")
-          .select("nombre")
-          .eq("id", u.id)
-          .maybeSingle();
-        await sendPlatformEmail({
+        const sendResult = await sendPlatformEmail({
           tipo: INACTIVE_WARNING_TIPO,
           user_id: u.id,
           email: u.email,
-          nombre: profile?.nombre || "usuario",
+          nombre: flags.profile?.nombre || "usuario",
           days,
         });
-        await admin.from("email_logs").insert({
+        if (!shouldMarkInactiveWarning(sendResult)) {
+          emailFailed += 1;
+          console.error(
+            "[retention] inactive warning email failed:",
+            u.id,
+            sendResult?.error,
+          );
+          continue;
+        }
+        const { error: logErr } = await admin.from("email_logs").insert({
           user_id: u.id,
           tipo: INACTIVE_WARNING_TIPO,
+          enviado_at: new Date().toISOString(),
         });
+        if (logErr) {
+          console.error(
+            "[retention] inactive warning log insert:",
+            u.id,
+            logErr.message,
+          );
+          errors += 1;
+          continue;
+        }
         warned += 1;
       } catch (err) {
-        console.error("[retention] inactive warning:", u.id, err?.message || err);
+        console.error(
+          "[retention] inactive warning:",
+          u.id,
+          err?.message || err,
+        );
         errors += 1;
       }
       continue;
     }
 
-    const warnedAt = prior.enviado_at;
-    if (warnedAt && new Date(warnedAt) > new Date(graceCutoff)) {
-      // Aún en periodo de gracia
+    if (!hasCompletedInactiveGrace(warnedAt)) {
+      continue;
+    }
+
+    // Bloqueos financieros / incidencia: no anonimizar; registrar motivo
+    if (blockReason) {
+      blocked.push({ user_id: u.id, reason: blockReason });
+      continue;
+    }
+
+    if (dryRun) {
+      wouldAnonymize += 1;
       continue;
     }
 
@@ -597,25 +845,37 @@ export async function jobInactiveAccounts(admin, dryRun) {
     if (exec.ok) {
       anonymized += 1;
     } else if (exec.code === "active_bookings") {
-      blocked += 1;
+      blocked.push({ user_id: u.id, reason: "active_bookings" });
     } else {
       console.error("[retention] inactive anonymize:", u.id, exec.error);
       errors += 1;
     }
   }
 
+  const affected = dryRun
+    ? wouldWarn + wouldAnonymize
+    : anonymized + warned;
+
   return {
-    dryRun: false,
-    affected: anonymized + warned,
+    dryRun,
+    affected,
     status: "ok",
     details: {
       cutoff,
-      action: "warn_or_anonymize",
+      action: dryRun ? "would_warn_or_anonymize" : "warn_or_anonymize",
+      scanned_users: scannedUsers,
+      auth_pages: page,
+      candidates: inactive.length,
       warned,
       anonymized,
-      blocked_active_bookings: blocked,
+      would_warn: wouldWarn,
+      would_anonymize: wouldAnonymize,
+      email_failed: emailFailed,
+      blocked,
+      blocked_count: blocked.length,
       errors,
       grace_days: INACTIVE_WARNING_GRACE_DAYS,
+      sample_ids: inactive.map((u) => u.id).slice(0, 10),
     },
   };
 }
