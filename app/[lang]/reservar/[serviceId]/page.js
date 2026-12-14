@@ -41,6 +41,7 @@ import {
   getReservasSinComisionCliente,
   shouldShowClienteSinComisionInCheckout,
 } from "@/app/lib/sin-comision-visibility";
+import { resolveDescuentoAlojamientoApiUrl } from "@/app/lib/descuento-alojamiento-ui";
 import {
   buildBundleStateSnapshot,
   clearBundleStateFromSession,
@@ -2630,7 +2631,7 @@ export default function ReservarPage() {
       const { data: perfilClienteData } = await supabase
         .from("profiles")
         .select(
-          "nombre, apellido, telefono, stripe_customer_id, reservas_sin_comision_cliente, credito_disponible, doc_dni_url, dni_estado",
+          "id, nombre, apellido, telefono, stripe_customer_id, reservas_sin_comision_cliente, credito_disponible, doc_dni_url, dni_estado",
         )
         .eq("id", user.id)
         .single();
@@ -3628,16 +3629,14 @@ export default function ReservarPage() {
   const [descuentoAlojamiento, setDescuentoAlojamiento] = useState(null);
 
   useEffect(() => {
-    if (!perfilCliente?.id) {
+    // Depender de userId (auth), no de perfilCliente.id: el select del perfil
+    // a menudo no traía id y el efecto nunca corría.
+    const q = resolveDescuentoAlojamientoApiUrl(userId, service?.vertical);
+    if (!q) {
       setDescuentoAlojamiento(null);
       return;
     }
-    const vertical = service?.vertical;
     let cancelled = false;
-    const q =
-      vertical === "alojamiento"
-        ? "/api/descuento-alojamiento?ensure_bienvenida=1&vertical=alojamiento"
-        : "/api/descuento-alojamiento";
     fetch(q)
       .then((r) => r.json())
       .then((payload) => {
@@ -3651,7 +3650,7 @@ export default function ReservarPage() {
     return () => {
       cancelled = true;
     };
-  }, [perfilCliente?.id, service?.vertical]);
+  }, [userId, service?.vertical]);
 
   const { creditoAplicado, descuentoAplicado, totalAPagar } = useMemo(() => {
     if (!precioListo || priceSummary.total <= 0) {
@@ -5283,12 +5282,35 @@ export default function ReservarPage() {
                 >
                   <div className="flex items-center justify-between text-[12px]">
                     <span className="text-[#444]">
-                      {t?.reservar?.totalReserva ?? "Total reserva"}
+                      {creditoAplicado > 0 || descuentoAplicado > 0
+                        ? (t?.reservar?.totalReserva ?? "Total reserva")
+                        : (t?.reservar?.total ?? "Total")}
                     </span>
                     <span className="font-semibold text-[#1a1a1a]">
                       {priceSummary.total.toFixed(2)}€
                     </span>
                   </div>
+                  {creditoAplicado > 0 && (
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium text-green-700">
+                      <span>{t?.reservar?.creditoAplicado ?? "Crédito aplicado"}</span>
+                      <span>−{creditoAplicado.toFixed(2)}€</span>
+                    </div>
+                  )}
+                  {descuentoAplicado > 0 && (
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium text-green-700">
+                      <span>
+                        {t?.reservar?.descuentoAlojamientoAplicado ??
+                          "Descuento alojamiento (−5 €)"}
+                      </span>
+                      <span>−{descuentoAplicado.toFixed(2)}€</span>
+                    </div>
+                  )}
+                  {(creditoAplicado > 0 || descuentoAplicado > 0) && (
+                    <div className="mt-1.5 flex items-center justify-between text-[12px] font-semibold text-[#1a1a1a]">
+                      <span>{t?.reservar?.totalAPagar ?? "Total a pagar"}</span>
+                      <span>{totalAPagar.toFixed(2)}€</span>
+                    </div>
+                  )}
                   {priceSummary.commission > 0 ? (
                     <p className="mt-1 text-[10px] text-[#6b6b6b]">
                       {typeof t?.reservar?.gastosGestionIncluidos === "function"
@@ -5936,10 +5958,12 @@ export default function ReservarPage() {
                         }}
                       >
                         <span className="text-[#1a1a1a]">
-                          {creditoAplicado > 0 ? (t?.reservar?.totalAPagar ?? "Total a pagar") : (t?.reservar?.total ?? "Total")}
+                          {creditoAplicado > 0 || descuentoAplicado > 0
+                            ? (t?.reservar?.totalAPagar ?? "Total a pagar")
+                            : (t?.reservar?.total ?? "Total")}
                         </span>
                         <span className="text-[#1a1a1a]">
-                          {(creditoAplicado > 0
+                          {(creditoAplicado > 0 || descuentoAplicado > 0
                             ? totalAPagar
                             : priceSummary.total
                           ).toFixed(2)}

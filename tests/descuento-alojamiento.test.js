@@ -20,6 +20,7 @@ import {
   consumeDescuentoAlojamientoFifo,
   resolvePremioTipoParaReferidorCliente,
 } from "@/app/lib/descuento-alojamiento";
+import { resolveDescuentoAlojamientoApiUrl } from "@/app/lib/descuento-alojamiento-ui";
 import {
   grantReferidoCupo,
   consumeReferidoCupoFifo,
@@ -420,6 +421,35 @@ function makeDescuentoSupabase(initial = {}) {
 
   return api;
 }
+
+describe("descuento alojamiento — fetch UI (userId, no perfil.id)", () => {
+  it("lanza la URL con userId aunque el perfil no traiga id", () => {
+    const perfilSinId = {
+      nombre: "Ana",
+      credito_disponible: 0,
+      // sin id a propósito (select histórico del checkout)
+    };
+    expect(perfilSinId.id).toBeUndefined();
+    expect(
+      resolveDescuentoAlojamientoApiUrl("user-abc", "alojamiento"),
+    ).toBe(
+      "/api/descuento-alojamiento?ensure_bienvenida=1&vertical=alojamiento",
+    );
+    expect(resolveDescuentoAlojamientoApiUrl("user-abc", "mascotas")).toBe(
+      "/api/descuento-alojamiento",
+    );
+  });
+
+  it("no fetch sin userId (aunque hubiera un perfil con id)", () => {
+    expect(
+      resolveDescuentoAlojamientoApiUrl(null, "alojamiento"),
+    ).toBeNull();
+    expect(
+      resolveDescuentoAlojamientoApiUrl(undefined, "alojamiento"),
+    ).toBeNull();
+    expect(resolveDescuentoAlojamientoApiUrl("", "alojamiento")).toBeNull();
+  });
+});
 
 describe("descuento alojamiento — importe", () => {
   it("califica solo con mínimo 60 €", () => {
