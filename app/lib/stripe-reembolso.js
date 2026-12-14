@@ -450,18 +450,31 @@ export async function aplicarReembolsoStripeBooking(
   };
 }
 
-/** Reembolso 100 % al cliente (tarjeta + crédito aplicado). */
+/** Reembolso 100 % al cliente (tarjeta + crédito aplicado).
+ * El descuento alojamiento lo asume H&H: no se reembolsa ni se intenta
+ * devolver en Stripe más de lo cobrado en tarjeta.
+ */
 export function calcularReembolsoTotal(booking) {
-  const precioTotal = Number(booking.precio_total) || 0;
-  const creditoAplicado = Number(booking.credito_aplicado) || 0;
-  const reembolsoBruto = roundMoney(precioTotal);
-  const reembolsoCredito = roundMoney(creditoAplicado);
-  const reembolsoTarjeta = roundMoney(reembolsoBruto - reembolsoCredito);
+  const precioTotal = roundMoney(Number(booking.precio_total) || 0);
+  const creditoAplicado = roundMoney(
+    Math.max(0, Number(booking.credito_aplicado) || 0),
+  );
+  const descuento = roundMoney(
+    Math.max(0, Number(booking.descuento_alojamiento_aplicado) || 0),
+  );
+  const pagadoCliente = roundMoney(Math.max(0, precioTotal - descuento));
+  const reembolsoCredito = roundMoney(
+    Math.min(creditoAplicado, pagadoCliente),
+  );
+  const reembolsoTarjeta = roundMoney(
+    Math.max(0, pagadoCliente - reembolsoCredito),
+  );
 
   return {
     pct: 100,
-    bruto: reembolsoBruto,
+    bruto: pagadoCliente,
     credito: reembolsoCredito,
     tarjeta: reembolsoTarjeta,
+    descuento_alojamiento_aplicado: descuento,
   };
 }

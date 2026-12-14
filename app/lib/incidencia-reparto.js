@@ -16,6 +16,7 @@ import {
 } from "@/app/lib/stripe-reembolso";
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
 import { retirarPremioTrasReembolsoParcialSiAplica } from "@/app/lib/referidos-retiro";
+import { retirarDescuentoUsadoEnBooking } from "@/app/lib/descuento-alojamiento";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const LOG_PREFIX = "[reparto]";
@@ -548,10 +549,17 @@ export async function ejecutarRepartoIncidencia(
     .eq("booking_id", booking.id)
     .in("estado", ["pendiente"]);
 
-  await retirarPremioTrasReembolsoParcialSiAplica(supabaseAdmin, booking.id, {
-    importeCliente: ic,
-    precioTotal: boteInfo.precio_total ?? booking.precio_total,
-  });
+  const retiroParcial = await retirarPremioTrasReembolsoParcialSiAplica(
+    supabaseAdmin,
+    booking.id,
+    {
+      importeCliente: ic,
+      precioTotal: boteInfo.precio_total ?? booking.precio_total,
+    },
+  );
+  if (retiroParcial?.action !== "skip_lt50") {
+    await retirarDescuentoUsadoEnBooking(supabaseAdmin, booking.id);
+  }
 
   console.error(`${LOG_PREFIX} success`, {
     bookingId: booking.id,

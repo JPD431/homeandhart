@@ -480,6 +480,38 @@ export default function DashboardPage() {
 
 function TabCliente({ perfil, reservas, favoritos, viajes, router, BRAND, copiarLink, t }) {
   const creditoDisponible = Number(perfil?.credito_disponible) || 0;
+  const [descuentoPanel, setDescuentoPanel] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/descuento-alojamiento")
+      .then((r) => r.json())
+      .then((payload) => {
+        if (cancelled) return;
+        if (
+          payload?.disponible &&
+          payload?.caduca_at &&
+          Number(payload?.count) > 0
+        ) {
+          setDescuentoPanel(payload);
+        } else {
+          setDescuentoPanel(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setDescuentoPanel(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [perfil?.id]);
+
+  const descuentoCaducaLabel = descuentoPanel?.caduca_at
+    ? new Date(descuentoPanel.caduca_at).toLocaleDateString(
+        undefined,
+        { day: "numeric", month: "short", year: "numeric" },
+      )
+    : null;
 
   return (
     <div>
@@ -578,6 +610,14 @@ function TabCliente({ perfil, reservas, favoritos, viajes, router, BRAND, copiar
           {creditoDisponible > 0 && (
             <p style={{ fontSize: 11, color: BRAND.green, fontWeight: 500, marginBottom: 10 }}>
               {t.dashboard.creditoDisponible} {creditoDisponible.toFixed(2)}€
+            </p>
+          )}
+          {descuentoCaducaLabel && (
+            <p style={{ fontSize: 11, color: BRAND.green, fontWeight: 500, marginBottom: 10 }}>
+              {t.dashboard.descuentoAlojamientoPanel(
+                Math.max(1, Number(descuentoPanel?.count) || 1),
+                descuentoCaducaLabel,
+              )}
             </p>
           )}
           <button onClick={() => router.push('/editar-perfil')} style={{ width: '100%', minHeight: 44, background: '#f7f5f2', color: BRAND.blue, border: `0.5px solid ${BRAND.blue}`, padding: '10px 8px', borderRadius: 5, fontSize: 10, cursor: 'pointer', fontWeight: 500 }}>{t.dashboard.editarPerfil}</button>

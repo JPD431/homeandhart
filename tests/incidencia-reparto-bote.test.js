@@ -22,6 +22,7 @@ describe("calcularBoteRepartoIncidencia", () => {
       precio_total: 114,
       precio_base: 100,
       credito_aplicado: 0,
+      descuento_alojamiento_aplicado: 0,
       importe_tarjeta: 114,
       comision_cliente: 14,
       comision_proveedor: 4,
@@ -59,6 +60,20 @@ describe("calcularBoteRepartoIncidencia", () => {
       credito_aplicado: 20,
     });
     expect(r.importe_tarjeta).toBe(94);
+  });
+
+  it("descuento alojamiento reduce lo cobrado en tarjeta (bote/proveedor intactos)", () => {
+    const r = calcularBoteRepartoIncidencia({
+      precio_total: 70.2,
+      precio_base: 70.2,
+      tasa_comision_cliente: 0,
+      tasa_comision_proveedor: 0.11,
+      descuento_alojamiento_aplicado: 5,
+    });
+    expect(r.importe_tarjeta).toBe(65.2);
+    expect(r.precio_total).toBe(70.2);
+    expect(r.descuento_alojamiento_aplicado).toBe(5);
+    expect(r.bote).toBe(62.48);
   });
 });
 

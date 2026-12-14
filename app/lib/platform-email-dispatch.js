@@ -546,6 +546,7 @@ const CLIENT_PRICE_LABELS = new Set([
   "Total",
   "Total reserva",
   "Crédito aplicado",
+  "Descuento alojamiento",
   "Total a pagar",
 ]);
 
@@ -592,6 +593,7 @@ function clientPriceLegendHtml({ gestionAmount = 0, extra = "" } = {}) {
  *   tasa_comision_cliente?: number|string|null,
  *   gestion?: number|string|null,
  *   comision?: number|string|null,
+ *   descuento_alojamiento_aplicado?: number|string|null,
  * }} [opts]
  */
 function clientPriceRows(precio_total, credito_aplicado, opts = {}) {
@@ -604,8 +606,13 @@ function clientPriceRows(precio_total, credito_aplicado, opts = {}) {
     ...opts,
     precio_total,
   });
-  const credito = Number(credito_aplicado) || 0;
-  if (credito <= 0) {
+  const credito = Math.max(0, Number(credito_aplicado) || 0);
+  const descuento = Math.max(
+    0,
+    Number(opts.descuento_alojamiento_aplicado) || 0,
+  );
+
+  if (credito <= 0 && descuento <= 0) {
     const amount =
       typeof precio_total === "string" ? precio_total : total.toFixed(2);
     return [
@@ -616,16 +623,28 @@ function clientPriceRows(precio_total, credito_aplicado, opts = {}) {
     ];
   }
 
-  const aPagar = Math.max(0, Math.round((total - credito) * 100) / 100);
-  const rows = [
-    ["Total reserva", formatEurEmail(total)],
-    ["Crédito aplicado", `−${formatEurEmail(credito)}`],
-  ];
+  const aPagar = Math.max(
+    0,
+    Math.round((total - credito - descuento) * 100) / 100,
+  );
+  const rows = [["Total reserva", formatEurEmail(total)]];
+  if (credito > 0) {
+    rows.push(["Crédito aplicado", `−${formatEurEmail(credito)}`]);
+  }
+  if (descuento > 0) {
+    rows.push(["Descuento alojamiento", `−${formatEurEmail(descuento)}`]);
+  }
 
   if (aPagar <= 0) {
+    const coveredNote =
+      credito > 0 && descuento <= 0
+        ? "Cubierto con tu crédito Home&Heart"
+        : descuento > 0 && credito <= 0
+          ? "Cubierto con tu descuento Home&Heart"
+          : "Cubierto con crédito y descuento Home&Heart";
     rows.push([
       "Total a pagar",
-      `${formatEurEmail(0)}<span style="display:block;margin-top:4px;font-size:11px;color:#888;font-weight:400;">Cubierto con tu crédito Home&Heart</span>${clientPriceLegendHtml({ gestionAmount })}`,
+      `${formatEurEmail(0)}<span style="display:block;margin-top:4px;font-size:11px;color:#888;font-weight:400;">${coveredNote}</span>${clientPriceLegendHtml({ gestionAmount })}`,
     ]);
   } else {
     rows.push([
@@ -660,6 +679,7 @@ function bundleDetailsBlock(data) {
       tasa_comision_cliente: data.tasa_comision_cliente,
       comision: data.comision,
       gestion: data.gestion,
+      descuento_alojamiento_aplicado: data.descuento_alojamiento_aplicado,
     },
   )
     .map(
@@ -686,6 +706,7 @@ function detailsBlock({
   fecha_fin,
   precio_total,
   credito_aplicado,
+  descuento_alojamiento_aplicado,
   cliente_sin_comision,
   precio_base,
   tasa_comision_cliente,
@@ -702,6 +723,7 @@ function detailsBlock({
       tasa_comision_cliente,
       comision,
       gestion,
+      descuento_alojamiento_aplicado,
     }),
   ].filter(Boolean);
 
@@ -1015,12 +1037,18 @@ function reservaCanceladaClienteEmailHtml(data) {
   const reembolsoTotal = Number(data.reembolso_total) || 0;
   const reembolsoTarjeta = Number(data.reembolso_tarjeta) || 0;
   const reembolsoCredito = Number(data.reembolso_credito) || 0;
+  const creditoAplicado = Number(data.credito_aplicado) || 0;
+  const descuentoAlojamiento =
+    Math.max(0, Number(data.descuento_alojamiento_aplicado) || 0);
+  const pagadoCliente = Math.max(0, precioTotal - descuentoAlojamiento);
   const importeFinal =
     data.importe_final != null
       ? Number(data.importe_final)
-      : Math.max(0, precioTotal - reembolsoTotal);
-  const creditoAplicado = Number(data.credito_aplicado) || 0;
-  const importeTarjetaInicial = Math.max(0, precioTotal - creditoAplicado);
+      : Math.max(0, pagadoCliente - reembolsoTotal);
+  const importeTarjetaInicial = Math.max(
+    0,
+    precioTotal - creditoAplicado - descuentoAlojamiento,
+  );
   const importeTarjetaFinal = Math.max(0, importeTarjetaInicial - reembolsoTarjeta);
   const proveedorNombre = data.proveedor_nombre || "tu proveedor";
   const servicioTitulo = data.servicio_titulo || "tu reserva";
@@ -1095,6 +1123,22 @@ function reservaCanceladaClienteEmailHtml(data) {
           <td style="padding:6px 0;font-size:14px;color:#666;">Total de la reserva</td>
           <td style="padding:6px 0;font-size:14px;color:#222;font-weight:600;text-align:right;">${formatEurEmail(precioTotal)}</td>
         </tr>
+        ${
+          descuentoAlojamiento > 0
+            ? `<tr>
+          <td style="padding:6px 0;font-size:14px;color:#666;">Descuento alojamiento</td>
+          <td style="padding:6px 0;font-size:14px;color:${BRAND_GREEN};font-weight:600;text-align:right;">−${formatEurEmail(descuentoAlojamiento)}</td>
+        </tr>`
+            : ""
+        }
+        ${
+          creditoAplicado > 0
+            ? `<tr>
+          <td style="padding:6px 0;font-size:14px;color:#666;">Crédito aplicado</td>
+          <td style="padding:6px 0;font-size:14px;color:${BRAND_GREEN};font-weight:600;text-align:right;">−${formatEurEmail(creditoAplicado)}</td>
+        </tr>`
+            : ""
+        }
         <tr>
           <td style="padding:6px 0;font-size:14px;color:#666;">${devolucionLabel}</td>
           <td style="padding:6px 0;font-size:14px;color:${BRAND_GREEN};font-weight:600;text-align:right;">−${formatEurEmail(reembolsoTotal)}</td>

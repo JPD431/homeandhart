@@ -10,12 +10,25 @@ vi.mock("@/app/lib/stripe-reembolso", () => ({
   roundMoney: (n) => Math.round(Number(n) * 100) / 100,
   devolverCreditoCliente: (...args) => devolverCreditoCliente(...args),
   calcularReembolsoTotal: (booking) => {
-    const precioTotal = Number(booking.precio_total) || 0;
-    const creditoAplicado = Number(booking.credito_aplicado) || 0;
-    const bruto = Math.round(precioTotal * 100) / 100;
-    const credito = Math.round(creditoAplicado * 100) / 100;
-    const tarjeta = Math.round((bruto - credito) * 100) / 100;
-    return { pct: 100, bruto, credito, tarjeta };
+    const precioTotal = Math.round((Number(booking.precio_total) || 0) * 100) / 100;
+    const creditoAplicado =
+      Math.round((Math.max(0, Number(booking.credito_aplicado) || 0)) * 100) /
+      100;
+    const descuento =
+      Math.round(
+        (Math.max(0, Number(booking.descuento_alojamiento_aplicado) || 0)) *
+          100,
+      ) / 100;
+    const pagado = Math.round(Math.max(0, precioTotal - descuento) * 100) / 100;
+    const credito = Math.round(Math.min(creditoAplicado, pagado) * 100) / 100;
+    const tarjeta = Math.round(Math.max(0, pagado - credito) * 100) / 100;
+    return {
+      pct: 100,
+      bruto: pagado,
+      credito,
+      tarjeta,
+      descuento_alojamiento_aplicado: descuento,
+    };
   },
 }));
 
@@ -41,19 +54,69 @@ describe("calcularReembolsoTotal · modos de pago", () => {
   it("solo tarjeta", () => {
     expect(
       calcularReembolsoTotal({ precio_total: 114, credito_aplicado: 0 }),
-    ).toEqual({ pct: 100, bruto: 114, credito: 0, tarjeta: 114 });
+    ).toEqual({
+      pct: 100,
+      bruto: 114,
+      credito: 0,
+      tarjeta: 114,
+      descuento_alojamiento_aplicado: 0,
+    });
   });
 
   it("parcialmente con crédito", () => {
     expect(
       calcularReembolsoTotal({ precio_total: 114, credito_aplicado: 40 }),
-    ).toEqual({ pct: 100, bruto: 114, credito: 40, tarjeta: 74 });
+    ).toEqual({
+      pct: 100,
+      bruto: 114,
+      credito: 40,
+      tarjeta: 74,
+      descuento_alojamiento_aplicado: 0,
+    });
   });
 
   it("totalmente con crédito (sin cargo Stripe)", () => {
     expect(
       calcularReembolsoTotal({ precio_total: 90, credito_aplicado: 90 }),
-    ).toEqual({ pct: 100, bruto: 90, credito: 90, tarjeta: 0 });
+    ).toEqual({
+      pct: 100,
+      bruto: 90,
+      credito: 90,
+      tarjeta: 0,
+      descuento_alojamiento_aplicado: 0,
+    });
+  });
+
+  it("descuento alojamiento: reembolso = pagado, no listado", () => {
+    expect(
+      calcularReembolsoTotal({
+        precio_total: 70.2,
+        credito_aplicado: 0,
+        descuento_alojamiento_aplicado: 5,
+      }),
+    ).toEqual({
+      pct: 100,
+      bruto: 65.2,
+      credito: 0,
+      tarjeta: 65.2,
+      descuento_alojamiento_aplicado: 5,
+    });
+  });
+
+  it("crédito + descuento: tarjeta = pagado − crédito", () => {
+    expect(
+      calcularReembolsoTotal({
+        precio_total: 70.2,
+        credito_aplicado: 10,
+        descuento_alojamiento_aplicado: 5,
+      }),
+    ).toEqual({
+      pct: 100,
+      bruto: 65.2,
+      credito: 10,
+      tarjeta: 55.2,
+      descuento_alojamiento_aplicado: 5,
+    });
   });
 });
 
@@ -84,6 +147,7 @@ describe("restaurarCreditoAplicadoCancelProveedor", () => {
       bruto: 111,
       credito: 0,
       tarjeta: 111,
+      descuento_alojamiento_aplicado: 0,
     });
     expect(devolverCreditoCliente).not.toHaveBeenCalled();
   });
@@ -143,6 +207,7 @@ describe("restaurarCreditoAplicadoCancelProveedor", () => {
       bruto: 100,
       credito: 100,
       tarjeta: 0,
+      descuento_alojamiento_aplicado: 0,
     });
     expect(result.credito_devuelto).toBe(100);
     expect(devolverCreditoCliente).toHaveBeenCalledTimes(1);

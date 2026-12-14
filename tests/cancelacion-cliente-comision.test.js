@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calcularCancelacionCliente,
   calcularRepartoCancelacionCliente,
+  previewCancelacionClienteDesdeBooking,
 } from "@/app/lib/cancelacion-cliente-reparto";
 import { translations } from "@/app/lib/i18n";
 
@@ -96,6 +97,66 @@ describe("calcularCancelacionCliente — casos moderada (base 100, comisión 10)
     expect(r.reembolso_tarjeta).toBe(40);
     expect(r.reembolso_credito + r.reembolso_tarjeta).toBe(r.reembolso_bruto);
     expect(r.reembolso_credito).toBeLessThanOrEqual(22);
+  });
+});
+
+describe("calcularCancelacionCliente — descuento alojamiento 5 €", () => {
+  it("100 %: reembolso = pagado (total − 5), no el listado", () => {
+    const r = calcularCancelacionCliente({
+      precio_base: 70.2,
+      precio_total: 70.2,
+      pct: 100,
+      hoursUntilStart: 200,
+      descuento_alojamiento_aplicado: 5,
+    });
+    expect(r.pagado_cliente).toBe(65.2);
+    expect(r.importe_tarjeta).toBe(65.2);
+    expect(r.reembolso_bruto).toBe(65.2);
+    expect(r.reembolso_tarjeta).toBe(65.2);
+    expect(r.reembolso_credito).toBe(0);
+  });
+
+  it("sin descuento: igual que antes", () => {
+    const r = calcularCancelacionCliente({
+      precio_base: 70.2,
+      precio_total: 70.2,
+      pct: 100,
+      hoursUntilStart: 200,
+    });
+    expect(r.reembolso_bruto).toBe(70.2);
+    expect(r.reembolso_tarjeta).toBe(70.2);
+  });
+
+  it("crédito + descuento a la vez: tarjeta ≤ cobrado", () => {
+    const r = calcularCancelacionCliente({
+      precio_base: 70.2,
+      precio_total: 70.2,
+      pct: 100,
+      hoursUntilStart: 200,
+      credito_aplicado: 10,
+      descuento_alojamiento_aplicado: 5,
+    });
+    expect(r.pagado_cliente).toBe(65.2);
+    expect(r.importe_tarjeta).toBe(55.2);
+    expect(r.reembolso_bruto).toBe(65.2);
+    expect(r.reembolso_credito).toBe(10);
+    expect(r.reembolso_tarjeta).toBe(55.2);
+    expect(r.reembolso_tarjeta).toBeLessThanOrEqual(r.importe_tarjeta);
+  });
+
+  it("preview desde booking (historial/detalle) incluye descuento", () => {
+    const r = previewCancelacionClienteDesdeBooking(
+      {
+        precio_total: 70.2,
+        precio_base: 70.2,
+        credito_aplicado: 0,
+        descuento_alojamiento_aplicado: 5,
+        services: { vertical: "alojamiento" },
+      },
+      { pct: 100, hoursUntilStart: 200, vertical: "alojamiento" },
+    );
+    expect(r.reembolso_bruto).toBe(65.2);
+    expect(r.reembolso_tarjeta).toBe(65.2);
   });
 });
 

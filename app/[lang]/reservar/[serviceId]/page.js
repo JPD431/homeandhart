@@ -41,6 +41,7 @@ import {
   getReservasSinComisionCliente,
   shouldShowClienteSinComisionInCheckout,
 } from "@/app/lib/sin-comision-visibility";
+import { resolveDescuentoAlojamientoApiUrl } from "@/app/lib/descuento-alojamiento-ui";
 import {
   buildBundleStateSnapshot,
   clearBundleStateFromSession,
@@ -1189,7 +1190,12 @@ function splitCreditoPorServicio(preciosPorServicio, creditoAplicado, totalGrupo
   return creditoMap;
 }
 
-function buildPaymentPlan(priceSummary, creditoAplicado) {
+function buildPaymentPlan(
+  priceSummary,
+  creditoAplicado,
+  descuentoAplicado = 0,
+  descuentoServiceId = null,
+) {
   const preciosPorServicio = priceSummary.lines.map((line) => ({
     service_id: line.id,
     precio_total: line.total,
@@ -1200,13 +1206,29 @@ function buildPaymentPlan(priceSummary, creditoAplicado) {
     priceSummary.total,
   );
 
+  let descLeft = Number(descuentoAplicado) > 0 ? Number(descuentoAplicado) : 0;
+
   return preciosPorServicio.map(({ service_id, precio_total }) => {
     const creditoServicio = creditoMap.get(service_id) ?? 0;
-    const tarjeta = roundMoney(precio_total - creditoServicio);
+    let descuentoServicio = 0;
+    if (
+      descLeft > 0 &&
+      (!descuentoServiceId || service_id === descuentoServiceId)
+    ) {
+      descuentoServicio = Math.min(
+        descLeft,
+        Math.max(0, roundMoney(precio_total - creditoServicio)),
+      );
+      descLeft = roundMoney(descLeft - descuentoServicio);
+    }
+    const tarjeta = roundMoney(
+      precio_total - creditoServicio - descuentoServicio,
+    );
     return {
       service_id,
       precio_total,
       creditoServicio,
+      descuentoServicio,
       tarjeta,
       needsPi: tarjeta > 0,
     };
@@ -1949,6 +1971,8 @@ function CheckoutForm({
 function BundleSavedCardCheckout({
   priceSummary,
   creditoAplicado,
+  descuentoAplicado = 0,
+  descuentoServiceId = null,
   totalAPagar,
   paymentMethod,
   stripeCustomerId,
@@ -1984,7 +2008,12 @@ function BundleSavedCardCheckout({
       return;
     }
 
-    const plan = buildPaymentPlan(priceSummary, creditoAplicado);
+    const plan = buildPaymentPlan(
+      priceSummary,
+      creditoAplicado,
+      descuentoAplicado,
+      descuentoServiceId,
+    );
     const planError = validateBundlePaymentPlan(plan);
     if (planError) {
       setError(planError);
@@ -2066,9 +2095,12 @@ function BundleSavedCardCheckout({
     }
   }
 
-  const retencionesCount = buildPaymentPlan(priceSummary, creditoAplicado).filter(
-    (item) => item.needsPi,
-  ).length;
+  const retencionesCount = buildPaymentPlan(
+    priceSummary,
+    creditoAplicado,
+    descuentoAplicado,
+    descuentoServiceId,
+  ).filter((item) => item.needsPi).length;
 
   return (
     <div className="mt-6">
@@ -2122,6 +2154,8 @@ function BundleSavedCardCheckout({
 function BundleNewCardCheckoutForm({
   priceSummary,
   creditoAplicado,
+  descuentoAplicado = 0,
+  descuentoServiceId = null,
   totalAPagar,
   userId,
   grupoReserva,
@@ -2168,7 +2202,12 @@ function BundleNewCardCheckoutForm({
 
     if (!stripe || !elements) return;
 
-    const plan = buildPaymentPlan(priceSummary, creditoAplicado);
+    const plan = buildPaymentPlan(
+      priceSummary,
+      creditoAplicado,
+      descuentoAplicado,
+      descuentoServiceId,
+    );
     const planError = validateBundlePaymentPlan(plan);
     if (planError) {
       setErrorMessage(planError);
@@ -2293,9 +2332,12 @@ function BundleNewCardCheckoutForm({
     }
   }
 
-  const retencionesCount = buildPaymentPlan(priceSummary, creditoAplicado).filter(
-    (item) => item.needsPi,
-  ).length;
+  const retencionesCount = buildPaymentPlan(
+    priceSummary,
+    creditoAplicado,
+    descuentoAplicado,
+    descuentoServiceId,
+  ).filter((item) => item.needsPi).length;
 
   return (
     <form onSubmit={handleSubmit} className="mt-6">
@@ -2589,7 +2631,7 @@ export default function ReservarPage() {
       const { data: perfilClienteData } = await supabase
         .from("profiles")
         .select(
-          "nombre, apellido, telefono, stripe_customer_id, reservas_sin_comision_cliente, credito_disponible, doc_dni_url, dni_estado",
+          "id, nombre, apellido, telefono, stripe_customer_id, reservas_sin_comision_cliente, credito_disponible, doc_dni_url, dni_estado",
         )
         .eq("id", user.id)
         .single();
@@ -3563,6 +3605,66 @@ export default function ReservarPage() {
     !disponibilidadChecking &&
     !tarifasLoading;
 
+  const [descuentoAlojamiento, setDescuentoAlojamiento] = useState(null);
+
+  useEffect(() => {
+    // Depender de userId (auth), no de perfilCliente.id: el select del perfil
+    // a menudo no traía id y el efecto nunca corría.
+    const q = resolveDescuentoAlojamientoApiUrl(userId, service?.vertical);
+    if (!q) {
+      setDescuentoAlojamiento(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(q)
+      .then((r) => r.json())
+      .then((payload) => {
+        if (cancelled) return;
+        if (payload?.disponible) setDescuentoAlojamiento(payload);
+        else setDescuentoAlojamiento(null);
+      })
+      .catch(() => {
+        if (!cancelled) setDescuentoAlojamiento(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, service?.vertical]);
+
+  const { creditoAplicado, descuentoAplicado, totalAPagar } = useMemo(() => {
+    if (!precioListo || priceSummary.total <= 0) {
+      return { creditoAplicado: 0, descuentoAplicado: 0, totalAPagar: 0 };
+    }
+    const creditoCliente = Number(perfilCliente?.credito_disponible) || 0;
+    const topeCredito =
+      Math.round(priceSummary.total * MAX_CREDITO_PORCENTAJE * 100) / 100;
+    const creditoAplicado = Math.min(creditoCliente, topeCredito);
+    const minDesc = Number(descuentoAlojamiento?.minimo_reserva) || 60;
+    const importeDesc = Number(descuentoAlojamiento?.importe) || 5;
+    const canDesc =
+      descuentoAlojamiento?.disponible &&
+      service?.vertical === "alojamiento" &&
+      priceSummary.total >= minDesc;
+    const maxDesc = Math.max(
+      0,
+      Math.round((priceSummary.total - creditoAplicado) * 100) / 100,
+    );
+    const descuentoAplicado = canDesc
+      ? Math.min(importeDesc, maxDesc)
+      : 0;
+    const totalAPagar =
+      Math.round(
+        (priceSummary.total - creditoAplicado - descuentoAplicado) * 100,
+      ) / 100;
+    return { creditoAplicado, descuentoAplicado, totalAPagar };
+  }, [
+    precioListo,
+    priceSummary.total,
+    perfilCliente?.credito_disponible,
+    descuentoAlojamiento,
+    service?.vertical,
+  ]);
+
   const cancelPreviewNow = useMemo(() => {
     if (refundPercentNow == null || !precioListo) return null;
     const mainLine =
@@ -3574,7 +3676,8 @@ export default function ReservarPage() {
       precio_total: mainLine.total,
       pct: refundPercentNow,
       hoursUntilStart: hoursUntilServiceStart(serviceStartAt),
-      credito_aplicado: 0,
+      credito_aplicado: creditoAplicado,
+      descuento_alojamiento_aplicado: descuentoAplicado,
     });
   }, [
     refundPercentNow,
@@ -3582,20 +3685,9 @@ export default function ReservarPage() {
     priceSummary.lines,
     service?.id,
     serviceStartAt,
+    creditoAplicado,
+    descuentoAplicado,
   ]);
-
-  const { creditoAplicado, totalAPagar } = useMemo(() => {
-    if (!precioListo || priceSummary.total <= 0) {
-      return { creditoAplicado: 0, totalAPagar: 0 };
-    }
-    const creditoCliente = Number(perfilCliente?.credito_disponible) || 0;
-    const topeCredito =
-      Math.round(priceSummary.total * MAX_CREDITO_PORCENTAJE * 100) / 100;
-    const creditoAplicado = Math.min(creditoCliente, topeCredito);
-    const totalAPagar =
-      Math.round((priceSummary.total - creditoAplicado) * 100) / 100;
-    return { creditoAplicado, totalAPagar };
-  }, [precioListo, priceSummary.total, perfilCliente?.credito_disponible]);
 
   const precioDetail =
     calendarioError ||
@@ -5193,12 +5285,35 @@ export default function ReservarPage() {
                 >
                   <div className="flex items-center justify-between text-[12px]">
                     <span className="text-[#444]">
-                      {t?.reservar?.totalReserva ?? "Total reserva"}
+                      {creditoAplicado > 0 || descuentoAplicado > 0
+                        ? (t?.reservar?.totalReserva ?? "Total reserva")
+                        : (t?.reservar?.total ?? "Total")}
                     </span>
                     <span className="font-semibold text-[#1a1a1a]">
                       {priceSummary.total.toFixed(2)}€
                     </span>
                   </div>
+                  {creditoAplicado > 0 && (
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium text-green-700">
+                      <span>{t?.reservar?.creditoAplicado ?? "Crédito aplicado"}</span>
+                      <span>−{creditoAplicado.toFixed(2)}€</span>
+                    </div>
+                  )}
+                  {descuentoAplicado > 0 && (
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium text-green-700">
+                      <span>
+                        {t?.reservar?.descuentoAlojamientoAplicado ??
+                          "Descuento alojamiento (−5 €)"}
+                      </span>
+                      <span>−{descuentoAplicado.toFixed(2)}€</span>
+                    </div>
+                  )}
+                  {(creditoAplicado > 0 || descuentoAplicado > 0) && (
+                    <div className="mt-1.5 flex items-center justify-between text-[12px] font-semibold text-[#1a1a1a]">
+                      <span>{t?.reservar?.totalAPagar ?? "Total a pagar"}</span>
+                      <span>{totalAPagar.toFixed(2)}€</span>
+                    </div>
+                  )}
                   {priceSummary.commission > 0 ? (
                     <p className="mt-1 text-[10px] text-[#6b6b6b]">
                       {typeof t?.reservar?.gastosGestionIncluidos === "function"
@@ -5800,7 +5915,7 @@ export default function ReservarPage() {
                       </div>
                     ))}
 
-                  {precioListo && creditoAplicado > 0 && (
+                  {precioListo && (creditoAplicado > 0 || descuentoAplicado > 0) && (
                     <>
                       <div
                         className="mt-2 flex items-center justify-between text-[11px]"
@@ -5811,10 +5926,21 @@ export default function ReservarPage() {
                           {priceSummary.total.toFixed(2)}€
                         </span>
                       </div>
-                      <div className="mt-2 flex items-center justify-between text-[11px] font-medium text-green-700">
-                        <span>{t?.reservar?.creditoAplicado ?? "Crédito aplicado"}</span>
-                        <span>−{creditoAplicado.toFixed(2)}€</span>
-                      </div>
+                      {creditoAplicado > 0 && (
+                        <div className="mt-2 flex items-center justify-between text-[11px] font-medium text-green-700">
+                          <span>{t?.reservar?.creditoAplicado ?? "Crédito aplicado"}</span>
+                          <span>−{creditoAplicado.toFixed(2)}€</span>
+                        </div>
+                      )}
+                      {descuentoAplicado > 0 && (
+                        <div className="mt-2 flex items-center justify-between text-[11px] font-medium text-green-700">
+                          <span>
+                            {t?.reservar?.descuentoAlojamientoAplicado ??
+                              "Descuento alojamiento (−5 €)"}
+                          </span>
+                          <span>−{descuentoAplicado.toFixed(2)}€</span>
+                        </div>
+                      )}
                     </>
                   )}
 
@@ -5835,10 +5961,12 @@ export default function ReservarPage() {
                         }}
                       >
                         <span className="text-[#1a1a1a]">
-                          {creditoAplicado > 0 ? (t?.reservar?.totalAPagar ?? "Total a pagar") : (t?.reservar?.total ?? "Total")}
+                          {creditoAplicado > 0 || descuentoAplicado > 0
+                            ? (t?.reservar?.totalAPagar ?? "Total a pagar")
+                            : (t?.reservar?.total ?? "Total")}
                         </span>
                         <span className="text-[#1a1a1a]">
-                          {(creditoAplicado > 0
+                          {(creditoAplicado > 0 || descuentoAplicado > 0
                             ? totalAPagar
                             : priceSummary.total
                           ).toFixed(2)}
@@ -6035,6 +6163,10 @@ export default function ReservarPage() {
                     <BundleSavedCardCheckout
                       priceSummary={priceSummary}
                       creditoAplicado={creditoAplicado}
+                      descuentoAplicado={descuentoAplicado}
+                      descuentoServiceId={
+                        service?.vertical === "alojamiento" ? service?.id : null
+                      }
                       totalAPagar={totalAPagar}
                       paymentMethod={selectedPaymentMethod}
                       stripeCustomerId={stripeCustomerId}
@@ -6057,6 +6189,10 @@ export default function ReservarPage() {
                       <BundleNewCardCheckout
                         priceSummary={priceSummary}
                         creditoAplicado={creditoAplicado}
+                        descuentoAplicado={descuentoAplicado}
+                        descuentoServiceId={
+                          service?.vertical === "alojamiento" ? service?.id : null
+                        }
                         totalAPagar={totalAPagar}
                         userId={userId}
                         grupoReserva={grupoReserva}
