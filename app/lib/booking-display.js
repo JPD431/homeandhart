@@ -394,24 +394,33 @@ export function getClientPriceBreakdown(booking, { lang = "es" } = {}) {
   const base = getBookingPrecioBase(booking);
   const total = roundMoney(Number(booking?.precio_total) || 0);
   const credito = roundMoney(Number(booking?.credito_aplicado) || 0);
+  const descuento = roundMoney(
+    Math.max(0, Number(booking?.descuento_alojamiento_aplicado) || 0),
+  );
   const gestion = getClientGestionAmount(booking);
   const sinGestion = gestion <= 0;
   const footnote = formatClientGestionFootnote(gestion, lang);
 
   /** @type {Array<{ label: string, amount: number, muted?: boolean }>} */
   const lines = [];
-  if (credito > 0) {
+  if (credito > 0 || descuento > 0) {
     lines.push({ label: "Total reserva", amount: total });
-    lines.push({ label: "Crédito aplicado", amount: -credito });
+    if (credito > 0) {
+      lines.push({ label: "Crédito aplicado", amount: -credito });
+    }
+    if (descuento > 0) {
+      lines.push({ label: "Descuento alojamiento", amount: -descuento });
+    }
   }
 
-  const aPagar = roundMoney(Math.max(0, total - credito));
+  const aPagar = roundMoney(Math.max(0, total - credito - descuento));
 
   return {
     base,
     gestion,
     subtotal: total,
     credito,
+    descuento,
     total: aPagar,
     sinGestion,
     lines,
@@ -529,6 +538,11 @@ export function getCancelRefundBreakdown(booking) {
   if (booking.reembolso_cliente_total == null) return null;
 
   const precioTotal = Number(booking.precio_total) || 0;
+  const descuento = Math.max(
+    0,
+    Number(booking.descuento_alojamiento_aplicado) || 0,
+  );
+  const pagadoCliente = Math.max(0, precioTotal - descuento);
   const reembolsoTotal = Number(booking.reembolso_cliente_total) || 0;
   const reembolsoPct = Number(booking.reembolso_cliente_pct) || 0;
   const reembolsoCredito = Number(booking.reembolso_cliente_credito) || 0;
@@ -537,7 +551,8 @@ export function getCancelRefundBreakdown(booking) {
     booking.reembolso_estado === "fallido";
 
   return {
-    importeFinal: Math.max(0, precioTotal - reembolsoTotal),
+    importeFinal: Math.max(0, pagadoCliente - reembolsoTotal),
+    descuentoAlojamiento: descuento,
     reembolsoTotal,
     reembolsoPct,
     reembolsoCredito,

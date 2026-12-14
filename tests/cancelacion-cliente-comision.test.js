@@ -99,6 +99,51 @@ describe("calcularCancelacionCliente — casos moderada (base 100, comisión 10)
   });
 });
 
+describe("calcularCancelacionCliente — descuento alojamiento 5 €", () => {
+  it("100 %: reembolso = pagado (total − 5), no el listado", () => {
+    const r = calcularCancelacionCliente({
+      precio_base: 70.2,
+      precio_total: 70.2,
+      pct: 100,
+      hoursUntilStart: 200,
+      descuento_alojamiento_aplicado: 5,
+    });
+    expect(r.pagado_cliente).toBe(65.2);
+    expect(r.importe_tarjeta).toBe(65.2);
+    expect(r.reembolso_bruto).toBe(65.2);
+    expect(r.reembolso_tarjeta).toBe(65.2);
+    expect(r.reembolso_credito).toBe(0);
+  });
+
+  it("sin descuento: igual que antes", () => {
+    const r = calcularCancelacionCliente({
+      precio_base: 70.2,
+      precio_total: 70.2,
+      pct: 100,
+      hoursUntilStart: 200,
+    });
+    expect(r.reembolso_bruto).toBe(70.2);
+    expect(r.reembolso_tarjeta).toBe(70.2);
+  });
+
+  it("crédito + descuento a la vez: tarjeta ≤ cobrado", () => {
+    const r = calcularCancelacionCliente({
+      precio_base: 70.2,
+      precio_total: 70.2,
+      pct: 100,
+      hoursUntilStart: 200,
+      credito_aplicado: 10,
+      descuento_alojamiento_aplicado: 5,
+    });
+    expect(r.pagado_cliente).toBe(65.2);
+    expect(r.importe_tarjeta).toBe(55.2);
+    expect(r.reembolso_bruto).toBe(65.2);
+    expect(r.reembolso_credito).toBe(10);
+    expect(r.reembolso_tarjeta).toBe(55.2);
+    expect(r.reembolso_tarjeta).toBeLessThanOrEqual(r.importe_tarjeta);
+  });
+});
+
 describe("i18n confirmación cancelación cliente", () => {
   it("muestra importe y aviso de comisión en ES/EN", () => {
     const es = translations.es.reserva.confirmarCancelarCliente("100,00 €", {

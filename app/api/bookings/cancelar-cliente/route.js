@@ -71,6 +71,7 @@ async function calcularYAplicarReembolso(booking, service) {
     pct,
     hoursUntilStart: hoursUntilServiceStart(serviceStartAt),
     credito_aplicado: booking.credito_aplicado,
+    descuento_alojamiento_aplicado: booking.descuento_alojamiento_aplicado,
   });
 
   const reembolsoBruto = calc.reembolso_bruto;
@@ -355,6 +356,7 @@ async function aplicarCompensacionProveedorCancelacionCliente(
       pct,
       hoursUntilStart: hoursUntilServiceStart(serviceStartAt),
       credito_aplicado: booking.credito_aplicado,
+      descuento_alojamiento_aplicado: booking.descuento_alojamiento_aplicado,
     });
     parteProveedor = calc.parte_proveedor;
     comisionPlataforma = calc.comision_plataforma;
@@ -547,7 +549,12 @@ async function enviarEmailReservaCanceladaCliente(booking, service, reembolso) {
     [proveedor?.nombre, proveedor?.apellido].filter(Boolean).join(" ").trim() ||
     undefined;
   const precioTotal = Number(booking.precio_total) || 0;
+  const descuentoAlojamiento =
+    Number(booking.descuento_alojamiento_aplicado) || 0;
   const reembolsoBruto = Number(reembolso.bruto) || 0;
+  const pagadoCliente = roundMoney(
+    Math.max(0, precioTotal - descuentoAlojamiento),
+  );
 
   try {
     const result = await sendPlatformEmail({
@@ -559,11 +566,12 @@ async function enviarEmailReservaCanceladaCliente(booking, service, reembolso) {
       fecha_fin: booking.fecha_fin,
       precio_total: precioTotal,
       credito_aplicado: Number(booking.credito_aplicado) || 0,
+      descuento_alojamiento_aplicado: descuentoAlojamiento,
       pct: reembolso.pct,
       reembolso_total: reembolsoBruto,
       reembolso_tarjeta: Number(reembolso.tarjeta) || 0,
       reembolso_credito: Number(reembolso.credito) || 0,
-      importe_final: roundMoney(precioTotal - reembolsoBruto),
+      importe_final: roundMoney(Math.max(0, pagadoCliente - reembolsoBruto)),
       retain_full_commission: !!reembolso.retain_full_commission,
       comision_no_devuelta: Number(reembolso.comision_no_devuelta) || 0,
     });
@@ -691,6 +699,7 @@ export async function POST(request) {
       cliente_sin_comision,
       tasa_comision_cliente,
       credito_aplicado,
+      descuento_alojamiento_aplicado,
       hora,
       grupo_reserva,
       compensacion_cancelacion,

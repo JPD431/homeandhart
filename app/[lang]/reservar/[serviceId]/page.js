@@ -3605,27 +3605,6 @@ export default function ReservarPage() {
     !disponibilidadChecking &&
     !tarifasLoading;
 
-  const cancelPreviewNow = useMemo(() => {
-    if (refundPercentNow == null || !precioListo) return null;
-    const mainLine =
-      priceSummary.lines.find((l) => l.id === service?.id) ??
-      priceSummary.lines[0];
-    if (!mainLine?.ready) return null;
-    return calcularCancelacionCliente({
-      precio_base: mainLine.base,
-      precio_total: mainLine.total,
-      pct: refundPercentNow,
-      hoursUntilStart: hoursUntilServiceStart(serviceStartAt),
-      credito_aplicado: 0,
-    });
-  }, [
-    refundPercentNow,
-    precioListo,
-    priceSummary.lines,
-    service?.id,
-    serviceStartAt,
-  ]);
-
   const [descuentoAlojamiento, setDescuentoAlojamiento] = useState(null);
 
   useEffect(() => {
@@ -3684,6 +3663,30 @@ export default function ReservarPage() {
     perfilCliente?.credito_disponible,
     descuentoAlojamiento,
     service?.vertical,
+  ]);
+
+  const cancelPreviewNow = useMemo(() => {
+    if (refundPercentNow == null || !precioListo) return null;
+    const mainLine =
+      priceSummary.lines.find((l) => l.id === service?.id) ??
+      priceSummary.lines[0];
+    if (!mainLine?.ready) return null;
+    return calcularCancelacionCliente({
+      precio_base: mainLine.base,
+      precio_total: mainLine.total,
+      pct: refundPercentNow,
+      hoursUntilStart: hoursUntilServiceStart(serviceStartAt),
+      credito_aplicado: creditoAplicado,
+      descuento_alojamiento_aplicado: descuentoAplicado,
+    });
+  }, [
+    refundPercentNow,
+    precioListo,
+    priceSummary.lines,
+    service?.id,
+    serviceStartAt,
+    creditoAplicado,
+    descuentoAplicado,
   ]);
 
   const precioDetail =

@@ -140,12 +140,46 @@ export function cancelPolicyDescriptionForCheckout(description, opts = {}) {
 }
 
 /**
+ * Lo que pagó realmente el cliente (tarjeta + crédito). El descuento 5 €
+ * alojamiento lo asume Home&Heart: no forma parte del pagado ni del reembolso.
+ *
+ * @param {{
+ *   precio_total?: number|string|null,
+ *   credito_aplicado?: number|string|null,
+ *   descuento_alojamiento_aplicado?: number|string|null,
+ * }} opts
+ */
+export function getClientePagadoEnReserva(opts = {}) {
+  const precio_total = roundMoney(Number(opts.precio_total) || 0);
+  const credito_aplicado = roundMoney(
+    Math.max(0, Number(opts.credito_aplicado) || 0),
+  );
+  const descuento_alojamiento_aplicado = roundMoney(
+    Math.max(0, Number(opts.descuento_alojamiento_aplicado) || 0),
+  );
+  const pagado = roundMoney(
+    Math.max(0, precio_total - descuento_alojamiento_aplicado),
+  );
+  const credito = roundMoney(Math.min(credito_aplicado, pagado));
+  const importe_tarjeta = roundMoney(Math.max(0, pagado - credito));
+  return {
+    precio_total,
+    credito_aplicado: credito,
+    descuento_alojamiento_aplicado,
+    pagado,
+    importe_tarjeta,
+  };
+}
+
+/**
  * Reembolso al cliente + reparto plataforma/proveedor al cancelar el cliente.
  *
  * - > 7 días: reembolso = pct × (base + comisión)
  * - ≤ 7 días: reembolso = pct × base (comisión no se devuelve)
  * - Comisión no devuelta → 100 % plataforma
  * - Sobre base × (1 − pct) → reparto actual plataforma/proveedor
+ * - Descuento alojamiento (H&H): reduce el tope de lo reembolsable al cliente
+ *   (nunca se intenta devolver más de lo cobrado en tarjeta + crédito)
  *
  * @param {{
  *   precio_base?: number|string|null,
@@ -153,6 +187,7 @@ export function cancelPolicyDescriptionForCheckout(description, opts = {}) {
  *   pct?: number,
  *   hoursUntilStart?: number|null,
  *   credito_aplicado?: number|string|null,
+ *   descuento_alojamiento_aplicado?: number|string|null,
  * }} opts
  */
 export function calcularCancelacionCliente(opts = {}) {
@@ -160,13 +195,19 @@ export function calcularCancelacionCliente(opts = {}) {
   const total = roundMoney(Number(opts.precio_total) || 0);
   const comision_cliente = roundMoney(Math.max(0, total - base));
   const refundPct = Math.min(100, Math.max(0, Number(opts.pct) || 0));
-  const creditoAplicado = roundMoney(Number(opts.credito_aplicado) || 0);
+  const pagadoInfo = getClientePagadoEnReserva(opts);
+  const creditoAplicado = pagadoInfo.credito_aplicado;
+  const descuentoAplicado = pagadoInfo.descuento_alojamiento_aplicado;
+  const pagadoCliente = pagadoInfo.pagado;
+  const importeTarjeta = pagadoInfo.importe_tarjeta;
 
   const retain_full_commission =
     shouldRetainClientCommission(opts.hoursUntilStart) && comision_cliente > 0;
 
   const refundPool = retain_full_commission ? base : roundMoney(base + comision_cliente);
   let reembolso_bruto = roundMoney((refundPool * refundPct) / 100);
+  // Tope: lo que el cliente pagó (total − descuento H&H), nunca el listado bruto.
+  if (reembolso_bruto > pagadoCliente) reembolso_bruto = pagadoCliente;
   if (reembolso_bruto > total) reembolso_bruto = total;
 
   const comision_no_devuelta = retain_full_commission
@@ -180,8 +221,10 @@ export function calcularCancelacionCliente(opts = {}) {
   const parte_proveedor = repartoBase.parte_proveedor;
 
   let reembolso_credito = 0;
-  if (total > 0 && creditoAplicado > 0 && reembolso_bruto > 0) {
-    reembolso_credito = roundMoney(reembolso_bruto * (creditoAplicado / total));
+  if (pagadoCliente > 0 && creditoAplicado > 0 && reembolso_bruto > 0) {
+    reembolso_credito = roundMoney(
+      reembolso_bruto * (creditoAplicado / pagadoCliente),
+    );
     if (reembolso_credito > creditoAplicado) {
       reembolso_credito = creditoAplicado;
     }
@@ -189,13 +232,20 @@ export function calcularCancelacionCliente(opts = {}) {
   if (reembolso_credito > reembolso_bruto) {
     reembolso_credito = reembolso_bruto;
   }
-  const reembolso_tarjeta = roundMoney(reembolso_bruto - reembolso_credito);
+  let reembolso_tarjeta = roundMoney(reembolso_bruto - reembolso_credito);
+  if (reembolso_tarjeta > importeTarjeta) {
+    reembolso_tarjeta = importeTarjeta;
+    reembolso_bruto = roundMoney(reembolso_tarjeta + reembolso_credito);
+  }
 
   return {
     pct: refundPct,
     precio_base: base,
     precio_total: total,
     comision_cliente,
+    descuento_alojamiento_aplicado: descuentoAplicado,
+    pagado_cliente: pagadoCliente,
+    importe_tarjeta: importeTarjeta,
     retain_full_commission,
     reembolso_bruto,
     reembolso_tarjeta,

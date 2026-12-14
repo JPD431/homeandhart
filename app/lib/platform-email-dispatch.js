@@ -1037,12 +1037,18 @@ function reservaCanceladaClienteEmailHtml(data) {
   const reembolsoTotal = Number(data.reembolso_total) || 0;
   const reembolsoTarjeta = Number(data.reembolso_tarjeta) || 0;
   const reembolsoCredito = Number(data.reembolso_credito) || 0;
+  const creditoAplicado = Number(data.credito_aplicado) || 0;
+  const descuentoAlojamiento =
+    Math.max(0, Number(data.descuento_alojamiento_aplicado) || 0);
+  const pagadoCliente = Math.max(0, precioTotal - descuentoAlojamiento);
   const importeFinal =
     data.importe_final != null
       ? Number(data.importe_final)
-      : Math.max(0, precioTotal - reembolsoTotal);
-  const creditoAplicado = Number(data.credito_aplicado) || 0;
-  const importeTarjetaInicial = Math.max(0, precioTotal - creditoAplicado);
+      : Math.max(0, pagadoCliente - reembolsoTotal);
+  const importeTarjetaInicial = Math.max(
+    0,
+    precioTotal - creditoAplicado - descuentoAlojamiento,
+  );
   const importeTarjetaFinal = Math.max(0, importeTarjetaInicial - reembolsoTarjeta);
   const proveedorNombre = data.proveedor_nombre || "tu proveedor";
   const servicioTitulo = data.servicio_titulo || "tu reserva";
@@ -1117,6 +1123,22 @@ function reservaCanceladaClienteEmailHtml(data) {
           <td style="padding:6px 0;font-size:14px;color:#666;">Total de la reserva</td>
           <td style="padding:6px 0;font-size:14px;color:#222;font-weight:600;text-align:right;">${formatEurEmail(precioTotal)}</td>
         </tr>
+        ${
+          descuentoAlojamiento > 0
+            ? `<tr>
+          <td style="padding:6px 0;font-size:14px;color:#666;">Descuento alojamiento</td>
+          <td style="padding:6px 0;font-size:14px;color:${BRAND_GREEN};font-weight:600;text-align:right;">−${formatEurEmail(descuentoAlojamiento)}</td>
+        </tr>`
+            : ""
+        }
+        ${
+          creditoAplicado > 0
+            ? `<tr>
+          <td style="padding:6px 0;font-size:14px;color:#666;">Crédito aplicado</td>
+          <td style="padding:6px 0;font-size:14px;color:${BRAND_GREEN};font-weight:600;text-align:right;">−${formatEurEmail(creditoAplicado)}</td>
+        </tr>`
+            : ""
+        }
         <tr>
           <td style="padding:6px 0;font-size:14px;color:#666;">${devolucionLabel}</td>
           <td style="padding:6px 0;font-size:14px;color:${BRAND_GREEN};font-weight:600;text-align:right;">−${formatEurEmail(reembolsoTotal)}</td>

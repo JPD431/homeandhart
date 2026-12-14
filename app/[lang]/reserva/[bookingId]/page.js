@@ -312,6 +312,7 @@ export default function ReservaDetallePage() {
       pct,
       hoursUntilStart: hoursUntilBookingStart(booking, vertical),
       credito_aplicado: booking.credito_aplicado,
+      descuento_alojamiento_aplicado: booking.descuento_alojamiento_aplicado,
     });
     const importeLabel = formatPenalizacionImporteLabel(
       preview.reembolso_bruto,

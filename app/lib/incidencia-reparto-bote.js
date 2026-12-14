@@ -20,6 +20,9 @@ export function calcularBoteRepartoIncidencia(booking, { vertical } = {}) {
   const precioTotal = roundMoney(Number(booking.precio_total) || 0);
   const precioBase = roundMoney(getBookingPrecioBase(booking, vertical));
   const creditoAplicado = roundMoney(Number(booking.credito_aplicado) || 0);
+  const descuentoAlojamiento = roundMoney(
+    Math.max(0, Number(booking.descuento_alojamiento_aplicado) || 0),
+  );
 
   const clientRate = resolveStoredClientCommissionRate(booking);
   const providerRate = resolveStoredProviderCommissionRate(booking);
@@ -29,12 +32,17 @@ export function calcularBoteRepartoIncidencia(booking, { vertical } = {}) {
   const bote = roundMoney(
     getIngresoProveedorFromBooking(booking, { vertical }),
   );
-  const importeTarjeta = roundMoney(Math.max(0, precioTotal - creditoAplicado));
+  // Tarjeta = listado − crédito − descuento H&H (el 50 % del reparto sigue
+  // mirando precio_total en la UI/admin; aquí solo el tope Stripe).
+  const importeTarjeta = roundMoney(
+    Math.max(0, precioTotal - creditoAplicado - descuentoAlojamiento),
+  );
 
   return {
     precio_total: precioTotal,
     precio_base: precioBase,
     credito_aplicado: creditoAplicado,
+    descuento_alojamiento_aplicado: descuentoAlojamiento,
     importe_tarjeta: importeTarjeta,
     comision_cliente: comisionCliente,
     comision_proveedor: comisionProveedor,
