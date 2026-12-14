@@ -1,5 +1,6 @@
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import {
+  jobArchivoFiscal,
   jobEmailLogs,
   jobFavoritos,
   jobInactiveAccounts,
@@ -42,6 +43,7 @@ const JOBS = [
   { id: "referencias_pending", run: jobReferenciasPending },
   { id: "service_photos_orphan", run: jobServicePhotosOrphan },
   { id: "inactive_accounts", run: jobInactiveAccounts },
+  { id: "archivo_fiscal", run: jobArchivoFiscal },
 ];
 
 async function logRetentionRun(admin, row) {

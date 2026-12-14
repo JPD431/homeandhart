@@ -16,7 +16,10 @@ export function anonymizedAuthEmail(userId) {
  *
  * @param {import("@supabase/supabase-js").SupabaseClient} supabaseAdmin
  * @param {string} userId
- * @param {{ accessToken?: string|null }} [opts]
+ * @param {{
+ *   accessToken?: string|null,
+ *   motivo?: 'borrado_usuario'|'inactividad',
+ * }} [opts]
  * @returns {Promise<{
  *   ok: boolean,
  *   code?: string,
@@ -110,9 +113,12 @@ export async function executeAccountAnonymizationAndBan(
     };
   }
 
+  const motivo =
+    opts.motivo === "inactividad" ? "inactividad" : "borrado_usuario";
+
   const { data: rpcData, error: rpcError } = await supabaseAdmin.rpc(
     "delete_account_anonymize",
-    { p_user_id: userId },
+    { p_user_id: userId, p_motivo: motivo },
   );
 
   if (rpcError) {
