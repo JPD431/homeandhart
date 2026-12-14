@@ -25,6 +25,7 @@ import { registrarCancelacion } from "@/app/lib/cancelaciones";
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
 import { restaurarReservaSinComisionClienteCancel } from "@/app/lib/devolver-sin-comision-cancel";
 import { retirarPremioTrasCancelacion } from "@/app/lib/referidos-retiro";
+import { restoreReferidoCupoOnCancel } from "@/app/lib/referido-cupos";
 
 const supabaseAdmin = createServiceClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -878,6 +879,16 @@ export async function POST(request) {
     console.error(
       "[bookings/cancelar-cliente] Error retirando premio referido:",
       retiroErr?.message ?? retiroErr,
+      { bookingId },
+    );
+  }
+
+  try {
+    await restoreReferidoCupoOnCancel(supabaseAdmin, { bookingId });
+  } catch (restDescErr) {
+    console.error(
+      "[bookings/cancelar-cliente] Error restaurando cupo/descuento:",
+      restDescErr?.message ?? restDescErr,
       { bookingId },
     );
   }

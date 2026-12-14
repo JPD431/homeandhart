@@ -21,6 +21,7 @@ export const COMPLETE_INSERT_SELECT_COLUMNS = [
   "payment_intent_id",
   "tasa_comision_cliente",
   "tasa_comision_proveedor",
+  "descuento_alojamiento_aplicado",
 ];
 
 export const COMPLETE_INSERT_SELECT =

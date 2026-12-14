@@ -16,12 +16,23 @@ export function caducaAtDesde(from = Date.now()) {
 /**
  * Concede +1 cupo sin comisión + fila ledger (atómico vía RPC).
  * @param {import("@supabase/supabase-js").SupabaseClient} supabaseAdmin
- * @param {{ referidorId: string, tipo: 'cliente'|'proveedor', logId?: string|null, concedidoAt?: string|Date|null }} opts
+ * @param {{
+ *   referidorId: string,
+ *   tipo: 'cliente'|'proveedor'|'descuento_alojamiento',
+ *   logId?: string|null,
+ *   concedidoAt?: string|Date|null,
+ *   origen?: 'referido'|'bienvenida',
+ * }} opts
  */
 export async function grantReferidoCupo(supabaseAdmin, opts) {
   const referidorId = opts?.referidorId;
   const tipo = opts?.tipo;
-  if (!referidorId || (tipo !== "cliente" && tipo !== "proveedor")) {
+  if (
+    !referidorId ||
+    (tipo !== "cliente" &&
+      tipo !== "proveedor" &&
+      tipo !== "descuento_alojamiento")
+  ) {
     throw new Error("grantReferidoCupo: parámetros inválidos");
   }
 
@@ -29,12 +40,17 @@ export async function grantReferidoCupo(supabaseAdmin, opts) {
     ? new Date(opts.concedidoAt).toISOString()
     : new Date().toISOString();
 
-  const { data, error } = await supabaseAdmin.rpc("grant_referido_cupo", {
+  const payload = {
     p_referidor_id: referidorId,
     p_tipo: tipo,
     p_log_id: opts.logId ?? null,
     p_concedido_at: concedidoAt,
-  });
+  };
+  if (opts.origen === "bienvenida" || opts.origen === "referido") {
+    payload.p_origen = opts.origen;
+  }
+
+  const { data, error } = await supabaseAdmin.rpc("grant_referido_cupo", payload);
 
   if (error) {
     throw new Error(error.message || "Error concediendo cupo de referido");
@@ -52,7 +68,12 @@ export async function consumeReferidoCupoFifo(
   tipo,
   { bookingId = null, claimKey = null } = {},
 ) {
-  if (!referidorId || (tipo !== "cliente" && tipo !== "proveedor")) {
+  if (
+    !referidorId ||
+    (tipo !== "cliente" &&
+      tipo !== "proveedor" &&
+      tipo !== "descuento_alojamiento")
+  ) {
     return null;
   }
 

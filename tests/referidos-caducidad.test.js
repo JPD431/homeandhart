@@ -59,11 +59,13 @@ function makeCuposSupabase(initial = {}) {
       state.rpcCalls.push({ name, args });
       if (name === "grant_referido_cupo") {
         const tipo = args.p_tipo;
-        const col =
-          tipo === "proveedor"
-            ? "reservas_sin_comision_proveedor"
-            : "reservas_sin_comision_cliente";
-        state.counters[col] = (Number(state.counters[col]) || 0) + 1;
+        if (tipo === "cliente" || tipo === "proveedor") {
+          const col =
+            tipo === "proveedor"
+              ? "reservas_sin_comision_proveedor"
+              : "reservas_sin_comision_cliente";
+          state.counters[col] = (Number(state.counters[col]) || 0) + 1;
+        }
         const id = `cupo-${state.cupos.length + 1}`;
         const concedido = new Date(args.p_concedido_at || Date.now());
         const caduca = caducaAtDesde(concedido);
@@ -72,6 +74,7 @@ function makeCuposSupabase(initial = {}) {
           referidor_id: args.p_referidor_id,
           log_id: args.p_log_id,
           tipo,
+          origen: args.p_origen || "referido",
           concedido_at: concedido.toISOString(),
           caduca_at: caduca.toISOString(),
           estado: "disponible",
@@ -597,6 +600,38 @@ describe("grantReferidoCupo / applyPremio", () => {
           },
         };
       }
+      if (table === "bookings") {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  in() {
+                    return {
+                      limit() {
+                        return Promise.resolve({ data: [], error: null });
+                      },
+                    };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
+      if (table === "referido_cupos") {
+        return {
+          update(patch) {
+            return {
+              eq(col, val) {
+                const cupo = sb.state.cupos.find((c) => c.id === val);
+                if (cupo) Object.assign(cupo, patch);
+                return Promise.resolve({ error: null });
+              },
+            };
+          },
+        };
+      }
       return baseFrom(table);
     };
 
@@ -607,8 +642,11 @@ describe("grantReferidoCupo / applyPremio", () => {
     });
     expect(r.rewarded).toBe(true);
     expect(r.cupoId).toBeTruthy();
+    expect(r.tipoCupo).toBe("descuento_alojamiento");
     expect(sb.state.cupos).toHaveLength(1);
-    expect(sb.state.counters.reservas_sin_comision_cliente).toBe(4);
+    expect(sb.state.cupos[0].tipo).toBe("descuento_alojamiento");
+    // Cliente sin historial mascotas/niños: descuento, no contador sin comisión
+    expect(sb.state.counters.reservas_sin_comision_cliente).toBe(3);
   });
 });
 

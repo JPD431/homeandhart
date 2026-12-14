@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { retirarPremioTrasReembolsoTotal } from "@/app/lib/referidos-retiro";
+import { retirarDescuentoUsadoEnBooking } from "@/app/lib/descuento-alojamiento";
 import {
   aplicarReembolsoStripeBooking,
   calcularReembolsoTotal,
@@ -385,6 +386,7 @@ export async function ejecutarReembolsoTotalIncidencia(supabaseAdmin, booking, a
   }
 
   await retirarPremioTrasReembolsoTotal(supabaseAdmin, booking.id);
+  await retirarDescuentoUsadoEnBooking(supabaseAdmin, booking.id);
 
   console.info(LOG_PREFIX, "Reembolso total aplicado", {
     booking_id: booking.id,

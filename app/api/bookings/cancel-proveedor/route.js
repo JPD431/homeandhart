@@ -9,6 +9,7 @@ import { sendPlatformEmail } from "@/app/lib/send-platform-email";
 import { restaurarCreditoAplicadoCancelProveedor } from "@/app/lib/devolver-credito-cancel-proveedor";
 import { restaurarReservaSinComisionClienteCancel } from "@/app/lib/devolver-sin-comision-cancel";
 import { retirarPremioTrasCancelacion } from "@/app/lib/referidos-retiro";
+import { restoreReferidoCupoOnCancel } from "@/app/lib/referido-cupos";
 import { calcularRepartoIndemnizacion } from "@/app/lib/penalizacion-cancel-proveedor";
 import {
   aplicarReembolsoStripeBooking,
@@ -614,6 +615,16 @@ export async function POST(request) {
     console.error(
       "[bookings/cancel-proveedor] Error retirando premio referido:",
       retiroErr?.message ?? retiroErr,
+      { bookingId },
+    );
+  }
+
+  try {
+    await restoreReferidoCupoOnCancel(supabaseAdmin, { bookingId });
+  } catch (restDescErr) {
+    console.error(
+      "[bookings/cancel-proveedor] Error restaurando cupo/descuento:",
+      restDescErr?.message ?? restDescErr,
       { bookingId },
     );
   }

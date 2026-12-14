@@ -54,6 +54,10 @@ import {
   notifySoporteReferidoRetenido,
 } from "@/app/lib/referidos-antifraude";
 import { grantReferidoCupo } from "@/app/lib/referido-cupos";
+import {
+  ORIGEN_REFERIDO,
+  resolvePremioTipoParaReferidorCliente,
+} from "@/app/lib/descuento-alojamiento";
 
 async function referidorEnMismaFamilia(supabaseAdmin, familiaId, referidorId) {
   if (!familiaId || !referidorId) return false;
@@ -231,7 +235,14 @@ export async function applyPremioReferidor(
     return { rewarded: false, reason: "referidor_missing" };
   }
 
-  const tipoCupo = referidor.role === "proveedor" ? "proveedor" : "cliente";
+  let tipoCupo =
+    referidor.role === "proveedor" ? "proveedor" : "cliente";
+  if (tipoCupo === "cliente") {
+    tipoCupo = await resolvePremioTipoParaReferidorCliente(
+      supabaseAdmin,
+      referidor.id,
+    );
+  }
 
   let cupoId;
   try {
@@ -239,6 +250,7 @@ export async function applyPremioReferidor(
       referidorId: referidor.id,
       tipo: tipoCupo,
       logId: null,
+      origen: ORIGEN_REFERIDO,
     });
   } catch (grantErr) {
     console.error(

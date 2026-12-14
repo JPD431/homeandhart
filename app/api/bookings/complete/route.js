@@ -46,6 +46,12 @@ import {
 } from "@/app/lib/sin-comision-claim";
 import { sinComisionClienteIdempotencyKey } from "@/app/lib/devolver-sin-comision-cancel";
 import { consumeReferidoCupoFifo } from "@/app/lib/referido-cupos";
+import {
+  computeDescuentoAlojamientoAplicado,
+  consumeDescuentoAlojamientoFifo,
+  ensureBienvenidaDescuentoAlojamiento,
+  loadDescuentoAlojamientoDisponible,
+} from "@/app/lib/descuento-alojamiento";
 import { CANCELABLE_PI_STATUSES } from "@/app/lib/stripe-reembolso";
 import {
   COMPLETE_INSERT_SELECT,
@@ -675,6 +681,8 @@ async function sendContactEmailsForConfirmedBooking(
   const finEmail = booking.fecha_fin || booking.fecha_inicio;
   const precioTotal = Number(booking.precio_total || 0).toFixed(2);
   const creditoAplicado = Number(booking.credito_aplicado) || 0;
+  const descuentoAlojamiento =
+    Number(booking.descuento_alojamiento_aplicado) || 0;
   const mensaje = booking.mensaje?.trim?.() || booking.mensaje || "";
 
   // Contacto solo en confirmada (igual canShowProviderContact); desde service_contact.
@@ -708,6 +716,7 @@ async function sendContactEmailsForConfirmedBooking(
     precio_total: precioTotal,
     precio_base: booking.precio_base,
     credito_aplicado: creditoAplicado,
+    descuento_alojamiento_aplicado: descuentoAlojamiento,
     cliente_sin_comision: booking.cliente_sin_comision === true,
     tasa_comision_cliente: booking.tasa_comision_cliente,
     mensaje,
@@ -752,6 +761,8 @@ async function sendPostCompleteBookingEmails({
   mensaje,
   creditoAplicado = 0,
   creditoPorServicioMap = new Map(),
+  descuentoPorServicioMap = new Map(),
+  descuentoAlojamientoAplicado = 0,
 }) {
   const finEmail = fechaFin || fechaInicio;
   const clienteProfile = await loadClienteProfileForEmails(userId, perfilCliente);
@@ -820,6 +831,11 @@ async function sendPostCompleteBookingEmails({
       tasa_comision_proveedor:
         inserted.tasa_comision_proveedor ?? rates.tasa_comision_proveedor,
       credito_aplicado: creditoPorServicioMap.get(serviceId) ?? 0,
+      descuento_alojamiento_aplicado:
+        Number(
+          descuentoPorServicioMap.get(serviceId) ??
+            inserted.descuento_alojamiento_aplicado,
+        ) || 0,
       mensaje: mensaje?.trim() || "",
       lugar_servicio: inserted.lugar_servicio ?? null,
       direccion_cliente_a_definir:
@@ -889,6 +905,7 @@ async function sendPostCompleteBookingEmails({
     fecha_fin: finEmail,
     precio_total: totalGrupo.toFixed(2),
     credito_aplicado: creditoAplicado,
+    descuento_alojamiento_aplicado: descuentoAlojamientoAplicado,
     subtotal: subtotalGrupo.toFixed(2),
     comision: comision.toFixed(2),
     cliente_sin_comision: clienteSinComision === true,
@@ -953,6 +970,7 @@ function buildBookingRow({
   precioTotal,
   clienteSinComision = false,
   creditoAplicado = 0,
+  descuentoAlojamientoAplicado = 0,
   grupoReserva,
   paymentIntentId,
   familiaId,
@@ -1012,6 +1030,10 @@ function buildBookingRow({
     tasa_comision_cliente: rates.tasa_comision_cliente,
     tasa_comision_proveedor: rates.tasa_comision_proveedor,
     credito_aplicado: creditoAplicado,
+    descuento_alojamiento_aplicado:
+      Number(descuentoAlojamientoAplicado) > 0
+        ? Number(descuentoAlojamientoAplicado)
+        : null,
     estado: isImmediate ? "confirmada" : "pendiente",
     grupo_reserva: grupoReserva,
     payment_intent_id: paymentIntentId,
@@ -1257,6 +1279,8 @@ async function finalizeInsertedBookings({
   clienteSinComision,
   creditoAplicado,
   creditoPorServicioMap,
+  descuentoPorServicioMap = new Map(),
+  descuentoAlojamientoAplicado = 0,
   creditoIdempotencyKey = null,
   sinComisionIdempotencyKey = null,
   insertedBookings,
@@ -1435,6 +1459,8 @@ async function finalizeInsertedBookings({
     mensaje,
     creditoAplicado,
     creditoPorServicioMap,
+    descuentoPorServicioMap,
+    descuentoAlojamientoAplicado,
   });
 
   // Consentimientos tras reserva cobrada/retenida: fallo de insert no tumba el pedido.
@@ -1748,10 +1774,52 @@ async function completePerServicePayments(userId, body, request) {
     totalGrupo,
   );
 
+  // Descuento 5 € alojamiento (máx. 1 por reserva/grupo). Home&Heart asume el coste.
+  const hasAlojamientoLine = uniqueServiceIds.some(
+    (id) => serviceMap.get(id)?.vertical === "alojamiento",
+  );
+  /** @type {Map<string, number>} */
+  const descuentoPorServicioMap = new Map();
+  let descuentoClaimKey = null;
+  if (hasAlojamientoLine) {
+    try {
+      await ensureBienvenidaDescuentoAlojamiento(supabaseAdmin, userId);
+    } catch (bienErr) {
+      console.error(
+        "[bookings/complete] bienvenida descuento:",
+        bienErr?.message ?? bienErr,
+      );
+    }
+    const cupoDesc = await loadDescuentoAlojamientoDisponible(
+      supabaseAdmin,
+      userId,
+    );
+    if (cupoDesc) {
+      for (const serviceId of uniqueServiceIds) {
+        if (serviceMap.get(serviceId)?.vertical !== "alojamiento") continue;
+        const precioTotal = precioPorServicioMap.get(serviceId);
+        const creditoServicio = creditoPorServicioMap.get(serviceId) ?? 0;
+        const desc = computeDescuentoAlojamientoAplicado({
+          precioTotal,
+          creditoAplicado: creditoServicio,
+          hasCupoDisponible: true,
+        });
+        if (desc > 0) {
+          descuentoPorServicioMap.set(serviceId, desc);
+          descuentoClaimKey = `descuento-alojamiento:grupo:${grupo_reserva}`;
+          break;
+        }
+      }
+    }
+  }
+
   for (const serviceId of uniqueServiceIds) {
     const precioTotal = precioPorServicioMap.get(serviceId);
     const creditoServicio = creditoPorServicioMap.get(serviceId) ?? 0;
-    const tarjetaEsperada = roundMoney(precioTotal - creditoServicio);
+    const descuentoServicio = descuentoPorServicioMap.get(serviceId) ?? 0;
+    const tarjetaEsperada = roundMoney(
+      precioTotal - creditoServicio - descuentoServicio,
+    );
     const ctx = contextByServiceId.get(serviceId);
     const paymentIntentId =
       paymentsByService.get(serviceId) ?? ctx?.payment_intent_id ?? null;
@@ -1877,6 +1945,8 @@ async function completePerServicePayments(userId, body, request) {
       precioTotal: precioPorServicioMap.get(serviceId),
       clienteSinComision,
       creditoAplicado: creditoPorServicioMap.get(serviceId) ?? 0,
+      descuentoAlojamientoAplicado:
+        descuentoPorServicioMap.get(serviceId) ?? 0,
       grupoReserva: grupo_reserva,
       paymentIntentId:
         paymentsByService.get(serviceId) ?? ctx.payment_intent_id ?? null,
@@ -1924,6 +1994,26 @@ async function completePerServicePayments(userId, body, request) {
     }
   }
 
+  if (descuentoClaimKey && descuentoPorServicioMap.size > 0) {
+    const targetSid = [...descuentoPorServicioMap.keys()][0];
+    const targetBooking = (insertedBookings || []).find(
+      (b) => b.service_id === targetSid,
+    );
+    if (targetBooking?.id) {
+      try {
+        await consumeDescuentoAlojamientoFifo(supabaseAdmin, userId, {
+          bookingId: targetBooking.id,
+          claimKey: descuentoClaimKey,
+        });
+      } catch (descErr) {
+        console.error(
+          "[bookings/complete] Error consumiendo descuento alojamiento:",
+          descErr?.message ?? descErr,
+        );
+      }
+    }
+  }
+
   const insertedBookingIds = insertedBookings.map((b) => b.id);
   const rollbackPaymentIntentIds = [
     ...new Set(
@@ -1937,12 +2027,19 @@ async function completePerServicePayments(userId, body, request) {
   // Fechas del main solo para emails de grupo; disponibilidad usa fechas de cada booking.
   const mainCtx = contextByServiceId.get(main_service_id);
 
+  const descuentoTotalGrupo = [...descuentoPorServicioMap.values()].reduce(
+    (sum, n) => sum + (Number(n) || 0),
+    0,
+  );
+
   return finalizeInsertedBookings({
     userId,
     perfilCliente,
     clienteSinComision,
     creditoAplicado,
     creditoPorServicioMap,
+    descuentoPorServicioMap,
+    descuentoAlojamientoAplicado: descuentoTotalGrupo,
     creditoIdempotencyKey,
     sinComisionIdempotencyKey,
     insertedBookings,
@@ -2328,7 +2425,58 @@ export async function POST(request) {
       );
     }
 
-    const totalAPagar = roundMoney(totalGrupo - creditoAplicado);
+    const creditoPorServicioMapEarly = splitCreditoPorServicio(
+      preciosPorServicio,
+      creditoAplicado,
+      totalGrupo,
+    );
+
+    /** @type {Map<string, number>} */
+    const descuentoPorServicioMap = new Map();
+    let descuentoClaimKey = null;
+    const hasAlojamientoLine = uniqueServiceIds.some(
+      (id) => serviceMap.get(id)?.vertical === "alojamiento",
+    );
+    if (hasAlojamientoLine) {
+      try {
+        await ensureBienvenidaDescuentoAlojamiento(supabaseAdmin, userId);
+      } catch (bienErr) {
+        console.error(
+          "[bookings/complete] bienvenida descuento (legacy):",
+          bienErr?.message ?? bienErr,
+        );
+      }
+      const cupoDesc = await loadDescuentoAlojamientoDisponible(
+        supabaseAdmin,
+        userId,
+      );
+      if (cupoDesc) {
+        for (const serviceId of uniqueServiceIds) {
+          if (serviceMap.get(serviceId)?.vertical !== "alojamiento") continue;
+          const precioTotal = precioPorServicioMap.get(serviceId);
+          const creditoServicio =
+            creditoPorServicioMapEarly.get(serviceId) ?? 0;
+          const desc = computeDescuentoAlojamientoAplicado({
+            precioTotal,
+            creditoAplicado: creditoServicio,
+            hasCupoDisponible: true,
+          });
+          if (desc > 0) {
+            descuentoPorServicioMap.set(serviceId, desc);
+            descuentoClaimKey = `descuento-alojamiento:grupo:${grupo_reserva}`;
+            break;
+          }
+        }
+      }
+    }
+
+    const descuentoTotalGrupo = [...descuentoPorServicioMap.values()].reduce(
+      (sum, n) => sum + (Number(n) || 0),
+      0,
+    );
+    const totalAPagar = roundMoney(
+      totalGrupo - creditoAplicado - descuentoTotalGrupo,
+    );
 
     let paymentIntent;
     try {
@@ -2398,11 +2546,7 @@ export async function POST(request) {
       );
     }
 
-    const creditoPorServicioMap = splitCreditoPorServicio(
-      preciosPorServicio,
-      creditoAplicado,
-      totalGrupo,
-    );
+    const creditoPorServicioMap = creditoPorServicioMapEarly;
 
     for (const serviceId of uniqueServiceIds) {
       const ctx = contextByServiceId.get(serviceId);
@@ -2459,6 +2603,8 @@ export async function POST(request) {
         precioTotal: precioPorServicioMap.get(serviceId),
         clienteSinComision,
         creditoAplicado: creditoPorServicioMap.get(serviceId) ?? 0,
+        descuentoAlojamientoAplicado:
+          descuentoPorServicioMap.get(serviceId) ?? 0,
         grupoReserva: grupo_reserva,
         paymentIntentId: payment_intent_id,
         familiaId: familia_id,
@@ -2505,6 +2651,26 @@ export async function POST(request) {
       }
     }
 
+    if (descuentoClaimKey && descuentoPorServicioMap.size > 0) {
+      const targetSid = [...descuentoPorServicioMap.keys()][0];
+      const targetBooking = (insertedBookings || []).find(
+        (b) => b.service_id === targetSid,
+      );
+      if (targetBooking?.id) {
+        try {
+          await consumeDescuentoAlojamientoFifo(supabaseAdmin, userId, {
+            bookingId: targetBooking.id,
+            claimKey: descuentoClaimKey,
+          });
+        } catch (descErr) {
+          console.error(
+            "[bookings/complete] Error consumiendo descuento alojamiento (legacy):",
+            descErr?.message ?? descErr,
+          );
+        }
+      }
+    }
+
     const insertedBookingIds = insertedBookings.map((b) => b.id);
 
     return finalizeInsertedBookings({
@@ -2513,6 +2679,8 @@ export async function POST(request) {
       clienteSinComision,
       creditoAplicado,
       creditoPorServicioMap,
+      descuentoPorServicioMap,
+      descuentoAlojamientoAplicado: descuentoTotalGrupo,
       creditoIdempotencyKey,
       sinComisionIdempotencyKey,
       insertedBookings,
