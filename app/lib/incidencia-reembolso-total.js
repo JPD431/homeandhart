@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { retirarPremioTrasReembolsoTotal } from "@/app/lib/referidos-retiro";
 import {
   aplicarReembolsoStripeBooking,
   calcularReembolsoTotal,
@@ -114,6 +115,7 @@ async function devolverCreditoResolucionIdempotente(
 export async function ejecutarReembolsoTotalIncidencia(supabaseAdmin, booking, adminId, nota) {
   if (booking.estado === "incidencia_resuelta") {
     if (booking.resolucion_tipo === "reembolso_total") {
+      await retirarPremioTrasReembolsoTotal(supabaseAdmin, booking.id);
       return {
         success: true,
         already_processed: true,
@@ -381,6 +383,8 @@ export async function ejecutarReembolsoTotalIncidencia(supabaseAdmin, booking, a
   if (reportsError) {
     console.error(LOG_PREFIX, "Error marcando reports resueltos:", reportsError);
   }
+
+  await retirarPremioTrasReembolsoTotal(supabaseAdmin, booking.id);
 
   console.info(LOG_PREFIX, "Reembolso total aplicado", {
     booking_id: booking.id,

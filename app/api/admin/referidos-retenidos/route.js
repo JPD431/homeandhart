@@ -9,7 +9,7 @@ const supabaseAdmin = createClient(
 
 /**
  * GET /api/admin/referidos-retenidos
- * Lista premios retenidos pendientes de revisión.
+ * Lista premios retenidos pendientes + premios a revisar (cupo ya usado).
  */
 export async function GET() {
   const admin = await getAdminUser();
@@ -17,21 +17,38 @@ export async function GET() {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
 
-  const { data, error } = await supabaseAdmin
+  const { data: retenidos, error: errRet } = await supabaseAdmin
     .from("referidos_premios_log")
     .select(
-      "id, referido_id, referidor_id, booking_id, motivo, senales, created_at",
+      "id, referido_id, referidor_id, booking_id, motivo, senales, created_at, resultado, resuelto_motivo",
     )
     .eq("resultado", "retenido")
     .is("resuelto_at", null)
     .order("created_at", { ascending: false })
     .limit(100);
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  if (errRet) {
+    return NextResponse.json({ error: errRet.message }, { status: 500 });
   }
 
-  const rows = data || [];
+  const { data: revisiones, error: errRev } = await supabaseAdmin
+    .from("referidos_premios_log")
+    .select(
+      "id, referido_id, referidor_id, booking_id, motivo, senales, created_at, resultado, resuelto_motivo",
+    )
+    .eq("resultado", "revision")
+    .is("resuelto_at", null)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (errRev) {
+    return NextResponse.json({ error: errRev.message }, { status: 500 });
+  }
+
+  const rows = [...(retenidos || []), ...(revisiones || [])].sort(
+    (a, b) => new Date(b.created_at) - new Date(a.created_at),
+  );
+
   const profileIds = [
     ...new Set(
       rows.flatMap((r) => [r.referido_id, r.referidor_id]).filter(Boolean),
@@ -51,12 +68,20 @@ export async function GET() {
 
   const items = rows.map((r) => ({
     ...r,
+    tipo_cola: r.resultado === "revision" ? "revision" : "retenido",
     referidor: profilesById[r.referidor_id] || null,
     referido: profilesById[r.referido_id] || null,
   }));
 
+  const retenidosCount = items.filter((i) => i.tipo_cola === "retenido").length;
+  const revisionCount = items.filter((i) => i.tipo_cola === "revision").length;
+
   return NextResponse.json({
     items,
-    meta: { total: items.length },
+    meta: {
+      total: items.length,
+      retenidos: retenidosCount,
+      revision: revisionCount,
+    },
   });
 }

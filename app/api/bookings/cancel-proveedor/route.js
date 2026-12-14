@@ -8,6 +8,7 @@ import { buscarAlternativasGarantia } from "@/app/lib/garantia";
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
 import { restaurarCreditoAplicadoCancelProveedor } from "@/app/lib/devolver-credito-cancel-proveedor";
 import { restaurarReservaSinComisionClienteCancel } from "@/app/lib/devolver-sin-comision-cancel";
+import { retirarPremioTrasCancelacion } from "@/app/lib/referidos-retiro";
 import { calcularRepartoIndemnizacion } from "@/app/lib/penalizacion-cancel-proveedor";
 import {
   aplicarReembolsoStripeBooking,
@@ -443,6 +444,16 @@ export async function POST(request) {
           );
         }
 
+        try {
+          await retirarPremioTrasCancelacion(supabaseAdmin, bookingId);
+        } catch (retiroErr) {
+          console.error(
+            "[bookings/cancel-proveedor] Error retirando premio referido:",
+            retiroErr?.message ?? retiroErr,
+            { bookingId },
+          );
+        }
+
         return NextResponse.json({
           success: true,
           already_processed: true,
@@ -594,6 +605,16 @@ export async function POST(request) {
       service.proveedor_id,
       bookingId,
       err?.message ?? err,
+    );
+  }
+
+  try {
+    await retirarPremioTrasCancelacion(supabaseAdmin, bookingId);
+  } catch (retiroErr) {
+    console.error(
+      "[bookings/cancel-proveedor] Error retirando premio referido:",
+      retiroErr?.message ?? retiroErr,
+      { bookingId },
     );
   }
 
