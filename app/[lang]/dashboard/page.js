@@ -488,7 +488,11 @@ function TabCliente({ perfil, reservas, favoritos, viajes, router, BRAND, copiar
       .then((r) => r.json())
       .then((payload) => {
         if (cancelled) return;
-        if (payload?.disponible && payload?.caduca_at) {
+        if (
+          payload?.disponible &&
+          payload?.caduca_at &&
+          Number(payload?.count) > 0
+        ) {
           setDescuentoPanel(payload);
         } else {
           setDescuentoPanel(null);
@@ -610,7 +614,10 @@ function TabCliente({ perfil, reservas, favoritos, viajes, router, BRAND, copiar
           )}
           {descuentoCaducaLabel && (
             <p style={{ fontSize: 11, color: BRAND.green, fontWeight: 500, marginBottom: 10 }}>
-              {t.dashboard.descuentoAlojamientoPanel(descuentoCaducaLabel)}
+              {t.dashboard.descuentoAlojamientoPanel(
+                Math.max(1, Number(descuentoPanel?.count) || 1),
+                descuentoCaducaLabel,
+              )}
             </p>
           )}
           <button onClick={() => router.push('/editar-perfil')} style={{ width: '100%', minHeight: 44, background: '#f7f5f2', color: BRAND.blue, border: `0.5px solid ${BRAND.blue}`, padding: '10px 8px', borderRadius: 5, fontSize: 10, cursor: 'pointer', fontWeight: 500 }}>{t.dashboard.editarPerfil}</button>

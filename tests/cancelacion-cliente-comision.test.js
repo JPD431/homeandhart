@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calcularCancelacionCliente,
   calcularRepartoCancelacionCliente,
+  previewCancelacionClienteDesdeBooking,
 } from "@/app/lib/cancelacion-cliente-reparto";
 import { translations } from "@/app/lib/i18n";
 
@@ -141,6 +142,21 @@ describe("calcularCancelacionCliente — descuento alojamiento 5 €", () => {
     expect(r.reembolso_credito).toBe(10);
     expect(r.reembolso_tarjeta).toBe(55.2);
     expect(r.reembolso_tarjeta).toBeLessThanOrEqual(r.importe_tarjeta);
+  });
+
+  it("preview desde booking (historial/detalle) incluye descuento", () => {
+    const r = previewCancelacionClienteDesdeBooking(
+      {
+        precio_total: 70.2,
+        precio_base: 70.2,
+        credito_aplicado: 0,
+        descuento_alojamiento_aplicado: 5,
+        services: { vertical: "alojamiento" },
+      },
+      { pct: 100, hoursUntilStart: 200, vertical: "alojamiento" },
+    );
+    expect(r.reembolso_bruto).toBe(65.2);
+    expect(r.reembolso_tarjeta).toBe(65.2);
   });
 });
 

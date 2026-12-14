@@ -1,4 +1,7 @@
-import { roundMoney } from "@/app/lib/ingresos-proveedor";
+import {
+  getBookingPrecioBase,
+  roundMoney,
+} from "@/app/lib/ingresos-proveedor";
 import { getClientCommissionRate } from "@/app/lib/comisiones-vertical";
 
 /** Comisión plataforma máxima sobre la base no reembolsada (pct = 0). */
@@ -257,4 +260,32 @@ export function calcularCancelacionCliente(opts = {}) {
     parte_proveedor,
     tasa_plataforma: repartoBase.tasa_plataforma,
   };
+}
+
+/**
+ * Preview de cancelación cliente desde un booking (historial / detalle).
+ * Incluye siempre crédito y descuento alojamiento para alinear confirm(),
+ * email y checkout.
+ *
+ * @param {object} booking
+ * @param {{
+ *   pct: number,
+ *   hoursUntilStart?: number|null,
+ *   vertical?: string|null,
+ * }} opts
+ */
+export function previewCancelacionClienteDesdeBooking(booking, opts = {}) {
+  const vertical =
+    opts.vertical ??
+    booking?.vertical ??
+    booking?.services?.vertical ??
+    null;
+  return calcularCancelacionCliente({
+    precio_base: getBookingPrecioBase(booking, vertical),
+    precio_total: booking?.precio_total,
+    pct: opts.pct,
+    hoursUntilStart: opts.hoursUntilStart,
+    credito_aplicado: booking?.credito_aplicado,
+    descuento_alojamiento_aplicado: booking?.descuento_alojamiento_aplicado,
+  });
 }

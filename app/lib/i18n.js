@@ -998,8 +998,10 @@ export const translations = {
       referidosCaducidadNota: "El cupo del premio de referido caduca a los 6 meses y aplica cuando hay comisión de cliente.",
       referidoPremioRetiradoEmail:
         "Hemos retirado una reserva sin comisión asociada a un referido porque la reserva se canceló o reembolsó.",
-      descuentoAlojamientoPanel: (caduca) =>
-        `Tienes 1 descuento de 5 € · caduca el ${caduca}`,
+      descuentoAlojamientoPanel: (n, caduca) =>
+        n === 1
+          ? `Tienes 1 descuento de 5 € · caduca el ${caduca}`
+          : `Tienes ${n} descuentos de 5 € · caduca el ${caduca}`,
       referidosProximaCaducidad: "Próximo cupo de referido caduca el",
       necesitasAyudaSoporte: "¿Necesitas ayuda? Contactar con soporte",
       atascadoSoporte: "¿Atascado? Contactar con soporte",
@@ -2826,8 +2828,10 @@ export const translations = {
       referidosCaducidadNota: "The referral reward slot expires after 6 months and applies when there is a client fee.",
       referidoPremioRetiradoEmail:
         "We have withdrawn a fee-free booking slot linked to a referral because the booking was cancelled or refunded.",
-      descuentoAlojamientoPanel: (caduca) =>
-        `You have 1 €5 discount · expires ${caduca}`,
+      descuentoAlojamientoPanel: (n, caduca) =>
+        n === 1
+          ? `You have 1 €5 discount · expires ${caduca}`
+          : `You have ${n} €5 discounts · expires ${caduca}`,
       referidosProximaCaducidad: "Next referral slot expires on",
       necesitasAyudaSoporte: "Need help? Contact support",
       atascadoSoporte: "Stuck? Contact support",

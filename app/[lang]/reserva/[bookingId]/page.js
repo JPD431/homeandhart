@@ -28,7 +28,7 @@ import {
   hoursUntilBookingStart,
 } from "@/app/lib/penalizacion-cancel-proveedor";
 import {
-  calcularCancelacionCliente,
+  previewCancelacionClienteDesdeBooking,
   shouldShowComisionGestionNoDevueltaAviso,
 } from "@/app/lib/cancelacion-cliente-reparto";
 import {
@@ -306,13 +306,10 @@ export default function ReservaDetallePage() {
       new Date(),
       serviceStartAt,
     );
-    const preview = calcularCancelacionCliente({
-      precio_base: getBookingPrecioBase(booking, vertical),
-      precio_total: booking.precio_total,
+    const preview = previewCancelacionClienteDesdeBooking(booking, {
       pct,
       hoursUntilStart: hoursUntilBookingStart(booking, vertical),
-      credito_aplicado: booking.credito_aplicado,
-      descuento_alojamiento_aplicado: booking.descuento_alojamiento_aplicado,
+      vertical,
     });
     const importeLabel = formatPenalizacionImporteLabel(
       preview.reembolso_bruto,
