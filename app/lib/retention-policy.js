@@ -37,6 +37,12 @@ export const RETENTION_PROPOSED = Object.freeze({
   FAVORITOS_DAYS: 730,
   REFERENCIAS_PENDING_DAYS: 180,
   SERVICE_PHOTOS_ORPHAN_DAYS: 365,
+  /**
+   * Activación del purge de archivo_fiscal (borra filas con
+   * conservar_hasta < hoy). El valor numérico solo habilita el job;
+   * la caducidad real está en la columna conservar_hasta (7 años).
+   */
+  ARCHIVO_FISCAL_DAYS: 2555,
 });
 
 /**
@@ -54,6 +60,7 @@ export const RETENTION = {
   REFERENCIAS_PENDING_DAYS: null,
   SERVICE_PHOTOS_ORPHAN_DAYS: null,
   INACTIVE_ACCOUNT_DAYS: null,
+  ARCHIVO_FISCAL_DAYS: null,
 };
 
 /**

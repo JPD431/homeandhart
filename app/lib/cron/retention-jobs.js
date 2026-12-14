@@ -841,7 +841,9 @@ export async function jobInactiveAccounts(admin, dryRun) {
       continue;
     }
 
-    const exec = await executeAccountAnonymizationAndBan(admin, u.id);
+    const exec = await executeAccountAnonymizationAndBan(admin, u.id, {
+      motivo: "inactividad",
+    });
     if (exec.ok) {
       anonymized += 1;
     } else if (exec.code === "active_bookings") {
@@ -877,5 +879,54 @@ export async function jobInactiveAccounts(admin, dryRun) {
       grace_days: INACTIVE_WARNING_GRACE_DAYS,
       sample_ids: inactive.map((u) => u.id).slice(0, 10),
     },
+  };
+}
+
+/**
+ * Archivo fiscal caducado (conservar_hasta < hoy) → DELETE.
+ * Activación: RETENTION.ARCHIVO_FISCAL_DAYS != null (el número solo habilita;
+ * la caducidad real está en conservar_hasta = archivado_at + 7 años).
+ */
+export async function jobArchivoFiscal(admin, dryRun) {
+  assertRetentionSafe(["archivo_fiscal"]);
+  const { days, result } = daysOrSkip("ARCHIVO_FISCAL_DAYS");
+  if (result) return result;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const { data, error } = await admin
+    .from("archivo_fiscal")
+    .select("id, user_id, conservar_hasta, motivo")
+    .lt("conservar_hasta", today)
+    .order("conservar_hasta", { ascending: true })
+    .limit(RETENTION_BATCH_SIZE);
+  if (error) throw error;
+
+  const rows = data || [];
+  const ids = rows.map((r) => r.id).filter(Boolean);
+
+  if (dryRun || ids.length === 0) {
+    return {
+      dryRun,
+      affected: ids.length,
+      status: "ok",
+      details: {
+        today,
+        enable_flag_days: days,
+        action: dryRun ? "would_delete" : "none",
+        sample_user_ids: rows.map((r) => r.user_id).slice(0, 10),
+      },
+    };
+  }
+
+  const { error: delErr } = await admin
+    .from("archivo_fiscal")
+    .delete()
+    .in("id", ids);
+  if (delErr) throw delErr;
+  return {
+    dryRun: false,
+    affected: ids.length,
+    status: "ok",
+    details: { today, enable_flag_days: days, action: "deleted" },
   };
 }
