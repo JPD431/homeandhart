@@ -23,6 +23,10 @@ describe("validateDeclaracionConsent", () => {
       validateDeclaracionConsent(true, DECLARACION_CONSENT_TYPES.reporte).ok,
     ).toBe(true);
   });
+
+  it("dni_consentimiento es un tipo declarado", () => {
+    expect(DECLARACION_CONSENT_TYPES.dni).toBe("dni_consentimiento");
+  });
 });
 
 describe("buildDeclaracionConsentRow", () => {

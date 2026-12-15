@@ -12,34 +12,61 @@ export const ARCHIVO_FISCAL_MOTIVOS = Object.freeze([
 /** Años de conservación fiscal. */
 export const ARCHIVO_FISCAL_ANIOS = 7;
 
+const CANCELLED_WITHOUT_CHARGE_STATES = Object.freeze([
+  "cancelada",
+  "cancelada_proveedor",
+  "cancelada_garantia",
+  "rechazada",
+]);
+
 /**
  * ¿Debe crearse fila en archivo_fiscal?
- * Solo si hubo dinero (reserva con pago o stripe_account_id).
  * @param {{
  *   stripe_account_id?: string|null,
  *   hadPaidBooking?: boolean,
+ *   hadCreditoLedger?: boolean,
  * }} input
  */
 export function shouldCreateArchivoFiscal(input = {}) {
   const stripe = String(input.stripe_account_id || "").trim();
   if (stripe) return true;
-  return input.hadPaidBooking === true;
+  if (input.hadPaidBooking === true) return true;
+  if (input.hadCreditoLedger === true) return true;
+  return false;
 }
 
 /**
- * ¿Una reserva cuenta como "con pago" para archivo fiscal?
+ * ¿Una reserva cuenta como "con dinero" para archivo fiscal?
+ * Incluye solo-crédito (precio_total > 0 con credito_aplicado) y excluye
+ * canceladas/rechazadas sin cobro.
  * @param {{
+ *   precio_total?: number|string|null,
  *   payment_intent_id?: string|null,
  *   pago_liberado_at?: string|null,
  *   importe_transferido?: number|string|null,
+ *   credito_aplicado?: number|string|null,
+ *   estado?: string|null,
  * }} booking
  */
 export function bookingCountsAsPaid(booking) {
   if (!booking) return false;
-  if (String(booking.payment_intent_id || "").trim()) return true;
-  if (booking.pago_liberado_at) return true;
-  if (Number(booking.importe_transferido) > 0) return true;
-  return false;
+  const precioTotal = Number(booking.precio_total) || 0;
+  if (precioTotal <= 0) {
+    // Compat: sin precio_total, criterios legacy
+    if (String(booking.payment_intent_id || "").trim()) return true;
+    if (booking.pago_liberado_at) return true;
+    if (Number(booking.importe_transferido) > 0) return true;
+    return false;
+  }
+
+  const cancelledNoCharge =
+    CANCELLED_WITHOUT_CHARGE_STATES.includes(String(booking.estado || "")) &&
+    !String(booking.payment_intent_id || "").trim() &&
+    !booking.pago_liberado_at &&
+    !(Number(booking.importe_transferido) > 0) &&
+    !(Number(booking.credito_aplicado) > 0);
+
+  return !cancelledNoCharge;
 }
 
 /**

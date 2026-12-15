@@ -65,10 +65,8 @@ import {
   PAGOS_CERRADOS_CODE,
   PAGOS_CERRADOS_ERROR,
 } from "@/app/lib/pagos-modo-cerrado";
-import {
-  recordCheckoutConsentsForBookings,
-  validateCheckoutConsentsRequest,
-} from "@/app/lib/checkout-consents";
+import { validateCheckoutConsentsRequest } from "@/app/lib/checkout-consents";
+import { persistCheckoutConsentsOrAbort } from "@/app/lib/persist-checkout-consents-or-abort";
 
 const MAX_CREDITO_PORCENTAJE = 0.6;
 
@@ -1376,6 +1374,36 @@ async function finalizeInsertedBookings({
     );
   }
 
+  // Prueba de casillas obligatorias del pago: si falla, abortar antes de cobrar.
+  const consentPersist = await persistCheckoutConsentsOrAbort(
+    supabaseAdmin,
+    {
+      userId,
+      checkoutConsentPersist,
+      insertedBookings,
+      insertedBookingIds,
+      paymentIntentIdsForRollback,
+      sinComisionIdempotencyKey,
+      creditoIdempotencyKey,
+      grupoReserva,
+    },
+    {
+      rollbackInsertedBookings,
+      releaseReservaSinComision,
+      releaseCreditoDebito,
+    },
+  );
+  if (!consentPersist.ok) {
+    return NextResponse.json(
+      {
+        error: consentPersist.error,
+        code: "checkout_consents_persist_failed",
+        detail: consentPersist.detail || null,
+      },
+      { status: 500 },
+    );
+  }
+
   // Reserva inmediata (confirmada al crear): capturar ahora. Pendientes
   // mantienen el hold hasta que el proveedor acepte (respond).
   // Si el select no devolvió estado, se rellena desde bookingRows.
@@ -1462,32 +1490,6 @@ async function finalizeInsertedBookings({
     descuentoPorServicioMap,
     descuentoAlojamientoAplicado,
   });
-
-  // Consentimientos tras reserva cobrada/retenida: fallo de insert no tumba el pedido.
-  if (checkoutConsentPersist?.consents) {
-    try {
-      const recorded = await recordCheckoutConsentsForBookings(supabaseAdmin, {
-        userId,
-        consents: checkoutConsentPersist.consents,
-        requireWithdrawal: checkoutConsentPersist.requireWithdrawal === true,
-        bookingIds: insertedBookings.map((b) => b.id),
-        ipAddress: checkoutConsentPersist.ipAddress ?? null,
-      });
-      if (!recorded.ok) {
-        console.error(
-          "[bookings/complete] No se pudieron guardar consentimientos de checkout:",
-          recorded.error,
-          { booking_ids: insertedBookingIds, grupo_reserva: grupoReserva },
-        );
-      }
-    } catch (consentErr) {
-      console.error(
-        "[bookings/complete] Error inesperado guardando consentimientos de checkout:",
-        consentErr?.message ?? consentErr,
-        { booking_ids: insertedBookingIds, grupo_reserva: grupoReserva },
-      );
-    }
-  }
 
   return NextResponse.json({
     ok: true,

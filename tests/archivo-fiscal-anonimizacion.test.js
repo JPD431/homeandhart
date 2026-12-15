@@ -47,6 +47,14 @@ const MIGRATION = readFileSync(
   "utf8",
 );
 
+const MIGRATION_CREDITO = readFileSync(
+  join(
+    process.cwd(),
+    "supabase/migrations/20261215140100_archivo_fiscal_credito.sql",
+  ),
+  "utf8",
+);
+
 const BASELINE = readFileSync(
   join(
     process.cwd(),
@@ -56,16 +64,17 @@ const BASELINE = readFileSync(
 );
 
 describe("archivo-fiscal helpers", () => {
-  it("solo archiva si hubo dinero (stripe o reserva con pago)", () => {
+  it("solo archiva si hubo dinero (stripe, reserva o ledger crédito)", () => {
     expect(shouldCreateArchivoFiscal({})).toBe(false);
     expect(shouldCreateArchivoFiscal({ hadPaidBooking: false })).toBe(false);
     expect(
       shouldCreateArchivoFiscal({ stripe_account_id: "acct_1", hadPaidBooking: false }),
     ).toBe(true);
     expect(shouldCreateArchivoFiscal({ hadPaidBooking: true })).toBe(true);
+    expect(shouldCreateArchivoFiscal({ hadCreditoLedger: true })).toBe(true);
   });
 
-  it("bookingCountsAsPaid según payment_intent / liberado / importe", () => {
+  it("bookingCountsAsPaid según payment_intent / liberado / importe / solo crédito", () => {
     expect(bookingCountsAsPaid({})).toBe(false);
     expect(bookingCountsAsPaid({ payment_intent_id: "pi_1" })).toBe(true);
     expect(
@@ -73,6 +82,20 @@ describe("archivo-fiscal helpers", () => {
     ).toBe(true);
     expect(bookingCountsAsPaid({ importe_transferido: 10 })).toBe(true);
     expect(bookingCountsAsPaid({ importe_transferido: 0 })).toBe(false);
+    expect(
+      bookingCountsAsPaid({
+        precio_total: 50,
+        credito_aplicado: 50,
+        estado: "completada",
+      }),
+    ).toBe(true);
+    expect(
+      bookingCountsAsPaid({
+        precio_total: 50,
+        estado: "cancelada",
+        credito_aplicado: 0,
+      }),
+    ).toBe(false);
   });
 
   it("motivo normalizado e idempotencia de conservar_hasta", () => {
@@ -132,6 +155,20 @@ describe("migración SQL archivo_fiscal + delete_account_anonymize", () => {
     expect(MIGRATION).toMatch(/ON CONFLICT \(user_id\) DO NOTHING/);
     expect(MIGRATION).toMatch(/payment_intent_id/);
     expect(MIGRATION).toMatch(/stripe_account_id/);
+  });
+
+  it("migración crédito: archiva solo-crédito y ledgers; sin sobrecarga uuid", () => {
+    expect(MIGRATION_CREDITO).toMatch(/precio_total/);
+    expect(MIGRATION_CREDITO).toMatch(/credito_aplicado/);
+    expect(MIGRATION_CREDITO).toMatch(/credito_debitos/);
+    expect(MIGRATION_CREDITO).toMatch(/credito_abonos/);
+    expect(MIGRATION_CREDITO).toMatch(
+      /CREATE OR REPLACE FUNCTION public\.delete_account_anonymize\(\s*p_user_id uuid,\s*p_motivo text DEFAULT 'borrado_usuario'\s*\)/,
+    );
+    expect(MIGRATION_CREDITO).toMatch(
+      /DROP FUNCTION IF EXISTS public\.delete_account_anonymize\(uuid\);/,
+    );
+    expect(MIGRATION_CREDITO).toMatch(/cancelada_garantia/);
   });
 
   it("limpia nombre_comercial, nif_cif y foto_url del perfil", () => {

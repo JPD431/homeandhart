@@ -83,7 +83,7 @@ const BOOKING_STATUS_CATALOG = {
     bg: "#e6f4f0",
     color: "#0e7a5c",
     descriptionCliente:
-      "Servicio finalizado. Puedes descargar la factura, dejar una reseña o reportar un problema si algo falló.",
+      "Servicio finalizado. Puedes descargar el justificante de reserva, dejar una reseña o reportar un problema si algo falló.",
     descriptionProveedor:
       "Servicio completado. Tu pago ya está liberado. Lo enviaremos a tu cuenta bancaria: el primer cobro puede tardar entre 7 y 14 días; los siguientes, unos 3 días hábiles. Puedes ver tus cobros en Ver estadísticas, dentro de tu panel de proveedor.",
     actionsCliente: [

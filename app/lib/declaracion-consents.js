@@ -6,12 +6,14 @@ export const DECLARACION_CONSENT_TYPES = Object.freeze({
   incidencia: "declaracion_incidencia",
   reporte: "declaracion_reporte",
   resena: "declaracion_resena",
+  dni: "dni_consentimiento",
 });
 
 export const DECLARACION_BODY_KEYS = Object.freeze({
   incidencia: "declaracion_incidencia",
   reporte: "declaracion_reporte",
   resena: "declaracion_resena",
+  dni: "dni_consentimiento",
 });
 
 /**
