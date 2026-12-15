@@ -7,7 +7,9 @@ import {
   COOKIE_PREFERENCES_EVENT,
   hasValidConsentDecision,
   readCookieConsent,
+  retryPendingCookieConsentSync,
   saveCookieConsent,
+  syncCookieConsentToServer,
 } from "@/app/lib/cookie-notice";
 import { applyConsentChange } from "@/app/lib/analytics";
 import { useLang } from "@/app/lib/LangContext";
@@ -30,6 +32,7 @@ export default function CookieBanner() {
         setAnalytics(existing.analytics);
         setAdvertising(existing.advertising);
         setMode("hidden");
+        void retryPendingCookieConsentSync();
       } else {
         setMode("banner");
       }
@@ -54,6 +57,7 @@ export default function CookieBanner() {
     setAnalytics(next.analytics);
     setAdvertising(next.advertising);
     setMode("hidden");
+    void syncCookieConsentToServer(next);
   }
 
   if (mode === "hidden") return null;

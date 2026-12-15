@@ -10,6 +10,7 @@ import { runReferidosCuposCaducidadCron } from "@/app/lib/cron/referidos-cupos-c
 import { runSaludCuidadoPurgaCron } from "@/app/lib/cron/salud-purga";
 import { runConservacionPurgaCron } from "@/app/lib/cron/conservacion-purga";
 import { runAntifraudePurgaCron } from "@/app/lib/cron/antifraude-purga";
+import { runCookiesPurgaCron } from "@/app/lib/cron/cookies-purga";
 import { pingRedisKeepalive } from "@/app/lib/rate-limit";
 
 async function runTask(name, fn) {
@@ -73,6 +74,7 @@ export async function runCronDiario() {
     "antifraude-purga",
     runAntifraudePurgaCron,
   );
+  const cookies_purga = await runTask("cookies-purga", runCookiesPurgaCron);
 
   // Keepalive Upstash: no forma parte del success de los jobs de negocio.
   let keepalive = { ok: true, skipped: true };
@@ -99,6 +101,7 @@ export async function runCronDiario() {
     salud_cuidado_purga,
     conservacion_purga,
     antifraude_purga,
+    cookies_purga,
   };
 
   const allOk = Object.values(tasks).every((t) => taskSucceeded(t));
@@ -135,6 +138,7 @@ export function buildCronSummary(tasks) {
   const scp = tasks.salud_cuidado_purga;
   const cns = tasks.conservacion_purga;
   const afp = tasks.antifraude_purga;
+  const ckp = tasks.cookies_purga;
 
   if (ae?.status === "ok" && ae.result) {
     const { iniciadas = 0, completadas = 0, liberadas = 0 } = ae.result;
@@ -340,6 +344,28 @@ export function buildCronSummary(tasks) {
     }
   } else if (afp?.status === "error") {
     parts.push(`antifraude-purga: error (${afp.error})`);
+  }
+
+  if (ckp?.status === "ok" && ckp.result) {
+    const {
+      scanned = 0,
+      would_delete = 0,
+      deleted = 0,
+      dry_run = false,
+      errors = [],
+    } = ckp.result;
+    parts.push(
+      dry_run
+        ? `cookies: dry-run ${would_delete}/${scanned} a borrar`
+        : `cookies: ${deleted}/${scanned} borradas`,
+    );
+    if (Array.isArray(errors) && errors.length > 0) {
+      parts.push(
+        `${errors.length} error${errors.length === 1 ? "" : "es"} cookies: ${errors.slice(0, 3).join("; ")}`,
+      );
+    }
+  } else if (ckp?.status === "error") {
+    parts.push(`cookies-purga: error (${ckp.error})`);
   }
 
   return parts.length > 0
