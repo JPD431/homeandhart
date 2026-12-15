@@ -42,8 +42,9 @@ describe("ProviderDeclarationsForm (sin form anidado)", () => {
     expect(withVertical).toContain('id="provider-requisitos_legales_ninos"');
     expect(withVertical).not.toContain('id="provider-derecho_alojamiento"');
     expect(withVertical).toContain(
-      "requisitos legales para cuidar de menores",
+      "requisitos legales para prestar el servicio que ofrezco",
     );
+    expect(withVertical).not.toContain("cuidar de menores");
 
     const none = renderToStaticMarkup(
       createElement(ProviderDeclarationsForm, {
