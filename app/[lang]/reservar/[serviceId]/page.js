@@ -122,6 +122,12 @@ import {
   PersonIcon,
   PetIcon,
 } from "@/app/components/vertical-icons";
+import SaludCuidadoFields, {
+  EMPTY_SALUD_CUIDADO,
+  saludCuidadoPayload,
+  saludCuidadoReady,
+} from "@/app/components/SaludCuidadoFields";
+import { saludCuidadoHasData } from "@/app/lib/salud-cuidado";
 
 const stripePromise = loadStripe(
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
@@ -2428,6 +2434,11 @@ export default function ReservarPage() {
   const [direccionClienteADefinir, setDireccionClienteADefinir] =
     useState(null);
   const [mensaje, setMensaje] = useState("");
+  const [saludCuidado, setSaludCuidado] = useState(() => ({
+    ...EMPTY_SALUD_CUIDADO,
+  }));
+  const [saludConsentimiento, setSaludConsentimiento] = useState(false);
+  const [saludLegitimacion, setSaludLegitimacion] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [successVariant, setSuccessVariant] = useState("green");
   const [errorMessage, setErrorMessage] = useState("");
@@ -3029,6 +3040,32 @@ export default function ReservarPage() {
     fechaInicio,
     hora,
   ]);
+
+  const cartHasNinos = useMemo(
+    () => selectedServices.some((s) => s?.vertical === "ninos"),
+    [selectedServices],
+  );
+  const saludReady = saludCuidadoReady(
+    saludCuidado,
+    saludConsentimiento,
+    saludLegitimacion,
+  );
+  const saludCuidadoApi = useMemo(
+    () =>
+      cartHasNinos
+        ? saludCuidadoPayload(
+            saludCuidado,
+            saludConsentimiento,
+            saludLegitimacion,
+          )
+        : null,
+    [
+      cartHasNinos,
+      saludCuidado,
+      saludConsentimiento,
+      saludLegitimacion,
+    ],
+  );
 
   const checkoutReady = checkoutConsentsReady(
     checkoutConsents,
@@ -3764,6 +3801,12 @@ export default function ReservarPage() {
         "Marca las casillas obligatorias"
       );
     }
+    if (cartHasNinos && !saludReady) {
+      return (
+        t?.saludCuidado?.casillasRequeridas ??
+        "Si facilitas datos de cuidado, debes marcar ambas casillas antes de pagar."
+      );
+    }
     return null;
   }, [
     clienteNoVerificado,
@@ -3773,6 +3816,8 @@ export default function ReservarPage() {
     calendarioError,
     incompletePriceLine,
     checkoutReady,
+    cartHasNinos,
+    saludReady,
     t,
   ]);
 
@@ -4032,7 +4077,7 @@ export default function ReservarPage() {
       return;
     }
 
-    if (!checkoutReady) {
+    if (!checkoutReady || (cartHasNinos && !saludReady)) {
       releasePreparedIntent();
       setGrupoReserva(null);
       setPaymentIntentLoading(false);
@@ -4143,6 +4188,8 @@ export default function ReservarPage() {
     selectedServices.length,
     paymentRetryKey,
     checkoutReady,
+    cartHasNinos,
+    saludReady,
     checkoutConsentsApi,
     checkoutContexts,
     t,
@@ -4210,6 +4257,7 @@ export default function ReservarPage() {
           service_ids: selectedServices.map((s) => s.id),
           service_contexts,
           checkout_consents: checkoutConsentsApi,
+          ...(saludCuidadoApi ? { salud_cuidado: saludCuidadoApi } : {}),
           // Legacy flat (retrocompat / emails): contexto del main
           fecha_inicio: fechaInicio,
           fecha_fin: fechaFin || fechaInicio,
@@ -4278,6 +4326,7 @@ export default function ReservarPage() {
       familiaInfo,
       precioListo,
       checkoutConsentsApi,
+      saludCuidadoApi,
       t,
     ],
   );
@@ -4329,6 +4378,7 @@ export default function ReservarPage() {
           service_ids: selectedServices.map((s) => s.id),
           service_contexts,
           checkout_consents: checkoutConsentsApi,
+          ...(saludCuidadoApi ? { salud_cuidado: saludCuidadoApi } : {}),
           // Legacy flat: main (no se usa para precio si hay service_contexts)
           fecha_inicio: fechaInicio,
           fecha_fin: fechaFin || fechaInicio,
@@ -4394,6 +4444,7 @@ export default function ReservarPage() {
       familiaInfo,
       precioListo,
       checkoutConsentsApi,
+      saludCuidadoApi,
       t,
     ],
   );
@@ -5076,6 +5127,25 @@ export default function ReservarPage() {
                   {t?.reservar?.avisoMicrochipMascotas ||
                     "Recuerda que perros, gatos y hurones deben estar identificados con microchip y registrados, según la normativa. Si tu perro es de una raza considerada potencialmente peligrosa, debes cumplir también la normativa aplicable (licencia, registro y seguro). Estas obligaciones son del propietario del animal."}
                 </p>
+              ) : null}
+
+              {cartHasNinos ? (
+                <SaludCuidadoFields
+                  value={saludCuidado}
+                  onChange={(next) => {
+                    setSaludCuidado(next);
+                    if (!saludCuidadoHasData(next)) {
+                      setSaludConsentimiento(false);
+                      setSaludLegitimacion(false);
+                    }
+                  }}
+                  consentimiento={saludConsentimiento}
+                  onConsentimiento={setSaludConsentimiento}
+                  legitimacion={saludLegitimacion}
+                  onLegitimacion={setSaludLegitimacion}
+                  t={t}
+                  lang={lang}
+                />
               ) : null}
 
               {precioListo && priceSummary.total > 0 && familiaInfo && (
@@ -6177,7 +6247,7 @@ export default function ReservarPage() {
                       getBookingDateError={() =>
                         validateBookingDates(vertical, fechaInicio, hora, t)
                       }
-                      disabled={!checkoutReady}
+                      disabled={!checkoutReady || (cartHasNinos && !saludReady)}
                       checkoutConsents={checkoutConsentsApi}
                       checkoutContexts={checkoutContexts}
                       fechaInicio={fechaInicio}
@@ -6208,7 +6278,7 @@ export default function ReservarPage() {
                         hora={hora}
                         setErrorMessage={setErrorMessage}
                         service={service}
-                        disabled={!checkoutReady}
+                        disabled={!checkoutReady || (cartHasNinos && !saludReady)}
                         checkoutConsents={checkoutConsentsApi}
                         checkoutContexts={checkoutContexts}
                         t={t}
@@ -6254,7 +6324,7 @@ export default function ReservarPage() {
                     getBookingDateError={() =>
                       validateBookingDates(vertical, fechaInicio, hora, t)
                     }
-                    disabled={!checkoutReady}
+                    disabled={!checkoutReady || (cartHasNinos && !saludReady)}
                     checkoutConsents={checkoutConsentsApi}
                     checkoutContexts={checkoutContexts}
                     fechaInicio={fechaInicio}
@@ -6287,7 +6357,7 @@ export default function ReservarPage() {
                         hora={hora}
                         setErrorMessage={setErrorMessage}
                         service={service}
-                        disabled={!checkoutReady}
+                        disabled={!checkoutReady || (cartHasNinos && !saludReady)}
                         t={t}
                       />
                     </Elements>

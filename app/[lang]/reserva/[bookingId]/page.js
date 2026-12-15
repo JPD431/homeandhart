@@ -38,6 +38,10 @@ import {
 import { buildLoginUrl } from "@/app/lib/auth-redirect";
 import { canLeaveReview } from "@/app/lib/reviews";
 import {
+  canViewSaludCuidado,
+  saludCuidadoHasData,
+} from "@/app/lib/salud-cuidado";
+import {
   loadServiceContact,
   mergeResolvedContactIntoService,
 } from "@/app/lib/service-contact";
@@ -124,6 +128,7 @@ export default function ReservaDetallePage() {
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [saludCuidado, setSaludCuidado] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -202,6 +207,30 @@ export default function ReservaDetallePage() {
 
             if (cancelled) return;
             setBooking({ ...row, services: mergedService });
+
+            const verticalSvc = mergedService?.vertical || rawService?.vertical;
+            if (
+              verticalSvc === "ninos" &&
+              canViewSaludCuidado({
+                estado: row.estado,
+                viewerRole: role,
+              })
+            ) {
+              const { data: saludRow } = await supabase
+                .from("booking_salud_cuidado")
+                .select(
+                  "alergias, medicacion, situacion_urgencia, alimentacion, necesidades_especiales, contacto_emergencia_nombre, contacto_emergencia_telefono",
+                )
+                .eq("booking_id", bookingId)
+                .maybeSingle();
+              if (!cancelled) {
+                setSaludCuidado(
+                  saludRow && saludCuidadoHasData(saludRow) ? saludRow : null,
+                );
+              }
+            } else if (!cancelled) {
+              setSaludCuidado(null);
+            }
 
             if (row.grupo_reserva) {
               const { data: siblings } = await supabase
@@ -739,6 +768,54 @@ export default function ReservaDetallePage() {
                 </p>
               )}
             </Section>
+
+            {saludCuidado &&
+            canViewSaludCuidado({ estado, viewerRole }) ? (
+              <Section
+                title={
+                  t?.saludCuidado?.tarjetaTitulo || "Datos de cuidado"
+                }
+              >
+                <p className="mb-2 text-[11px] leading-snug text-[#6b6b6b]">
+                  {t?.saludCuidado?.notaConfidencial ||
+                    "Información confidencial: úsala solo para este servicio."}
+                </p>
+                <dl className="space-y-2 text-sm text-[#1a1a1a]">
+                  {[
+                    ["alergias", t?.saludCuidado?.label_alergias],
+                    ["medicacion", t?.saludCuidado?.label_medicacion],
+                    [
+                      "situacion_urgencia",
+                      t?.saludCuidado?.label_situacion_urgencia,
+                    ],
+                    ["alimentacion", t?.saludCuidado?.label_alimentacion],
+                    [
+                      "necesidades_especiales",
+                      t?.saludCuidado?.label_necesidades_especiales,
+                    ],
+                    [
+                      "contacto_emergencia_nombre",
+                      t?.saludCuidado?.label_contacto_emergencia_nombre,
+                    ],
+                    [
+                      "contacto_emergencia_telefono",
+                      t?.saludCuidado?.label_contacto_emergencia_telefono,
+                    ],
+                  ]
+                    .filter(([key]) => saludCuidado[key])
+                    .map(([key, label]) => (
+                      <div key={key}>
+                        <dt className="text-[10px] font-semibold uppercase tracking-wide text-[#6b6b6b]">
+                          {label || key}
+                        </dt>
+                        <dd className="mt-0.5 whitespace-pre-wrap text-[#444]">
+                          {saludCuidado[key]}
+                        </dd>
+                      </div>
+                    ))}
+                </dl>
+              </Section>
+            ) : null}
 
             {viewerRole === "cliente" ? (
               <Section title={t.reserva.precio}>
