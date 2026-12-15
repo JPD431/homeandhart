@@ -251,7 +251,7 @@ export default function ConfirmarServicioPage() {
               />
               <span>
                 {t?.declaraciones?.incidencia ||
-                  "Declaro que lo que cuento es veraz y que puedo aportar pruebas si me las piden."}
+                  "Declaro que la información y las pruebas que aporto son veraces. Entiendo que el pago quedará retenido mientras se revisa la Incidencia."}
               </span>
             </label>
             <button

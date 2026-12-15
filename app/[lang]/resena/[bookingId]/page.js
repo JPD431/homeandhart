@@ -477,7 +477,7 @@ export default function ResenaPage() {
                 />
                 <span>
                   {t.declaraciones?.resena ||
-                    "Declaro que esta reseña se basa en mi experiencia real con este servicio."}
+                    "Mi valoración se basa en mi experiencia real con esta Reserva."}
                 </span>
               </label>
 
