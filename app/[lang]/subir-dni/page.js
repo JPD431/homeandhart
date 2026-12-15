@@ -152,6 +152,20 @@ function SubirDniForm() {
         return;
       }
 
+      const consentRes = await fetch("/api/dni/consent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dni_consentimiento: true }),
+      });
+      if (!consentRes.ok) {
+        const payload = await consentRes.json().catch(() => ({}));
+        throw new Error(
+          payload.error ||
+            td.errConsentimiento ||
+            "No se pudo guardar el consentimiento del DNI.",
+        );
+      }
+
       await persistUserDni(user.id, file);
 
       const { data: updatedProfile } = await supabase

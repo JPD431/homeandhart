@@ -19,12 +19,32 @@ function getServiceRoleClient() {
   );
 }
 
+function money(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "0.00";
+  return n.toFixed(2);
+}
+
 /**
- * Factura HTML de una reserva.
+ * Formatea YYYY-MM-DD (o ISO con fecha al inicio) sin new Date() / timezone.
+ * es → dd/mm/aaaa; en → mm/dd/yyyy; sin idioma → dd/mm/aaaa.
+ * @param {unknown} value
+ * @param {'es'|'en'|null|undefined} [lang]
+ */
+function formatJustificanteDate(value, lang = null) {
+  if (value == null || value === "") return "";
+  const raw = String(value).trim();
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return raw;
+  const [, y, mo, d] = m;
+  if (lang === "en") return `${mo}/${d}/${y}`;
+  return `${d}/${mo}/${y}`;
+}
+
+/**
+ * Justificante HTML de una reserva (no es factura fiscal).
  * Auth: sesión obligatoria.
  * Autorización: solo el CLIENTE de la reserva o un ADMIN verificado.
- * (El proveedor no: la factura incluye email/PII del cliente y el UI
- * solo la ofrece al cliente en /historial y /reserva/[id].)
  */
 export async function GET(_request, { params }) {
   const supabase = await createClient();
@@ -45,7 +65,6 @@ export async function GET(_request, { params }) {
   const adminUser = await getAdminUser();
   const isAdmin = Boolean(adminUser);
 
-  // Service role solo tras autenticación (y se usa primero solo para authz mínima).
   const supabaseAdmin = getServiceRoleClient();
   if (!supabaseAdmin) {
     return Response.json({ error: "Configuración incompleta" }, { status: 500 });
@@ -57,13 +76,11 @@ export async function GET(_request, { params }) {
     .eq("id", bookingId)
     .maybeSingle();
 
-  // Misma respuesta si no existe o no tiene derecho (anti-enumeración / no filtrar).
   const isCliente = authzRow?.cliente_id === user.id;
   if (!authzRow || (!isCliente && !isAdmin)) {
     return Response.json(FORBIDDEN, { status: 403 });
   }
 
-  // Autorizado: cargar datos completos y generar factura.
   const { data: booking } = await supabaseAdmin
     .from("bookings")
     .select(
@@ -86,10 +103,41 @@ export async function GET(_request, { params }) {
     "";
 
   const precioTotal = Number(booking.precio_total) || 0;
-  const precioBase = precioTotal / 1.21;
-  const iva = precioTotal - precioBase;
-  const fecha = new Date(booking.created_at).toLocaleDateString("es-ES");
-  const numeroFactura = `HH-${bookingId.slice(0, 8).toUpperCase()}`;
+  const creditoAplicado = Number(booking.credito_aplicado) || 0;
+  const descuentoAlojamiento =
+    Number(booking.descuento_alojamiento_aplicado) || 0;
+  const totalPagado = Math.max(
+    0,
+    precioTotal - creditoAplicado - descuentoAlojamiento,
+  );
+  // El HTML del justificante no tiene selector de idioma hoy → dd/mm/aaaa.
+  const justificanteLang = null;
+  const fecha = formatJustificanteDate(booking.created_at, justificanteLang);
+  const fechaInicio = formatJustificanteDate(
+    booking.fecha_inicio,
+    justificanteLang,
+  );
+  const fechaFin = formatJustificanteDate(booking.fecha_fin, justificanteLang);
+  const numeroJustificante = `HH-${bookingId.slice(0, 8).toUpperCase()}`;
+
+  const conceptRows = [
+    `<tr>
+      <td>Precio del servicio</td>
+      <td style="text-align:right;">${money(precioTotal)}€</td>
+    </tr>`,
+  ];
+  if (descuentoAlojamiento > 0) {
+    conceptRows.push(`<tr>
+      <td>Descuento alojamiento</td>
+      <td style="text-align:right;">−${money(descuentoAlojamiento)}€</td>
+    </tr>`);
+  }
+  if (creditoAplicado > 0) {
+    conceptRows.push(`<tr>
+      <td>Crédito aplicado</td>
+      <td style="text-align:right;">−${money(creditoAplicado)}€</td>
+    </tr>`);
+  }
 
   const html = `
     <!DOCTYPE html>
@@ -111,6 +159,7 @@ export async function GET(_request, { params }) {
         td { padding: 10px; border-bottom: 1px solid #e8e4de; font-size: 13px; }
         .total-row { font-weight: bold; background: #e8f0fb; }
         .footer { margin-top: 40px; font-size: 11px; color: #888; text-align: center; }
+        .disclaimer { margin-top: 16px; font-size: 12px; color: #555; }
       </style>
     </head>
     <body>
@@ -120,13 +169,13 @@ export async function GET(_request, { params }) {
           <div class="slogan">Donde estés, estamos.</div>
         </div>
         <div style="text-align: right; font-size: 13px; color: #444;">
-          <strong>Factura ${numeroFactura}</strong><br>
+          <strong>Justificante de reserva ${numeroJustificante}</strong><br>
           Fecha: ${fecha}<br>
           homeandheart.es
         </div>
       </div>
 
-      <h2>Datos del cliente</h2>
+      <h2>Datos de la reserva</h2>
       <div class="info-grid">
         <div class="info-box">
           <label>Cliente</label>
@@ -139,31 +188,32 @@ export async function GET(_request, { params }) {
         </div>
       </div>
 
-      <h2>Detalle del servicio</h2>
+      <div class="info-box" style="margin-bottom: 20px;">
+        <label>Servicio</label>
+        <p>${booking.services?.titulo || "Servicio Home&Heart"}</p>
+        <p style="color:#666; font-size:12px;">
+          ${fechaInicio}${fechaFin ? " → " + fechaFin : ""}
+          ${booking.hora ? " · " + booking.hora : ""}
+        </p>
+        <p style="color:#666; font-size:12px;">Estado: ${booking.estado || "—"}</p>
+      </div>
+
+      <h2>Importes</h2>
       <table>
         <tr>
-          <th>Servicio</th>
-          <th>Fechas</th>
-          <th>Importe base</th>
-          <th>IVA (21%)</th>
-          <th>Total</th>
+          <th>Concepto</th>
+          <th style="text-align:right;">Importe</th>
         </tr>
-        <tr>
-          <td>${booking.services?.titulo || "Servicio Home&Heart"}</td>
-          <td>${booking.fecha_inicio || ""} ${booking.fecha_fin ? "→ " + booking.fecha_fin : ""}</td>
-          <td>${precioBase.toFixed(2)}€</td>
-          <td>${iva.toFixed(2)}€</td>
-          <td>${precioTotal.toFixed(2)}€</td>
-        </tr>
+        ${conceptRows.join("\n")}
         <tr class="total-row">
-          <td colspan="4" style="text-align: right;">Total pagado</td>
-          <td>${precioTotal.toFixed(2)}€</td>
+          <td>Total pagado</td>
+          <td style="text-align:right;">${money(totalPagado)}€</td>
         </tr>
       </table>
 
       <div class="footer">
         Home&Heart · homeandheart.es · soporte@homeandheart.es<br>
-        Esta factura ha sido generada automáticamente.
+        <p class="disclaimer">Este documento es un justificante de la reserva y no sustituye a una factura fiscal.</p>
       </div>
     </body>
     </html>
@@ -172,7 +222,7 @@ export async function GET(_request, { params }) {
   return new Response(html, {
     headers: {
       "Content-Type": "text/html",
-      "Content-Disposition": `attachment; filename="factura-${numeroFactura}.html"`,
+      "Content-Disposition": `attachment; filename="justificante-${numeroJustificante}.html"`,
     },
   });
 }
