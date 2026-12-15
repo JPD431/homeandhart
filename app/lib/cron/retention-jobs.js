@@ -4,7 +4,7 @@ import { executeAccountAnonymizationAndBan } from "@/app/lib/delete-account-exec
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
 import { extractMediaStoragePath } from "@/app/lib/delete-account-storage";
 import { STORAGE_BUCKET_MEDIA } from "@/app/lib/storage-buckets";
-import { isExcludedFromUserEmailSequences } from "@/app/lib/email-sequence-recipients";
+import { loadAccountAnonymizeBlockFlags } from "@/app/lib/account-anonymize-blocks";
 import {
   INACTIVE_WARNING_GRACE_DAYS,
   MESSAGE_INCIDENCIA_PROTECT_MONTHS,
@@ -17,7 +17,6 @@ import {
 } from "@/app/lib/retention-policy";
 import {
   INACTIVE_WARNING_TIPO,
-  REEMBOLSO_BLOQUEA_ESTADOS,
   bookingProtectsMessages,
   getInactiveAnonymizeBlockReason,
   hasCompletedInactiveGrace,
@@ -642,62 +641,6 @@ async function getLatestInactiveWarning(admin, userId) {
   return prior || null;
 }
 
-async function loadInactiveBlockFlags(admin, userId, email) {
-  const isAdminOrInternal = isExcludedFromUserEmailSequences(userId, email);
-
-  const { data: profile } = await admin
-    .from("profiles")
-    .select(
-      "nombre, deuda_pendiente, saldo_pendiente_transferir, credito_disponible",
-    )
-    .eq("id", userId)
-    .maybeSingle();
-
-  const { data: refundAsCliente } = await admin
-    .from("bookings")
-    .select("id")
-    .eq("cliente_id", userId)
-    .in("reembolso_estado", [...REEMBOLSO_BLOQUEA_ESTADOS])
-    .limit(1);
-  let hasPendingOrFailedRefund = Boolean(refundAsCliente?.length);
-  if (!hasPendingOrFailedRefund) {
-    const { data: asProv } = await admin
-      .from("bookings")
-      .select("id, services!inner(proveedor_id)")
-      .eq("services.proveedor_id", userId)
-      .in("reembolso_estado", [...REEMBOLSO_BLOQUEA_ESTADOS])
-      .limit(1);
-    hasPendingOrFailedRefund = Boolean(asProv?.length);
-  }
-
-  const { data: incAsCliente } = await admin
-    .from("bookings")
-    .select("id")
-    .eq("cliente_id", userId)
-    .eq("estado", "incidencia")
-    .limit(1);
-  let hasOpenIncidencia = Boolean(incAsCliente?.length);
-  if (!hasOpenIncidencia) {
-    const { data: asProv } = await admin
-      .from("bookings")
-      .select("id, services!inner(proveedor_id)")
-      .eq("estado", "incidencia")
-      .eq("services.proveedor_id", userId)
-      .limit(1);
-    hasOpenIncidencia = Boolean(asProv?.length);
-  }
-
-  return {
-    isAdminOrInternal,
-    profile,
-    deuda_pendiente: profile?.deuda_pendiente,
-    saldo_pendiente_transferir: profile?.saldo_pendiente_transferir,
-    credito_disponible: profile?.credito_disponible,
-    hasPendingOrFailedRefund,
-    hasOpenIncidencia,
-  };
-}
-
 /**
  * Cuentas inactivas: aviso email (solo si ok) → gracia 14d válida →
  * bloqueos financieros/incidencia/admin → anonimizar+ban.
@@ -755,7 +698,7 @@ export async function jobInactiveAccounts(admin, dryRun) {
   const blocked = [];
 
   for (const u of inactive) {
-    const flags = await loadInactiveBlockFlags(admin, u.id, u.email);
+    const flags = await loadAccountAnonymizeBlockFlags(admin, u.id, u.email);
     const blockReason = getInactiveAnonymizeBlockReason({
       isAdminOrInternal: flags.isAdminOrInternal,
       deuda_pendiente: flags.deuda_pendiente,
@@ -843,11 +786,16 @@ export async function jobInactiveAccounts(admin, dryRun) {
 
     const exec = await executeAccountAnonymizationAndBan(admin, u.id, {
       motivo: "inactividad",
+      email: u.email,
+      // Ya evaluado con loadAccountAnonymizeBlockFlags + getInactiveAnonymizeBlockReason.
+      skipFinancialBlocks: true,
     });
     if (exec.ok) {
       anonymized += 1;
     } else if (exec.code === "active_bookings") {
       blocked.push({ user_id: u.id, reason: "active_bookings" });
+    } else if (exec.code === "account_blocked") {
+      blocked.push({ user_id: u.id, reason: exec.reason || "account_blocked" });
     } else {
       console.error("[retention] inactive anonymize:", u.id, exec.error);
       errors += 1;

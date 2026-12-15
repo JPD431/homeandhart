@@ -1,5 +1,9 @@
 import "server-only";
 
+import {
+  messageForAccountDeleteBlock,
+  resolveAccountAnonymizeBlockReason,
+} from "@/app/lib/account-anonymize-blocks";
 import { countActiveBookingsBlockingDelete } from "@/app/lib/delete-account-active-bookings";
 import { deleteUserSensitiveStorage } from "@/app/lib/delete-account-storage";
 
@@ -19,10 +23,14 @@ export function anonymizedAuthEmail(userId) {
  * @param {{
  *   accessToken?: string|null,
  *   motivo?: 'borrado_usuario'|'inactividad',
+ *   email?: string|null,
+ *   lang?: string|null,
+ *   skipFinancialBlocks?: boolean,
  * }} [opts]
  * @returns {Promise<{
  *   ok: boolean,
  *   code?: string,
+ *   reason?: string,
  *   error?: string,
  *   anonymized?: boolean,
  *   auth_banned?: boolean,
@@ -64,6 +72,36 @@ export async function executeAccountAnonymizationAndBan(
       code: "active_bookings",
       error: `Reservas activas (${activeCount}); no se anonimiza.`,
     };
+  }
+
+  // Mismos bloqueos que el job de inactividad (antes de storage/BD/auth).
+  // El job ya filtra con resolve antes de llamar; skipFinancialBlocks evita doble check.
+  if (opts.skipFinancialBlocks !== true) {
+    try {
+      const blockReason = await resolveAccountAnonymizeBlockReason(
+        supabaseAdmin,
+        userId,
+        opts.email ?? null,
+      );
+      if (blockReason) {
+        return {
+          ok: false,
+          code: "account_blocked",
+          reason: blockReason,
+          error: messageForAccountDeleteBlock(blockReason, opts.lang || "es"),
+        };
+      }
+    } catch (err) {
+      console.error(
+        "[delete-account-execute] block flags:",
+        err?.message || err,
+      );
+      return {
+        ok: false,
+        code: "account_block_check_failed",
+        error: "No se pudo verificar si la cuenta puede eliminarse.",
+      };
+    }
   }
 
   const { data: profile, error: profileErr } = await supabaseAdmin

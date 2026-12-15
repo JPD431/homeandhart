@@ -251,7 +251,9 @@ describe("executeAccountAnonymizationAndBan → misma RPC con motivo", () => {
       data: { ok: true, archivado: true },
       error: null,
     }));
-    await executeAccountAnonymizationAndBan(admin, "u1");
+    await executeAccountAnonymizationAndBan(admin, "u1", {
+      skipFinancialBlocks: true,
+    });
     expect(admin.rpc).toHaveBeenCalledWith("delete_account_anonymize", {
       p_user_id: "u1",
       p_motivo: "borrado_usuario",
@@ -265,6 +267,7 @@ describe("executeAccountAnonymizationAndBan → misma RPC con motivo", () => {
     }));
     await executeAccountAnonymizationAndBan(admin, "u2", {
       motivo: "inactividad",
+      skipFinancialBlocks: true,
     });
     expect(admin.rpc).toHaveBeenCalledWith("delete_account_anonymize", {
       p_user_id: "u2",

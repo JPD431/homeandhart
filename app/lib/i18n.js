@@ -904,6 +904,15 @@ export const translations = {
       eliminarMiCuenta: "Eliminar mi cuenta",
       eliminarConfirm: "¿Eliminar tu cuenta de forma irreversible?\n\n• Se borrarán tus documentos (DNI y certificados) y se anonimizarán tus datos.\n• Las reservas pasadas se conservan sin datos personales (obligación contable).\n• No podrás eliminar la cuenta si tienes reservas activas.\n\nEsta acción no se puede deshacer.",
       eliminarActivasMsg: "Tienes reservas activas. Resuélvelas antes de eliminar la cuenta.",
+      eliminarBloqueoDeuda:
+        "Tienes un importe pendiente con Home&Heart. Contacta con soporte para regularizarlo antes de eliminar tu cuenta.",
+      eliminarBloqueoCredito:
+        "Tienes crédito disponible. Contacta con soporte antes de eliminar tu cuenta para no perderlo.",
+      eliminarBloqueoReembolso:
+        "Tienes un reembolso en curso. Podrás eliminar tu cuenta cuando termine.",
+      eliminarBloqueoIncidencia:
+        "Tienes una incidencia abierta. Podrás eliminar tu cuenta cuando se resuelva.",
+      eliminarContactarSoporte: "Contactar con soporte →",
       eliminarErr: "Error al eliminar la cuenta",
       irPerfilBtn: "Ir a Perfil →",
       refErrCompleta: "Completa el nombre y el email del referente.",
@@ -2734,6 +2743,15 @@ export const translations = {
       eliminarMiCuenta: "Delete my account",
       eliminarConfirm: "Delete your account permanently?\n\n• Your documents (ID and certificates) will be deleted and your data anonymised.\n• Past bookings are kept without personal data (legal accounting obligation).\n• You cannot delete your account if you have active bookings.\n\nThis action cannot be undone.",
       eliminarActivasMsg: "You have active bookings. Resolve them before deleting your account.",
+      eliminarBloqueoDeuda:
+        "You have an outstanding balance with Home&Heart. Contact support to settle it before deleting your account.",
+      eliminarBloqueoCredito:
+        "You have available credit. Contact support before deleting your account so you do not lose it.",
+      eliminarBloqueoReembolso:
+        "You have a refund in progress. You can delete your account once it finishes.",
+      eliminarBloqueoIncidencia:
+        "You have an open incident. You can delete your account once it is resolved.",
+      eliminarContactarSoporte: "Contact support →",
       eliminarErr: "Error deleting account",
       irPerfilBtn: "Go to Profile →",
       refErrCompleta: "Please fill in the reference's name and email.",
