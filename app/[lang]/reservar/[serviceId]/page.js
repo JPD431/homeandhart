@@ -3045,6 +3045,10 @@ export default function ReservarPage() {
     () => selectedServices.some((s) => s?.vertical === "ninos"),
     [selectedServices],
   );
+  const cartHasMascotas = useMemo(
+    () => selectedServices.some((s) => s?.vertical === "mascotas"),
+    [selectedServices],
+  );
   const saludReady = saludCuidadoReady(
     saludCuidado,
     saludConsentimiento,
@@ -3067,10 +3071,10 @@ export default function ReservarPage() {
     ],
   );
 
-  const checkoutReady = checkoutConsentsReady(
-    checkoutConsents,
-    requireWithdrawalConsent,
-  );
+  const checkoutReady = checkoutConsentsReady(checkoutConsents, {
+    requireWithdrawal: requireWithdrawalConsent,
+    requireMascotas: cartHasMascotas,
+  });
 
   const checkoutContexts = useMemo(
     () =>
@@ -5119,13 +5123,13 @@ export default function ReservarPage() {
                     "Este mensaje lo verán todos los proveedores de tu reserva"}
                 </p>
               ) : null}
-              {selectedServices.some((s) => s?.vertical === "mascotas") ? (
+              {cartHasMascotas ? (
                 <p
                   className="mt-1.5 text-[13px] font-normal not-italic leading-snug text-[#4a4a4a]"
                   data-testid="aviso-microchip-mascotas"
                 >
                   {t?.reservar?.avisoMicrochipMascotas ||
-                    "Recuerda que perros, gatos y hurones deben estar identificados con microchip y registrados, según la normativa. Si tu perro es de una raza considerada potencialmente peligrosa, debes cumplir también la normativa aplicable (licencia, registro y seguro). Estas obligaciones son del propietario del animal."}
+                    "Recuerda que perros, gatos y hurones deben estar identificados con microchip y registrados, según la normativa. Si tu perro es de una raza considerada potencialmente peligrosa, no puedes reservar aquí: escríbenos a info@homeandheart.es. Las casillas de declaración están en el paso de confirmación."}
                 </p>
               ) : null}
 
@@ -5472,6 +5476,61 @@ export default function ReservarPage() {
                       </span>
                     </label>
                   )}
+                  {cartHasMascotas ? (
+                    <>
+                      <label
+                        className="flex min-h-[44px] cursor-pointer items-start gap-3 py-1"
+                        data-testid="casilla-mascota-microchip-vacunas"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checkoutConsents.mascotaMicrochipVacunas}
+                          onChange={(e) =>
+                            setCheckoutConsents((prev) => ({
+                              ...prev,
+                              mascotaMicrochipVacunas: e.target.checked,
+                            }))
+                          }
+                          className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded border-[#1d4f91] accent-[#1d4f91] sm:mt-0.5 sm:h-4 sm:w-4"
+                          style={{
+                            backgroundColor:
+                              checkoutConsents.mascotaMicrochipVacunas
+                                ? "#e8f0fb"
+                                : "#fff",
+                          }}
+                        />
+                        <span className="text-[11px] leading-relaxed text-[#444]">
+                          {t?.reservar?.casillaMascotaMicrochipVacunas ??
+                            "Declaro que mi mascota está identificada con microchip y registrada, y que tiene al día las vacunas obligatorias, cuando la normativa lo exija para su especie."}
+                        </span>
+                      </label>
+                      <label
+                        className="flex min-h-[44px] cursor-pointer items-start gap-3 py-1"
+                        data-testid="casilla-mascota-no-peligroso"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checkoutConsents.mascotaNoPeligroso}
+                          onChange={(e) =>
+                            setCheckoutConsents((prev) => ({
+                              ...prev,
+                              mascotaNoPeligroso: e.target.checked,
+                            }))
+                          }
+                          className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded border-[#1d4f91] accent-[#1d4f91] sm:mt-0.5 sm:h-4 sm:w-4"
+                          style={{
+                            backgroundColor: checkoutConsents.mascotaNoPeligroso
+                              ? "#e8f0fb"
+                              : "#fff",
+                          }}
+                        />
+                        <span className="text-[11px] leading-relaxed text-[#444]">
+                          {t?.reservar?.casillaMascotaNoPeligroso ??
+                            "Declaro que mi mascota no es un perro potencialmente peligroso. Si lo es, escríbenos a info@homeandheart.es antes de reservar."}
+                        </span>
+                      </label>
+                    </>
+                  ) : null}
                 </div>
               )}
             </section>
