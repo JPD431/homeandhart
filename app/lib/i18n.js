@@ -29,6 +29,17 @@ export const translations = {
       plazoIncidenciaExpirado:
         "El plazo para abrir una incidencia terminó 48 horas después del fin del servicio. Escríbenos a info@homeandheart.es si necesitas ayuda.",
       eligeMotivo: "Elige un motivo…",
+      notificasComo: "Notificas como",
+      notificasComoNota: "Estos datos se incluyen en la notificación.",
+      ubicacionLabel: "¿Dónde está el contenido? (enlace o descripción)",
+      ubicacionRequerida:
+        "Indica dónde está el contenido (enlace o descripción).",
+      ubicacionDemasiadoLarga:
+        "La ubicación no puede superar 500 caracteres.",
+      describeProblema: "Describe el problema",
+      describeProblemaAntes: "Describe el problema antes de enviar.",
+      enviarReporte: "Enviar reporte",
+      enviandoReporte: "Enviando…",
     },
     cookieBanner: {
       titulo: "Tu privacidad, tu elección",
@@ -1893,6 +1904,17 @@ export const translations = {
       plazoIncidenciaExpirado:
         "The deadline to open an incident ended 48 hours after the service finished. Write to us at info@homeandheart.es if you need help.",
       eligeMotivo: "Choose a reason…",
+      notificasComo: "You are reporting as",
+      notificasComoNota: "These details are included in the notice.",
+      ubicacionLabel: "Where is the content? (link or description)",
+      ubicacionRequerida:
+        "Please say where the content is (link or description).",
+      ubicacionDemasiadoLarga:
+        "The location cannot exceed 500 characters.",
+      describeProblema: "Describe the problem",
+      describeProblemaAntes: "Describe the problem before sending.",
+      enviarReporte: "Send report",
+      enviandoReporte: "Sending…",
     },
     cookieBanner: {
       titulo: "Your privacy, your choice",
