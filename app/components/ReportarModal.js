@@ -208,7 +208,7 @@ export default function ReportarModal({
               />
               <span>
                 {t?.declaraciones?.reporte ||
-                  "Declaro que presento este reporte de buena fe."}
+                  "Declaro de buena fe que la información de esta notificación es exacta y completa."}
               </span>
             </label>
 

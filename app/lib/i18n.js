@@ -14,10 +14,10 @@ export const translations = {
     },
     declaraciones: {
       incidencia:
-        "Declaro que lo que cuento es veraz y que puedo aportar pruebas si me las piden.",
-      reporte: "Declaro que presento este reporte de buena fe.",
-      resena:
-        "Declaro que esta reseña se basa en mi experiencia real con este servicio.",
+        "Declaro que la información y las pruebas que aporto son veraces. Entiendo que el pago quedará retenido mientras se revisa la Incidencia.",
+      reporte:
+        "Declaro de buena fe que la información de esta notificación es exacta y completa.",
+      resena: "Mi valoración se basa en mi experiencia real con esta Reserva.",
       requerida: "Debes marcar la declaración obligatoria antes de enviar.",
       avisoMensajeLibre:
         "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio.",
@@ -1675,11 +1675,11 @@ export const translations = {
       proveedorParticular: "Particular",
       proveedorProfesional: "Profesional",
       casillaRevisionPrecioPago:
-        "He revisado el precio, la comisión, la forma de pago y la política de cancelación.",
+        "He revisado el precio total, la comisión de servicio, la forma de pago y la modalidad de cancelación de esta reserva y las acepto.",
       casillaIntermediacionInmediata:
-        "Solicito que Home & Heart intermedie de inmediato en esta reserva.",
+        "Solicito que Home & Heart preste de inmediato su servicio de intermediación y entiendo que, una vez confirmada la reserva, no podré desistir respecto de la comisión de servicio, sin perjuicio de la Política de cancelaciones.",
       casillaDesistimientoInicioAnticipado:
-        "Solicito que la prestación comience antes de que termine el plazo de desistimiento de 14 días y entiendo que podré perder ese derecho cuando el servicio se haya prestado por completo.",
+        "Solicito que el servicio comience antes de que termine el plazo de desistimiento de 14 días. Entiendo que, si desisto, deberé pagar la parte ya prestada y que perderé el derecho de desistimiento cuando el servicio se haya prestado por completo.",
       pagarYReservar: "Pagar y reservar",
       marcaCasillasObligatorias: "Marca las casillas obligatorias",
       faltanDatos: "Faltan datos",
@@ -1874,10 +1874,11 @@ export const translations = {
     },
     declaraciones: {
       incidencia:
-        "I declare that what I describe is truthful and that I can provide evidence if asked.",
-      reporte: "I declare that I am submitting this report in good faith.",
+        "I declare that the information and evidence I provide are truthful. I understand that payment will remain held while the Incident is reviewed.",
+      reporte:
+        "I declare in good faith that the information in this notice is accurate and complete.",
       resena:
-        "I declare that this review is based on my real experience with this service.",
+        "My review is based on my real experience with this Booking.",
       requerida: "You must tick the required declaration before submitting.",
       avisoMensajeLibre:
         "Do not include health data or other people's personal data unless essential for the service.",
@@ -3533,11 +3534,11 @@ export const translations = {
       proveedorParticular: "Private individual",
       proveedorProfesional: "Professional",
       casillaRevisionPrecioPago:
-        "I have reviewed the price, the fee, the payment method and the cancellation policy.",
+        "I have reviewed the total price, the service fee, the payment method and the cancellation terms of this booking and I accept them.",
       casillaIntermediacionInmediata:
-        "I request that Home & Heart mediate immediately in this booking.",
+        "I request that Home & Heart provide its intermediation service immediately and I understand that, once the booking is confirmed, I will not be able to withdraw with respect to the service fee, without prejudice to the Cancellation Policy.",
       casillaDesistimientoInicioAnticipado:
-        "I request that the service begin before the 14-day withdrawal period ends and I understand I may lose that right once the service has been fully provided.",
+        "I request that the service begin before the 14-day withdrawal period ends. I understand that, if I withdraw, I must pay for the part already provided and that I will lose the right of withdrawal once the service has been fully provided.",
       pagarYReservar: "Pay and book",
       marcaCasillasObligatorias: "Tick the required boxes",
       faltanDatos: "Incomplete",

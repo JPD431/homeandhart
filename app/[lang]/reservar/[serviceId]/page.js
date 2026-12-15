@@ -5352,7 +5352,7 @@ export default function ReservarPage() {
                     />
                     <span className="text-[11px] leading-relaxed text-[#444]">
                       {t?.reservar?.casillaRevisionPrecioPago ??
-                        "He revisado el precio, la comisión, la forma de pago y la política de cancelación."}
+                        "He revisado el precio total, la comisión de servicio, la forma de pago y la modalidad de cancelación de esta reserva y las acepto."}
                     </span>
                   </label>
                   <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-1">
@@ -5374,7 +5374,7 @@ export default function ReservarPage() {
                     />
                     <span className="text-[11px] leading-relaxed text-[#444]">
                       {t?.reservar?.casillaIntermediacionInmediata ??
-                        "Solicito que Home & Heart intermedie de inmediato en esta reserva."}
+                        "Solicito que Home & Heart preste de inmediato su servicio de intermediación y entiendo que, una vez confirmada la reserva, no podré desistir respecto de la comisión de servicio, sin perjuicio de la Política de cancelaciones."}
                     </span>
                   </label>
                   {requireWithdrawalConsent && (
@@ -5398,7 +5398,7 @@ export default function ReservarPage() {
                       />
                       <span className="text-[11px] leading-relaxed text-[#444]">
                         {t?.reservar?.casillaDesistimientoInicioAnticipado ??
-                          "Solicito que la prestación comience antes de que termine el plazo de desistimiento de 14 días y entiendo que podré perder ese derecho cuando el servicio se haya prestado por completo."}
+                          "Solicito que el servicio comience antes de que termine el plazo de desistimiento de 14 días. Entiendo que, si desisto, deberé pagar la parte ya prestada y que perderé el derecho de desistimiento cuando el servicio se haya prestado por completo."}
                       </span>
                     </label>
                   )}
