@@ -319,6 +319,92 @@ describe("jobs dry-run vs activa", () => {
     expect(liveAdmin.deleted).toEqual(["f1"]);
   });
 
+  it("antifraude activa: lote mezclado avanza offset y borra todas las vencidas", async () => {
+    // BATCH_SIZE=100: 150 huellas intercaladas (vencida / vigente) en varios lotes.
+    const now = new Date("2026-12-15T12:00:00Z");
+    const expiredAt = "2024-01-01T00:00:00Z";
+    const freshAt = "2026-06-01T00:00:00Z";
+    /** @type {{ id: string, user_id: string, created_at: string }[]} */
+    let store = [];
+    const expectedExpired = [];
+    for (let i = 0; i < 150; i += 1) {
+      const id = `f${String(i).padStart(3, "0")}`;
+      const expired = i % 2 === 0;
+      store.push({
+        id,
+        user_id: `u${i % 7}`,
+        created_at: expired ? expiredAt : freshAt,
+      });
+      if (expired) expectedExpired.push(id);
+    }
+
+    const deleted = [];
+    let rangeCalls = 0;
+    const admin = {
+      from(table) {
+        if (table === "user_card_fingerprints") {
+          return {
+            select() {
+              return {
+                order() {
+                  return {
+                    range: async (from, to) => {
+                      rangeCalls += 1;
+                      const slice = store.slice(from, to + 1);
+                      return { data: slice, error: null };
+                    },
+                  };
+                },
+              };
+            },
+            delete() {
+              return {
+                in(_col, ids) {
+                  const idSet = new Set(ids);
+                  deleted.push(...ids);
+                  store = store.filter((row) => !idSet.has(row.id));
+                  return {
+                    select: async () => ({
+                      data: ids.map((id) => ({ id })),
+                      error: null,
+                    }),
+                  };
+                },
+              };
+            },
+          };
+        }
+        if (table === "referidos_premios_log") {
+          return {
+            select() {
+              return {
+                eq() {
+                  return Promise.resolve({ data: [], error: null });
+                },
+              };
+            },
+          };
+        }
+        throw new Error(`unexpected table ${table}`);
+      },
+    };
+
+    const result = await runAntifraudePurgaCron({
+      supabaseAdmin: admin,
+      now,
+      activa: true,
+    });
+
+    expect(result.errors).toEqual([]);
+    expect(result.deleted).toBe(expectedExpired.length);
+    expect(deleted.sort()).toEqual([...expectedExpired].sort());
+    expect(store.every((row) => row.created_at === freshAt)).toBe(true);
+    expect(store).toHaveLength(150 - expectedExpired.length);
+    // Sin atasco: termina en pocas pasadas (2–3 lotes), no agota el guard.
+    expect(rangeCalls).toBeLessThan(20);
+    expect(rangeCalls).toBeGreaterThanOrEqual(2);
+  });
+
   it("diario.js cablea los jobs y resume dry-run", () => {
     const diario = readFileSync(
       join(process.cwd(), "app/lib/cron/diario.js"),

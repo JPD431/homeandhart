@@ -142,7 +142,11 @@ export async function runAntifraudePurgaCron(opts = {}) {
         stats.errors.push(`delete: ${delError.message}`);
         break;
       }
-      stats.deleted += (deleted || []).length;
+      const deletedCount = (deleted || []).length;
+      stats.deleted += deletedCount;
+      // Las no vencidas siguen en el rango: avanzar para no releerlas
+      // (si no, el job se atasca releyendo el mismo lote).
+      offset += Math.max(0, batch.length - deletedCount);
     } else {
       offset += BATCH_SIZE;
     }
