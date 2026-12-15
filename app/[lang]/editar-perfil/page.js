@@ -1288,6 +1288,8 @@ function EditarPerfilContent() {
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [deleteAccountBlockReason, setDeleteAccountBlockReason] = useState("");
+  const [deleteLossConfirm, setDeleteLossConfirm] = useState(null);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [referencias, setReferencias] = useState([]);
   const [refNombre, setRefNombre] = useState("");
   const [refEmail, setRefEmail] = useState("");
@@ -2915,24 +2917,25 @@ function EditarPerfilContent() {
     }
   };
 
-  const handleEliminarCuenta = async () => {
-    const confirmacion = confirm(t.editarPerfil.eliminarConfirm);
-
-    if (!confirmacion) return;
-
+  const runDeleteAccountRequest = async ({ confirmLoss = false } = {}) => {
     setErrorMessage("");
     setDeleteAccountBlockReason("");
+    setDeletingAccount(true);
 
     try {
       const res = await fetch("/api/auth/delete-account", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirm: true }),
+        body: JSON.stringify({
+          confirm: true,
+          ...(confirmLoss ? { confirm_loss: true } : {}),
+        }),
       });
 
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
+        setDeleteLossConfirm(null);
         alert(
           data.message ||
             "Tu cuenta ha sido eliminada. Tus datos personales se han borrado y ya no podrás acceder.",
@@ -2946,7 +2949,13 @@ function EditarPerfilContent() {
         return;
       }
 
+      if (res.status === 409 && data.code === "confirm_loss_required") {
+        setDeleteLossConfirm(data.loss || { credito: 0, cupos: 0, reservas_sin_comision: 0 });
+        return;
+      }
+
       if (res.status === 409 && data.code === "account_blocked") {
+        setDeleteLossConfirm(null);
         setErrorMessage(
           data.error ||
             t.editarPerfil.eliminarErr ||
@@ -2957,12 +2966,14 @@ function EditarPerfilContent() {
       }
 
       if (res.status === 409 || data.code === "active_bookings") {
+        setDeleteLossConfirm(null);
         setErrorMessage(data.error || t.editarPerfil.eliminarActivasMsg);
         setDeleteAccountBlockReason("");
         return;
       }
 
       if (data.code === "auth_ban_failed" && data.anonymized) {
+        setDeleteLossConfirm(null);
         alert(
           (data.error ||
             "Tus datos se anonimizaron, pero no se pudo cerrar el acceso.") +
@@ -2977,14 +2988,35 @@ function EditarPerfilContent() {
         return;
       }
 
+      setDeleteLossConfirm(null);
       setErrorMessage(
         t.editarPerfil.eliminarErr +
           ": " +
           (data.error || "Inténtalo de nuevo"),
       );
     } catch {
+      setDeleteLossConfirm(null);
       setErrorMessage(t.editarPerfil.eliminarErr);
+    } finally {
+      setDeletingAccount(false);
     }
+  };
+
+  const handleEliminarCuenta = async () => {
+    const confirmacion = confirm(t.editarPerfil.eliminarConfirm);
+    if (!confirmacion) return;
+    setDeleteLossConfirm(null);
+    await runDeleteAccountRequest({ confirmLoss: false });
+  };
+
+  const handleConfirmLossCancel = () => {
+    if (deletingAccount) return;
+    setDeleteLossConfirm(null);
+  };
+
+  const handleConfirmLossDelete = async () => {
+    if (deletingAccount) return;
+    await runDeleteAccountRequest({ confirmLoss: true });
   };
 
   if (loading) {
@@ -3432,10 +3464,44 @@ function EditarPerfilContent() {
             <button
               type="button"
               onClick={handleEliminarCuenta}
-              className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-100"
+              disabled={deletingAccount}
+              className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-100 disabled:opacity-60"
             >
               {t.editarPerfil.eliminarMiCuenta}
             </button>
+            {deleteLossConfirm && (
+              <div
+                className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-800"
+                role="alertdialog"
+                aria-labelledby="delete-loss-title"
+              >
+                <p id="delete-loss-title" className="m-0">
+                  {Number(deleteLossConfirm.credito) > 0
+                    ? t.editarPerfil.eliminarPerdidaCredito(
+                        Number(deleteLossConfirm.credito).toFixed(2),
+                      )
+                    : t.editarPerfil.eliminarPerdidaPremios}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleConfirmLossCancel}
+                    disabled={deletingAccount}
+                    className="rounded-lg border border-[#ddd] bg-white px-3 py-2 text-sm font-semibold text-[#444] hover:bg-[#f7f5f2] disabled:opacity-60"
+                  >
+                    {t.editarPerfil.eliminarCancelar}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmLossDelete}
+                    disabled={deletingAccount}
+                    className="rounded-lg border border-red-300 bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                  >
+                    {t.editarPerfil.eliminarIgualmente}
+                  </button>
+                </div>
+              </div>
+            )}
           </Card>
         </div>
       );
@@ -3506,7 +3572,7 @@ function EditarPerfilContent() {
         <div className="mx-6 mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
           {errorMessage}
           {(deleteAccountBlockReason === "deuda_pendiente" ||
-            deleteAccountBlockReason === "credito_disponible") && (
+            deleteAccountBlockReason === "saldo_pendiente_transferir") && (
             <p className="mt-2">
               <Link
                 href="/ayuda"

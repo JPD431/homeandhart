@@ -65,11 +65,11 @@ function AyudaInner() {
               <p className="text-sm text-[#444]">
                 {ta.noAuthedA}{" "}
                 <a
-                  href="mailto:soporte@homeandheart.es"
+                  href="mailto:info@homeandheart.es"
                   className="font-semibold"
                   style={{ color: BRAND.primary }}
                 >
-                  soporte@homeandheart.es
+                  info@homeandheart.es
                 </a>
                 .
               </p>

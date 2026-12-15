@@ -26,6 +26,7 @@ export function anonymizedAuthEmail(userId) {
  *   email?: string|null,
  *   lang?: string|null,
  *   skipFinancialBlocks?: boolean,
+ *   ignoreCredito?: boolean,
  * }} [opts]
  * @returns {Promise<{
  *   ok: boolean,
@@ -82,6 +83,7 @@ export async function executeAccountAnonymizationAndBan(
         supabaseAdmin,
         userId,
         opts.email ?? null,
+        { ignoreCredito: opts.ignoreCredito === true },
       );
       if (blockReason) {
         return {

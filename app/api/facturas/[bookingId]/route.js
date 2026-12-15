@@ -212,7 +212,7 @@ export async function GET(_request, { params }) {
       </table>
 
       <div class="footer">
-        Home&Heart · homeandheart.es · soporte@homeandheart.es<br>
+        Home&Heart · homeandheart.es · info@homeandheart.es<br>
         <p class="disclaimer">Este documento es un justificante de la reserva y no sustituye a una factura fiscal.</p>
       </div>
     </body>

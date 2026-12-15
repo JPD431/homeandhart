@@ -23,6 +23,10 @@ import { resolveAccountAnonymizeBlockReason } from "@/app/lib/account-anonymize-
 import { ACCOUNT_DELETE_BLOCK_MESSAGES_ES } from "@/app/lib/account-anonymize-blocks";
 import { executeAccountAnonymizationAndBan } from "@/app/lib/delete-account-execute";
 import { deleteUserSensitiveStorage } from "@/app/lib/delete-account-storage";
+import {
+  accountDeleteHasLoss,
+  shouldRequireConfirmLoss,
+} from "@/app/lib/account-anonymize-blocks";
 
 describe("executeAccountAnonymizationAndBan bloqueos financieros", () => {
   beforeEach(() => {
@@ -55,7 +59,7 @@ describe("executeAccountAnonymizationAndBan bloqueos financieros", () => {
 
   it.each([
     "deuda_pendiente",
-    "credito_disponible",
+    "saldo_pendiente_transferir",
     "reembolso_pendiente",
     "incidencia_abierta",
   ])("bloquea por %s antes de storage", async (reason) => {
@@ -64,6 +68,7 @@ describe("executeAccountAnonymizationAndBan bloqueos financieros", () => {
 
     const result = await executeAccountAnonymizationAndBan(admin, "u1", {
       email: "u@test.com",
+      ignoreCredito: true,
     });
 
     expect(result.ok).toBe(false);
@@ -72,6 +77,31 @@ describe("executeAccountAnonymizationAndBan bloqueos financieros", () => {
     expect(result.error).toBe(ACCOUNT_DELETE_BLOCK_MESSAGES_ES[reason]);
     expect(deleteUserSensitiveStorage).not.toHaveBeenCalled();
     expect(admin.rpc).not.toHaveBeenCalled();
+    expect(resolveAccountAnonymizeBlockReason).toHaveBeenCalledWith(
+      admin,
+      "u1",
+      "u@test.com",
+      { ignoreCredito: true },
+    );
+  });
+
+  it("con ignoreCredito no trata credito_disponible como bloqueo duro (resolve null)", async () => {
+    resolveAccountAnonymizeBlockReason.mockResolvedValue(null);
+    const admin = makeAdmin();
+
+    const result = await executeAccountAnonymizationAndBan(admin, "u1", {
+      email: "u@test.com",
+      ignoreCredito: true,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(resolveAccountAnonymizeBlockReason).toHaveBeenCalledWith(
+      admin,
+      "u1",
+      "u@test.com",
+      { ignoreCredito: true },
+    );
+    expect(deleteUserSensitiveStorage).toHaveBeenCalled();
   });
 
   it("sin bloqueo continúa (llama storage)", async () => {
@@ -85,5 +115,43 @@ describe("executeAccountAnonymizationAndBan bloqueos financieros", () => {
     expect(result.ok).toBe(true);
     expect(deleteUserSensitiveStorage).toHaveBeenCalled();
     expect(admin.rpc).toHaveBeenCalled();
+  });
+});
+
+describe("confirm_loss_required helpers", () => {
+  it("sin pérdida no exige confirm_loss", () => {
+    const loss = { credito: 0, cupos: 0, reservas_sin_comision: 0 };
+    expect(accountDeleteHasLoss(loss)).toBe(false);
+    expect(shouldRequireConfirmLoss(loss, { confirm: true })).toBe(false);
+  });
+
+  it("con crédito exige confirm_loss y con confirm_loss:true no", () => {
+    const loss = { credito: 12.5, cupos: 0, reservas_sin_comision: 0 };
+    expect(accountDeleteHasLoss(loss)).toBe(true);
+    expect(shouldRequireConfirmLoss(loss, { confirm: true })).toBe(true);
+    expect(
+      shouldRequireConfirmLoss(loss, { confirm: true, confirm_loss: true }),
+    ).toBe(false);
+  });
+
+  it("con solo premios/cupos exige confirm_loss", () => {
+    expect(
+      shouldRequireConfirmLoss(
+        { credito: 0, cupos: 2, reservas_sin_comision: 0 },
+        {},
+      ),
+    ).toBe(true);
+    expect(
+      shouldRequireConfirmLoss(
+        { credito: 0, cupos: 0, reservas_sin_comision: 1 },
+        { confirm_loss: false },
+      ),
+    ).toBe(true);
+    expect(
+      shouldRequireConfirmLoss(
+        { credito: 0, cupos: 1, reservas_sin_comision: 1 },
+        { confirm_loss: true },
+      ),
+    ).toBe(false);
   });
 });

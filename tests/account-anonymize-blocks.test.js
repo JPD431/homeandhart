@@ -3,9 +3,12 @@ import {
   ACCOUNT_DELETE_BLOCK_MESSAGES_EN,
   ACCOUNT_DELETE_BLOCK_MESSAGES_ES,
   accountDeleteBlockNeedsSupportLink,
+  accountDeleteHasLoss,
   loadAccountAnonymizeBlockFlags,
+  loadAccountDeleteLossSummary,
   messageForAccountDeleteBlock,
   resolveAccountAnonymizeBlockReason,
+  shouldRequireConfirmLoss,
 } from "@/app/lib/account-anonymize-blocks";
 import { getInactiveAnonymizeBlockReason } from "@/app/lib/retention-guards";
 
@@ -59,9 +62,10 @@ describe("loadAccountAnonymizeBlockFlags + resolve", () => {
     };
     // Terminal await on query builder → { data, error }
     thenable.then = (resolve) =>
-      Promise.resolve({ data: Array.isArray(data) ? data : data ? [data] : [], error: null }).then(
-        resolve,
-      );
+      Promise.resolve({
+        data: Array.isArray(data) ? data : data ? [data] : [],
+        error: null,
+      }).then(resolve);
     return thenable;
   }
 
@@ -97,7 +101,7 @@ describe("loadAccountAnonymizeBlockFlags + resolve", () => {
     );
   });
 
-  it("credito_disponible", async () => {
+  it("job de inactividad sigue bloqueando por credito_disponible", async () => {
     const admin = {
       from: vi.fn((table) => {
         if (table === "profiles") {
@@ -119,9 +123,77 @@ describe("loadAccountAnonymizeBlockFlags + resolve", () => {
         return { select: vi.fn(() => chainResult([])) };
       }),
     };
+    const flags = await loadAccountAnonymizeBlockFlags(admin, "u1");
+    expect(getInactiveAnonymizeBlockReason(flags)).toBe("credito_disponible");
     expect(await resolveAccountAnonymizeBlockReason(admin, "u1")).toBe(
       "credito_disponible",
     );
+  });
+
+  it("borrado usuario con ignoreCredito: crédito no bloquea", async () => {
+    const admin = {
+      from: vi.fn((table) => {
+        if (table === "profiles") {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({
+                  data: {
+                    deuda_pendiente: 0,
+                    saldo_pendiente_transferir: 0,
+                    credito_disponible: 12.5,
+                  },
+                  error: null,
+                })),
+              })),
+            })),
+          };
+        }
+        return { select: vi.fn(() => chainResult([])) };
+      }),
+    };
+    expect(
+      await resolveAccountAnonymizeBlockReason(admin, "u1", null, {
+        ignoreCredito: true,
+      }),
+    ).toBeNull();
+    expect(
+      getInactiveAnonymizeBlockReason(
+        {
+          deuda_pendiente: 0,
+          saldo_pendiente_transferir: 0,
+          credito_disponible: 12.5,
+        },
+        { ignoreCredito: true },
+      ),
+    ).toBeNull();
+  });
+
+  it("ignoreCredito no anula deuda / reembolso / incidencia / saldo", async () => {
+    expect(
+      getInactiveAnonymizeBlockReason(
+        { deuda_pendiente: 5, credito_disponible: 10 },
+        { ignoreCredito: true },
+      ),
+    ).toBe("deuda_pendiente");
+    expect(
+      getInactiveAnonymizeBlockReason(
+        { saldo_pendiente_transferir: 3, credito_disponible: 10 },
+        { ignoreCredito: true },
+      ),
+    ).toBe("saldo_pendiente_transferir");
+    expect(
+      getInactiveAnonymizeBlockReason(
+        { hasPendingOrFailedRefund: true, credito_disponible: 10 },
+        { ignoreCredito: true },
+      ),
+    ).toBe("reembolso_pendiente");
+    expect(
+      getInactiveAnonymizeBlockReason(
+        { hasOpenIncidencia: true, credito_disponible: 10 },
+        { ignoreCredito: true },
+      ),
+    ).toBe("incidencia_abierta");
   });
 
   it("reembolso_pendiente (cliente)", async () => {
@@ -213,5 +285,50 @@ describe("loadAccountAnonymizeBlockFlags + resolve", () => {
       }),
     };
     expect(await resolveAccountAnonymizeBlockReason(admin, "u1")).toBeNull();
+  });
+});
+
+describe("loss summary + confirm_loss", () => {
+  it("loadAccountDeleteLossSummary agrega crédito, cupos y sin comisión", async () => {
+    const admin = {
+      from: vi.fn((table) => {
+        if (table === "profiles") {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({
+                  data: {
+                    credito_disponible: 20,
+                    reservas_sin_comision_cliente: 1,
+                    reservas_sin_comision_proveedor: 2,
+                  },
+                  error: null,
+                })),
+              })),
+            })),
+          };
+        }
+        if (table === "referido_cupos") {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                eq: vi.fn(async () => ({ count: 3, error: null })),
+              })),
+            })),
+          };
+        }
+        return { select: vi.fn() };
+      }),
+    };
+
+    const loss = await loadAccountDeleteLossSummary(admin, "u1");
+    expect(loss).toEqual({
+      credito: 20,
+      cupos: 3,
+      reservas_sin_comision: 3,
+    });
+    expect(accountDeleteHasLoss(loss)).toBe(true);
+    expect(shouldRequireConfirmLoss(loss, {})).toBe(true);
+    expect(shouldRequireConfirmLoss(loss, { confirm_loss: true })).toBe(false);
   });
 });

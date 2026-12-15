@@ -65,15 +65,23 @@ export function shouldMarkInactiveWarning(sendResult) {
  *   hasPendingOrFailedRefund?: boolean,
  *   hasOpenIncidencia?: boolean,
  * }} flags
+ * @param {{ ignoreCredito?: boolean }} [opts]
+ *   ignoreCredito: true → no bloquear por credito_disponible (borrado iniciado por el usuario).
+ *   El job de inactividad no pasa esta opción y sigue bloqueando por crédito.
  * @returns {string|null}
  */
-export function getInactiveAnonymizeBlockReason(flags = {}) {
+export function getInactiveAnonymizeBlockReason(flags = {}, opts = {}) {
   if (flags.isAdminOrInternal) return "admin_or_internal";
   if (Number(flags.deuda_pendiente) > 0) return "deuda_pendiente";
   if (Number(flags.saldo_pendiente_transferir) > 0) {
     return "saldo_pendiente_transferir";
   }
-  if (Number(flags.credito_disponible) > 0) return "credito_disponible";
+  if (
+    opts.ignoreCredito !== true &&
+    Number(flags.credito_disponible) > 0
+  ) {
+    return "credito_disponible";
+  }
   if (flags.hasPendingOrFailedRefund) return "reembolso_pendiente";
   if (flags.hasOpenIncidencia) return "incidencia_abierta";
   return null;
