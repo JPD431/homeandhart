@@ -54,6 +54,7 @@ export async function buildUserDataExport(admin, user) {
     viajesRes,
     familiaMiembroRes,
     providerDocsRes,
+    cookieConsentRes,
   ] = await Promise.all([
     admin.from("profiles").select("*").eq("id", userId).maybeSingle(),
     admin
@@ -162,6 +163,14 @@ export async function buildUserDataExport(admin, user) {
       .select("id, tipo, vertical, url, created_at, updated_at")
       .eq("proveedor_id", userId)
       .limit(100),
+    admin
+      .from("cookie_consent_log")
+      .select(
+        "id, visitor_id, version, tecnicas, analitica, publicidad, decided_at, created_at",
+      )
+      .eq("user_id", userId)
+      .order("decided_at", { ascending: false })
+      .limit(200),
   ]);
 
   // Tablas opcionales / ledger: no tumbar el export si faltan en algún entorno
@@ -175,6 +184,7 @@ export async function buildUserDataExport(admin, user) {
     "referencias",
     "favoritos",
     "user_consents",
+    "cookie_consent_log",
   ]);
 
   for (const res of [
@@ -196,6 +206,7 @@ export async function buildUserDataExport(admin, user) {
     { r: viajesRes, t: "viajes" },
     { r: familiaMiembroRes, t: "familia_miembros" },
     { r: providerDocsRes, t: "provider_documents" },
+    { r: cookieConsentRes, t: "cookie_consent_log" },
   ]) {
     if (res.r.error && !softFailTables.has(res.t)) {
       throw new Error(`Error leyendo ${res.t}: ${res.r.error.message}`);
@@ -448,6 +459,7 @@ export async function buildUserDataExport(admin, user) {
           viajesRes,
           familiaMiembroRes,
           providerDocsRes,
+          cookieConsentRes,
         ]),
         ...(saludExportWarning ? [saludExportWarning] : []),
       ],
@@ -462,6 +474,9 @@ export async function buildUserDataExport(admin, user) {
       },
       historico: consentsRes.error ? [] : consentsRes.data || [],
     },
+    cookies_consentimiento: cookieConsentRes.error
+      ? []
+      : cookieConsentRes.data || [],
     cuenta_auth: {
       email: user.email ?? null,
       created_at: user.created_at ?? null,
