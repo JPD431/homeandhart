@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   formatFechaDisplay,
+  formatFechaDisplayLang,
+  formatFechasRangoLang,
   formatFechasYHorasDisplay,
 } from "@/app/lib/format-fecha-display";
 
@@ -94,5 +96,35 @@ describe("formatFechasYHorasDisplay", () => {
 
   it("vacío si no hay inicio", () => {
     expect(formatFechasYHorasDisplay("", "2026-12-17", {}, tEs)).toBe("");
+  });
+});
+
+describe("formatFechaDisplayLang / formatFechasRangoLang (correo/servidor)", () => {
+  it("usa español por defecto e inglés si lang=en", () => {
+    expect(formatFechaDisplayLang("2026-12-14")).toBe("14 dic 2026");
+    expect(formatFechaDisplayLang("2026-12-14", "es")).toBe("14 dic 2026");
+    expect(formatFechaDisplayLang("2026-12-14", "en")).toBe("14 Dec 2026");
+  });
+
+  it("rango con dos fechas distintas", () => {
+    expect(formatFechasRangoLang("2026-12-14", "2026-12-17")).toBe(
+      "14 dic 2026 – 17 dic 2026",
+    );
+    expect(formatFechasRangoLang("2026-12-14", "2026-12-17", "en", " — ")).toBe(
+      "14 Dec 2026 — 17 Dec 2026",
+    );
+  });
+
+  it("fecha_fin vacía o igual a fecha_inicio muestra solo el inicio", () => {
+    expect(formatFechasRangoLang("2026-12-14", null)).toBe("14 dic 2026");
+    expect(formatFechasRangoLang("2026-12-14", "")).toBe("14 dic 2026");
+    expect(formatFechasRangoLang("2026-12-14", "2026-12-14")).toBe(
+      "14 dic 2026",
+    );
+  });
+
+  it("sin fecha_inicio devuelve guion", () => {
+    expect(formatFechasRangoLang(null, "2026-12-17")).toBe("—");
+    expect(formatFechasRangoLang("", "2026-12-17")).toBe("—");
   });
 });

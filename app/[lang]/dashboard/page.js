@@ -28,6 +28,10 @@ import {
   shouldShowProveedorImporteReserva,
 } from '@/app/lib/booking-display';
 import {
+  formatFechaDisplay,
+  formatFechasRango,
+} from '@/app/lib/format-fecha-display';
+import {
   calcularRepartoIndemnizacion,
   formatPenalizacionImporteLabel,
 } from '@/app/lib/penalizacion-cancel-proveedor';
@@ -556,7 +560,7 @@ function TabCliente({ perfil, reservas, favoritos, viajes, router, BRAND, copiar
             <div key={r.id} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '0.5px solid #f5f3f0', gap: 8}}>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{fontSize: 12, color: BRAND.dark, fontWeight: 500}}>{r.services?.titulo} · {r.services?.profiles_public?.nombre}</div>
-                <div style={{fontSize: 10, color: '#aaa', marginTop: 1}}>{r.fecha_inicio}{r.fecha_fin ? ` – ${r.fecha_fin}` : ''} · {r.precio_total}€</div>
+                <div style={{fontSize: 10, color: '#aaa', marginTop: 1}}>{formatFechasRango(r.fecha_inicio, r.fecha_fin, t)} · {r.precio_total}€</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                   <a
                     href={`/reserva/${r.id}`}
@@ -678,7 +682,7 @@ function TabCliente({ perfil, reservas, favoritos, viajes, router, BRAND, copiar
             viajes.map(viaje => (
               <Link key={viaje.id} href={`/viaje/${viaje.id}`} style={{display:'block', padding:'8px 0', borderBottom:'0.5px solid #f5f3f0', textDecoration:'none'}}>
                 <div style={{fontSize:12, fontWeight:500, color:'#2a3a4a'}}>📍 {viaje.ciudad || viaje.nombre}</div>
-                <div style={{fontSize:10, color:'#aaa'}}>{viaje.fecha_inicio} — {viaje.fecha_fin} · {viaje.viaje_reservas?.length || 0} {t.dashboard.serviciosSufijo}</div>
+                <div style={{fontSize:10, color:'#aaa'}}>{formatFechasRango(viaje.fecha_inicio, viaje.fecha_fin, t)} · {viaje.viaje_reservas?.length || 0} {t.dashboard.serviciosSufijo}</div>
               </Link>
             ))
           )}
@@ -1082,15 +1086,15 @@ const GREEN = '#0e7a5c';
 const AMBER = '#c47d1a';
 const BORDER = '#e8e4de';
 
-function formatReservaFechas(booking) {
+function formatReservaFechas(booking, t) {
   if (booking.hora) {
-    const fecha = booking.fecha_inicio || '';
+    const fecha = booking.fecha_inicio
+      ? formatFechaDisplay(booking.fecha_inicio, t)
+      : '';
     return fecha ? `${fecha} · ${booking.hora}` : booking.hora;
   }
-  if (booking.fecha_inicio && booking.fecha_fin && booking.fecha_fin !== booking.fecha_inicio) {
-    return `${booking.fecha_inicio} – ${booking.fecha_fin}`;
-  }
-  return booking.fecha_inicio || '—';
+  if (!booking.fecha_inicio) return '—';
+  return formatFechasRango(booking.fecha_inicio, booking.fecha_fin, t);
 }
 
 function formatImporteReservaRecibida(booking, sinComisionProveedor, t) {
@@ -1172,7 +1176,7 @@ function ReservaRecibidaCard({
             <span>{clienteNombre}</span>
             {clienteVerificado && <ClienteVerificadoBadge compact />}
           </div>
-          <div style={{ fontSize: 11, color: '#666', marginTop: 4 }}>{formatReservaFechas(booking)}</div>
+          <div style={{ fontSize: 11, color: '#666', marginTop: 4 }}>{formatReservaFechas(booking, t)}</div>
           {importeReserva ? (
             <div style={{ fontSize: 13, fontWeight: 500, color: PRIMARY, marginTop: 6 }}>
               {importeReserva.label} {importeReserva.amount}

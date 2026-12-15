@@ -32,6 +32,14 @@ import {
 import { buildProviderContactEmailFields } from "@/app/lib/service-contact";
 import { escapeHtml } from "@/app/lib/html-escape";
 import { providerSinComisionPromoApplies } from "@/app/lib/sin-comision-visibility";
+import {
+  formatFechaDisplayLang,
+  formatFechasRangoLang,
+} from "@/app/lib/format-fecha-display";
+
+function emailLang(data) {
+  return data?.lang === "en" ? "en" : "es";
+}
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -695,7 +703,7 @@ function bundleDetailsBlock(data) {
     ${rowsHtml}
     ${priceRowsHtml}
     <tr>
-      <td colspan="2" style="padding:8px 0 0;font-size:12px;color:#888;">Fechas: ${data.fecha_inicio}${data.fecha_fin && data.fecha_fin !== data.fecha_inicio ? ` — ${data.fecha_fin}` : ""}</td>
+      <td colspan="2" style="padding:8px 0 0;font-size:12px;color:#888;">Fechas: ${formatFechasRangoLang(data.fecha_inicio, data.fecha_fin, emailLang(data), " — ")}</td>
     </tr>
   </table>`;
 }
@@ -712,11 +720,15 @@ function detailsBlock({
   tasa_comision_cliente,
   comision,
   gestion,
+  lang,
 }) {
+  const locale = lang === "en" ? "en" : "es";
   const rows = [
     ["Servicio", servicio_titulo],
-    ["Fecha de inicio", fecha_inicio],
-    fecha_fin ? ["Fecha de fin", fecha_fin] : null,
+    ["Fecha de inicio", formatFechaDisplayLang(fecha_inicio, locale)],
+    fecha_fin
+      ? ["Fecha de fin", formatFechaDisplayLang(fecha_fin, locale)]
+      : null,
     ...clientPriceRows(precio_total, credito_aplicado, {
       cliente_sin_comision: cliente_sin_comision === true,
       precio_base,
@@ -764,6 +776,7 @@ function proveedorDetailsBlock(data) {
     tasa_comision_proveedor,
     sinComisionProveedor,
   } = data;
+  const locale = emailLang(data);
 
   let ingresoLabel = null;
   if (precio_total != null && precio_total !== "") {
@@ -782,8 +795,10 @@ function proveedorDetailsBlock(data) {
 
   const rows = [
     ["Servicio", servicio_titulo],
-    ["Fecha de inicio", fecha_inicio],
-    fecha_fin ? ["Fecha de fin", fecha_fin] : null,
+    ["Fecha de inicio", formatFechaDisplayLang(fecha_inicio, locale)],
+    fecha_fin
+      ? ["Fecha de fin", formatFechaDisplayLang(fecha_fin, locale)]
+      : null,
     ingresoLabel != null
       ? ["Tu ingreso estimado por esta reserva", `${ingresoLabel} €`]
       : null,
@@ -901,7 +916,11 @@ function reservaSolicitudEmailHtml(data) {
 }
 
 function reservaRechazadaEmailHtml(data) {
-  const fechaLabel = formatFechaReservaEmail(data.fecha_inicio, data.fecha_fin);
+  const fechaLabel = formatFechaReservaEmail(
+    data.fecha_inicio,
+    data.fecha_fin,
+    emailLang(data),
+  );
   const buscarUrl = `${BASE_URL}/buscar`;
 
   return emailLayout({
@@ -929,7 +948,11 @@ function reservaRechazadaEmailHtml(data) {
 }
 
 function reservaExpiradaEmailHtml(data) {
-  const fechaLabel = formatFechaReservaEmail(data.fecha_inicio, data.fecha_fin);
+  const fechaLabel = formatFechaReservaEmail(
+    data.fecha_inicio,
+    data.fecha_fin,
+    emailLang(data),
+  );
   const buscarUrl = `${BASE_URL}/buscar`;
 
   return emailLayout({
@@ -1023,12 +1046,12 @@ function reservaNuevaEmailHtml(data) {
   });
 }
 
-function formatFechaReservaEmail(fechaInicio, fechaFin) {
-  if (!fechaInicio) return "—";
-  if (fechaFin && fechaFin !== fechaInicio) {
-    return `${fechaInicio} – ${fechaFin}`;
-  }
-  return fechaInicio;
+function formatFechaReservaEmail(fechaInicio, fechaFin, lang) {
+  return formatFechasRangoLang(
+    fechaInicio,
+    fechaFin,
+    lang === "en" ? "en" : "es",
+  );
 }
 
 function reservaCanceladaClienteEmailHtml(data) {
@@ -1055,6 +1078,7 @@ function reservaCanceladaClienteEmailHtml(data) {
   const fechaLabel = formatFechaReservaEmail(
     data.fecha_inicio,
     data.fecha_fin,
+    emailLang(data),
   );
   const historialUrl = `${BASE_URL}/historial`;
 
@@ -1221,10 +1245,13 @@ async function sendIncidenciaReembolsoClienteEmail(data) {
   const reembolsoTarjeta = Number(payload.reembolso_tarjeta) || 0;
   const reembolsoCredito = Number(payload.reembolso_credito) || 0;
   const servicioTitulo = payload.servicio_titulo || "tu reserva";
-  const fechas =
-    payload.fecha_fin && payload.fecha_fin !== payload.fecha_inicio
-      ? `${payload.fecha_inicio} — ${payload.fecha_fin}`
-      : payload.fecha_inicio || "";
+  const fechasRaw = formatFechasRangoLang(
+    payload.fecha_inicio,
+    payload.fecha_fin,
+    emailLang(payload),
+    " — ",
+  );
+  const fechas = fechasRaw === "—" ? "" : fechasRaw;
 
   let detalleReembolso = `te hemos reembolsado <strong>${formatEurEmail(reembolsoTotal)}</strong>`;
   if (reembolsoCredito > 0 && reembolsoTarjeta > 0) {

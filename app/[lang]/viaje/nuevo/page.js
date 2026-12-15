@@ -316,6 +316,7 @@ export default function NuevoViajePage() {
                             {formatDateRange(
                               booking.fecha_inicio,
                               booking.fecha_fin,
+                              t,
                             )}{" "}
                             · {STATUS_LABELS[estado] ?? estado}
                           </p>

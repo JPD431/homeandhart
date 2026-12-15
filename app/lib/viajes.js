@@ -15,6 +15,8 @@
 // --   created_at timestamp with time zone DEFAULT now()
 // -- );
 
+import { formatFechaDisplay } from "@/app/lib/format-fecha-display";
+
 export const VERTICAL_THEME = {
   alojamiento: { label: "Alojamiento", color: "#1d4f91", light: "#e8f0fb" },
   ninos: { label: "Cuidado de niños", color: "#0e7a5c", light: "#e6f4f0" },
@@ -36,10 +38,11 @@ export function parseDateStr(dateStr) {
   return new Date(y, m - 1, d);
 }
 
-export function formatDateRange(inicio, fin) {
+export function formatDateRange(inicio, fin, t) {
   if (!inicio) return "—";
-  if (!fin || fin === inicio) return inicio;
-  return `${inicio} — ${fin}`;
+  const start = formatFechaDisplay(inicio, t);
+  if (!fin || fin === inicio) return start;
+  return `${start} — ${formatFechaDisplay(fin, t)}`;
 }
 
 export function daysBetween(startStr, endStr) {

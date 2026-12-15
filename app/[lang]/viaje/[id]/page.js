@@ -189,7 +189,7 @@ export default function ViajePage() {
                 {viaje.nombre}
               </h1>
               <p className="mt-1 text-sm text-[#666]">
-                {formatDateRange(viaje.fecha_inicio, viaje.fecha_fin)}
+                {formatDateRange(viaje.fecha_inicio, viaje.fecha_fin, t)}
                 {viaje.ciudad ? ` · ${viaje.ciudad}` : ""}
               </p>
               {miembros.length > 0 && (
@@ -291,7 +291,7 @@ export default function ViajePage() {
                             {t.viajeDetalle.sinCobertura}
                           </p>
                           <p className="mt-1 text-xs text-[#6b6b6b]">
-                            {formatDateRange(item.gapStart, item.gapEnd)}
+                            {formatDateRange(item.gapStart, item.gapEnd, t)}
                           </p>
                           <Link
                             href={buscarUrl}
@@ -356,6 +356,7 @@ export default function ViajePage() {
                               {formatDateRange(
                                 booking.fecha_inicio,
                                 booking.fecha_fin,
+                                t,
                               )}
                               {booking.hora ? ` · ${booking.hora}` : ""}
                             </p>
