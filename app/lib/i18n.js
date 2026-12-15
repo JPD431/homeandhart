@@ -21,14 +21,26 @@ export const translations = {
       requerida: "Debes marcar la declaración obligatoria antes de enviar.",
       avisoMensajeLibre:
         "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio.",
-      reportarBtn: "Reportar",
+      reportarBtn: "Denunciar",
       reportarPrefijo: "¿Algo va mal?",
+      denunciarModalTitulo: "Denunciar",
       motivoLabel: "Motivo:",
       motivoAyuda: "Resume en pocas palabras qué ha pasado",
       motivoRequerido: "Indica el motivo de la incidencia.",
       plazoIncidenciaExpirado:
         "El plazo para abrir una incidencia terminó 48 horas después del fin del servicio. Escríbenos a info@homeandheart.es si necesitas ayuda.",
       eligeMotivo: "Elige un motivo…",
+      notificasComo: "Notificas como",
+      notificasComoNota: "Estos datos se incluyen en la notificación.",
+      ubicacionLabel: "¿Dónde está el contenido? (enlace o descripción)",
+      ubicacionRequerida:
+        "Indica dónde está el contenido (enlace o descripción).",
+      ubicacionDemasiadoLarga:
+        "La ubicación no puede superar 500 caracteres.",
+      describeProblema: "Describe el problema",
+      describeProblemaAntes: "Describe el problema antes de enviar.",
+      enviarReporte: "Enviar denuncia",
+      enviandoReporte: "Enviando…",
     },
     cookieBanner: {
       titulo: "Tu privacidad, tu elección",
@@ -1885,14 +1897,26 @@ export const translations = {
       requerida: "You must tick the required declaration before submitting.",
       avisoMensajeLibre:
         "Do not include health data or other people's personal data unless essential for the service.",
-      reportarBtn: "Report",
+      reportarBtn: "Report content",
       reportarPrefijo: "Something wrong?",
+      denunciarModalTitulo: "Report",
       motivoLabel: "Reason:",
       motivoAyuda: "Summarise in a few words what happened",
       motivoRequerido: "Please enter the reason for the incident.",
       plazoIncidenciaExpirado:
         "The deadline to open an incident ended 48 hours after the service finished. Write to us at info@homeandheart.es if you need help.",
       eligeMotivo: "Choose a reason…",
+      notificasComo: "You are reporting as",
+      notificasComoNota: "These details are included in the notice.",
+      ubicacionLabel: "Where is the content? (link or description)",
+      ubicacionRequerida:
+        "Please say where the content is (link or description).",
+      ubicacionDemasiadoLarga:
+        "The location cannot exceed 500 characters.",
+      describeProblema: "Describe the problem",
+      describeProblemaAntes: "Describe the problem before sending.",
+      enviarReporte: "Submit report",
+      enviandoReporte: "Sending…",
     },
     cookieBanner: {
       titulo: "Your privacy, your choice",

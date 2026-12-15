@@ -5,7 +5,11 @@ import { normalizeMotivoReportePerfil } from "@/app/lib/report-severity";
 import { dispatchPlatformEmail } from "@/app/lib/platform-email-dispatch";
 import { enforceRateLimit, getClientIp } from "@/app/lib/rate-limit";
 import { maybeSuspenderPorReporteGrave } from "@/app/lib/suspension-cautelar";
-import { resolverNombreUsuario } from "@/app/lib/email-usuario";
+import {
+  resolverEmailUsuario,
+  resolverNombreUsuario,
+} from "@/app/lib/email-usuario";
+import { prepareReportDescripcion } from "@/app/lib/report-notificacion";
 import {
   DECLARACION_CONSENT_TYPES,
   validateAndRecordDeclaracionConsent,
@@ -51,8 +55,6 @@ export async function POST(request) {
   const reportedId =
     typeof body?.reported_id === "string" ? body.reported_id.trim() : "";
   const tipo = typeof body?.tipo === "string" ? body.tipo.trim() : "";
-  const descripcion =
-    typeof body?.descripcion === "string" ? body.descripcion.trim() : "";
   const bookingId =
     typeof body?.booking_id === "string" && body.booking_id.trim()
       ? body.booking_id.trim()
@@ -76,18 +78,29 @@ export async function POST(request) {
     );
   }
   const motivo = motivoNorm.motivo;
-  if (!descripcion) {
-    return NextResponse.json(
-      { error: "Describe el problema antes de enviar." },
-      { status: 400 },
-    );
-  }
   if (reportedId === user.id) {
     return NextResponse.json(
       { error: "No puedes reportarte a ti mismo" },
       { status: 400 },
     );
   }
+
+  const [nombreAuth, correoAuth] = await Promise.all([
+    resolverNombreUsuario(user.id),
+    resolverEmailUsuario(user.id).then((email) => email || user.email || null),
+  ]);
+  const prepared = prepareReportDescripcion({
+    body,
+    nombreAuth,
+    correoAuth,
+  });
+  if (!prepared.ok) {
+    return NextResponse.json(
+      { error: prepared.error },
+      { status: prepared.status || 400 },
+    );
+  }
+  const descripcion = prepared.descripcion;
 
   const declaracion =
     body?.declaracion_reporte ?? body?.declaracionReporte;
