@@ -309,8 +309,27 @@ export default function ProviderDeclarationsForm({
             checked={stripeConnect}
             onChange={setStripeConnect}
           >
-            {t.consentStripeConnect}
+            {t.consentStripeConnectA}
+            <a
+              href={
+                lang === "en"
+                  ? "https://stripe.com/legal/connect-account"
+                  : "https://stripe.com/es/legal/connect-account"
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: PRIMARY, textDecoration: "underline" }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {t.consentStripeConnectLink}
+            </a>
+            {t.consentStripeConnectB}
           </DeclarationCheckbox>
+          {t.avisoStripeVerificacion ? (
+            <p className="m-0 -mt-1 pl-8 text-[11px] leading-relaxed text-[#5c5c5c]">
+              {t.avisoStripeVerificacion}
+            </p>
+          ) : null}
           <DeclarationCheckbox
             id="provider-fiscal"
             checked={responsabilidadFiscal}
@@ -330,13 +349,13 @@ export default function ProviderDeclarationsForm({
 
       {requiredVerticalTypes.map((docType) => {
         const copyKey = VERTICAL_CONSENT_COPY[docType];
+        const cuidadoresFallback =
+          "Declaro que cumplo los requisitos legales para prestar el servicio que ofrezco y que comunicaré a Home & Heart cualquier cambio que les afecte.";
         const label =
           (copyKey && t[copyKey]) ||
           (docType === VERTICAL_DECLARATION_TYPES.alojamiento
-            ? "Declaro que soy propietario/a del alojamiento o cuento con autorización para ofrecerlo, y que cumplo las normas de la comunidad de propietarios, las licencias y los registros que le sean aplicables."
-            : docType === VERTICAL_DECLARATION_TYPES.ninos
-              ? "Declaro que cumplo los requisitos legales para cuidar de menores, incluido el certificado negativo de delitos de naturaleza sexual vigente."
-              : "Declaro que cumplo los requisitos legales para cuidar animales, incluida la normativa de tenencia y, si procede, la licencia para animales potencialmente peligrosos.");
+            ? "Declaro que tengo derecho a ofrecer este alojamiento, que cumple la normativa aplicable y que el número de registro que indico es válido."
+            : cuidadoresFallback);
         return (
           <DeclarationCheckbox
             key={docType}

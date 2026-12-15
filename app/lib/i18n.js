@@ -616,9 +616,9 @@ export const translations = {
       titulo: "Antes de publicar tu anuncio",
       intro:
         "Necesitamos estos datos una sola vez para poder publicar. No afectan al registro de tu cuenta.",
-      tipoProveedorTitulo: "Tipo de proveedor",
+      tipoProveedorTitulo: "Ofrezco mis servicios como:",
       tipoParticular: "Particular",
-      tipoProfesional: "Profesional (autónomo o empresa)",
+      tipoProfesional: "Profesional (empresa o autónomo)",
       tipoParticularCorto: "Particular",
       tipoProfesionalCorto: "Profesional",
       labelNifCif: "NIF / CIF",
@@ -628,19 +628,22 @@ export const translations = {
       ayudaNombreComercial:
         "Si eres autónomo y no tienes razón social, déjalo en blanco",
       consentVeracidadNormativa:
-        "Declaro que la información que facilito es veraz y que cumplo la normativa aplicable a mi actividad (licencias, registros y obligaciones fiscales cuando corresponda).",
-      consentStripeConnect:
-        "Entiendo que, para recibir pagos, tendré que completar la verificación de Stripe y aceptar sus condiciones.",
+        "Declaro que la información y los documentos que aporto son veraces y que prestaré mis servicios de forma independiente, sin relación laboral con Home & Heart.",
+      consentStripeConnectA: "Acepto las ",
+      consentStripeConnectLink: "condiciones de Stripe para cuentas conectadas",
+      consentStripeConnectB: ".",
+      avisoStripeVerificacion:
+        "Para recibir pagos tendrás que completar la verificación de Stripe.",
       consentResponsabilidadFiscal:
-        "Entiendo que soy responsable de declarar los ingresos que obtenga a través de Home & Heart.",
+        "Me comprometo a cumplir la normativa aplicable a mis servicios, incluidas mis obligaciones fiscales, y a facilitar a Home & Heart los datos que la ley le obligue a comunicar a las autoridades tributarias.",
       consentAutorizacionPublicidad:
         "Autorizo a Home & Heart a usar las fotos y textos de mi perfil y mis anuncios para promocionar la plataforma en su web, redes sociales y publicidad. Puedo retirar esta autorización en cualquier momento.",
       consentDerechoAlojamiento:
-        "Declaro que soy propietario/a del alojamiento o cuento con autorización para ofrecerlo, y que cumplo las normas de la comunidad de propietarios, las licencias y los registros que le sean aplicables.",
+        "Declaro que tengo derecho a ofrecer este alojamiento, que cumple la normativa aplicable y que el número de registro que indico es válido.",
       consentRequisitosLegalesNinos:
-        "Declaro que cumplo los requisitos legales para cuidar de menores, incluido el certificado negativo de delitos de naturaleza sexual vigente.",
+        "Declaro que cumplo los requisitos legales para prestar el servicio que ofrezco y que comunicaré a Home & Heart cualquier cambio que les afecte.",
       consentRequisitosLegalesMascotas:
-        "Declaro que cumplo los requisitos legales para cuidar animales, incluida la normativa de tenencia y, si procede, la licencia para animales potencialmente peligrosos.",
+        "Declaro que cumplo los requisitos legales para prestar el servicio que ofrezco y que comunicaré a Home & Heart cualquier cambio que les afecte.",
       avisoComisionProveedor:
         "La comisión depende del servicio y se muestra antes de publicar tu anuncio.",
       avisoSeguroRc:
@@ -2476,9 +2479,9 @@ export const translations = {
       titulo: "Before you publish your listing",
       intro:
         "We only need this once before you can publish. It does not change how you create your account.",
-      tipoProveedorTitulo: "Provider type",
+      tipoProveedorTitulo: "I offer my services as:",
       tipoParticular: "Individual",
-      tipoProfesional: "Professional (self-employed or company)",
+      tipoProfesional: "Professional (company or self-employed)",
       tipoParticularCorto: "Individual",
       tipoProfesionalCorto: "Professional",
       labelNifCif: "Tax ID (NIF / CIF)",
@@ -2488,19 +2491,22 @@ export const translations = {
       ayudaNombreComercial:
         "If you are self-employed and do not have a company name, leave this blank",
       consentVeracidadNormativa:
-        "I declare that the information I provide is true and that I comply with the rules applicable to my activity (licences, registers and tax obligations where required).",
-      consentStripeConnect:
-        "I understand that, to receive payments, I will need to complete Stripe verification and accept its terms.",
+        "I declare that the information and documents I provide are truthful and that I will provide my services independently, without an employment relationship with Home & Heart.",
+      consentStripeConnectA: "I accept the ",
+      consentStripeConnectLink: "Stripe Connected Account Agreement",
+      consentStripeConnectB: ".",
+      avisoStripeVerificacion:
+        "To receive payments you will need to complete Stripe verification.",
       consentResponsabilidadFiscal:
-        "I understand that I am responsible for declaring the income I earn through Home & Heart.",
+        "I undertake to comply with the rules applicable to my services, including my tax obligations, and to provide Home & Heart with the data that the law requires it to report to the tax authorities.",
       consentAutorizacionPublicidad:
         "I authorize Home & Heart to use the photos and texts from my profile and listings to promote the platform on its website, social media and advertising. I can withdraw this authorization at any time.",
       consentDerechoAlojamiento:
-        "I declare that I own the accommodation or am authorised to offer it, and that I comply with homeowners' association rules, licences and registers that apply to it.",
+        "I declare that I have the right to offer this accommodation, that it complies with applicable regulations and that the registration number I provide is valid.",
       consentRequisitosLegalesNinos:
-        "I declare that I meet the legal requirements to care for minors, including a valid negative certificate of sexual offences.",
+        "I declare that I meet the legal requirements to provide the service I offer and that I will notify Home & Heart of any change that affects them.",
       consentRequisitosLegalesMascotas:
-        "I declare that I meet the legal requirements to care for animals, including ownership rules and, where applicable, the licence for potentially dangerous animals.",
+        "I declare that I meet the legal requirements to provide the service I offer and that I will notify Home & Heart of any change that affects them.",
       avisoComisionProveedor:
         "The commission depends on the service and is shown before you publish your listing.",
       avisoSeguroRc:
