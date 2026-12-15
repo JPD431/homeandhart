@@ -17,6 +17,7 @@ import CounterField from "@/app/components/provider/CounterField";
 import TagPill from "@/app/components/provider/TagPill";
 import ProviderDocumentsSection from "@/app/components/provider/ProviderDocumentsSection";
 import { BRAND, SERIF } from "@/app/components/brand";
+import ProfileAvatar from "@/app/components/ProfileAvatar";
 import { hasDniUploaded, DNI_SUBIR_RUTA } from "@/app/lib/dni";
 import {
   emailContactoForStorage,
@@ -3200,14 +3201,14 @@ function EditarPerfilContent() {
           <Card title={t.editarPerfil.fotoPerfil}>
             <input ref={profilePhotoRef} type="file" accept="image/jpeg,image/png" className="hidden" onChange={handleProfilePhotoChange} />
             <div className="flex items-center gap-4">
-              {fotoPreview ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={fotoPreview} alt="" className="h-14 w-14 rounded-full object-cover" />
-              ) : (
-                <div className="flex h-14 w-14 items-center justify-center rounded-full text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY }}>
-                  {initials}
-                </div>
-              )}
+              <ProfileAvatar
+                src={fotoPreview}
+                nombre={nombre}
+                apellido={apellido}
+                initials={initials}
+                size={56}
+                bgColor={PRIMARY}
+              />
               <div>
                 <p className="text-sm font-semibold text-[#1a1a1a]">{[nombre, apellido].filter(Boolean).join(" ") || "Tu nombre"}</p>
                 <p className="text-xs text-[#6b6b6b]">{t.editarPerfil.subida} {fotoFecha}</p>

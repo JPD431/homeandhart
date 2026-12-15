@@ -7,6 +7,7 @@ import ServiceAnuncioContentTranslated from "@/app/components/ServiceAnuncioCont
 import ProveedorPreguntarButton from "@/app/components/ProveedorPreguntarButton";
 import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
 import { SERIF } from "@/app/components/brand";
+import ProfileAvatar from "@/app/components/ProfileAvatar";
 import {
   formatProviderPublicName,
   resolveProveedorPublicTipo,
@@ -488,21 +489,16 @@ export default async function ProveedorPage({ params }) {
 
           <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[72px_1fr_auto] lg:items-start">
             {/* Avatar */}
-            {avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={avatarUrl}
-                alt={fullName}
-                className="mx-auto h-[72px] w-[72px] shrink-0 rounded-full object-cover lg:mx-0"
-              />
-            ) : (
-              <span
-                className="mx-auto flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full text-lg font-semibold text-white lg:mx-0"
-                style={{ backgroundColor: primaryTheme.color }}
-              >
-                {initials}
-              </span>
-            )}
+            <ProfileAvatar
+              src={avatarUrl}
+              nombre={profile.nombre}
+              apellido={profile.apellido}
+              initials={initials}
+              alt={fullName}
+              size={72}
+              bgColor={primaryTheme.color}
+              className="mx-auto lg:mx-0"
+            />
 
             {/* Info */}
             <div className="min-w-0 text-center lg:text-left">

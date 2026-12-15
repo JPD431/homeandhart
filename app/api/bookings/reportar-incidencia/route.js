@@ -36,6 +36,7 @@ export async function POST(request) {
   const comentario = body?.comentario ?? body?.descripcion;
   const declaracion =
     body?.declaracion_incidencia ?? body?.declaracionIncidencia;
+  const lang = body?.lang === "en" ? "en" : "es";
 
   if (!bookingId) {
     return NextResponse.json({ error: "Falta bookingId" }, { status: 400 });
@@ -125,6 +126,7 @@ export async function POST(request) {
     reporterRol,
     motivo,
     comentario,
+    lang,
   });
 
   if (!result.success) {

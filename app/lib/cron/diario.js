@@ -8,6 +8,8 @@ import { runReembolsosPendientesCron } from "@/app/lib/cron/reembolsos-pendiente
 import { runReferidosPremiosCron } from "@/app/lib/cron/referidos-premios";
 import { runReferidosCuposCaducidadCron } from "@/app/lib/cron/referidos-cupos-caducidad";
 import { runSaludCuidadoPurgaCron } from "@/app/lib/cron/salud-purga";
+import { runConservacionPurgaCron } from "@/app/lib/cron/conservacion-purga";
+import { runAntifraudePurgaCron } from "@/app/lib/cron/antifraude-purga";
 import { pingRedisKeepalive } from "@/app/lib/rate-limit";
 
 async function runTask(name, fn) {
@@ -63,6 +65,14 @@ export async function runCronDiario() {
     "salud-cuidado-purga",
     runSaludCuidadoPurgaCron,
   );
+  const conservacion_purga = await runTask(
+    "conservacion-purga",
+    runConservacionPurgaCron,
+  );
+  const antifraude_purga = await runTask(
+    "antifraude-purga",
+    runAntifraudePurgaCron,
+  );
 
   // Keepalive Upstash: no forma parte del success de los jobs de negocio.
   let keepalive = { ok: true, skipped: true };
@@ -87,6 +97,8 @@ export async function runCronDiario() {
     referidos_premios,
     referidos_cupos_caducidad,
     salud_cuidado_purga,
+    conservacion_purga,
+    antifraude_purga,
   };
 
   const allOk = Object.values(tasks).every((t) => taskSucceeded(t));
@@ -121,6 +133,8 @@ export function buildCronSummary(tasks) {
   const refp = tasks.referidos_premios;
   const refc = tasks.referidos_cupos_caducidad;
   const scp = tasks.salud_cuidado_purga;
+  const cns = tasks.conservacion_purga;
+  const afp = tasks.antifraude_purga;
 
   if (ae?.status === "ok" && ae.result) {
     const { iniciadas = 0, completadas = 0, liberadas = 0 } = ae.result;
@@ -282,6 +296,50 @@ export function buildCronSummary(tasks) {
     }
   } else if (scp?.status === "error") {
     parts.push(`salud-cuidado-purga: error (${scp.error})`);
+  }
+
+  if (cns?.status === "ok" && cns.result) {
+    const {
+      scanned = 0,
+      would_delete = 0,
+      deleted = 0,
+      dry_run = false,
+      errors = [],
+    } = cns.result;
+    parts.push(
+      dry_run
+        ? `conservacion: dry-run ${would_delete}/${scanned} a borrar`
+        : `conservacion: ${deleted}/${scanned} borradas`,
+    );
+    if (Array.isArray(errors) && errors.length > 0) {
+      parts.push(
+        `${errors.length} error${errors.length === 1 ? "" : "es"} conservacion: ${errors.slice(0, 3).join("; ")}`,
+      );
+    }
+  } else if (cns?.status === "error") {
+    parts.push(`conservacion-purga: error (${cns.error})`);
+  }
+
+  if (afp?.status === "ok" && afp.result) {
+    const {
+      scanned = 0,
+      would_delete = 0,
+      deleted = 0,
+      dry_run = false,
+      errors = [],
+    } = afp.result;
+    parts.push(
+      dry_run
+        ? `antifraude: dry-run ${would_delete}/${scanned} a borrar`
+        : `antifraude: ${deleted}/${scanned} borradas`,
+    );
+    if (Array.isArray(errors) && errors.length > 0) {
+      parts.push(
+        `${errors.length} error${errors.length === 1 ? "" : "es"} antifraude: ${errors.slice(0, 3).join("; ")}`,
+      );
+    }
+  } else if (afp?.status === "error") {
+    parts.push(`antifraude-purga: error (${afp.error})`);
   }
 
   return parts.length > 0

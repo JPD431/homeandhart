@@ -33,6 +33,7 @@ export async function POST(request) {
   const { bookingId, token, comentario, motivo } = body ?? {};
   const declaracion =
     body?.declaracion_incidencia ?? body?.declaracionIncidencia;
+  const lang = body?.lang === "en" ? "en" : "es";
 
   if (!bookingId || !token) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -105,6 +106,7 @@ export async function POST(request) {
     reporterRol: "cliente",
     motivo,
     comentario,
+    lang,
   });
 
   if (!result.success) {
