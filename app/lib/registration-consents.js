@@ -16,9 +16,7 @@ export const REGISTRATION_CONSENT_TYPES = {
 };
 
 /**
- * Claves internas que deben quedar a true (la UI las agrupa en 2 casillas).
- * Casilla (a) → mayor_edad + terminos_cancelaciones + intermediacion.
- * Casilla (b) → privacidad.
+ * Flags internos obligatorios (una casilla de UI por cada uno).
  */
 export const REQUIRED_REGISTRATION_CONSENT_KEYS = [
   "mayor_edad",
@@ -26,6 +24,28 @@ export const REQUIRED_REGISTRATION_CONSENT_KEYS = [
   "privacidad",
   "intermediacion",
 ];
+
+const MISSING_MESSAGES_ES = Object.freeze({
+  mayor_edad: "Debes declarar que eres mayor de 18 años.",
+  terminos_cancelaciones:
+    "Debes aceptar las Condiciones generales de uso y la Política de cancelaciones, reembolsos e incidencias.",
+  privacidad: "Debes confirmar que has leído la Política de privacidad.",
+  intermediacion:
+    "Debes confirmar que entiendes que Home & Heart es una plataforma intermediaria.",
+  several:
+    "Debes marcar todas las casillas obligatorias (mayoría de edad, condiciones, privacidad e intermediación).",
+});
+
+const MISSING_MESSAGES_EN = Object.freeze({
+  mayor_edad: "You must declare that you are 18 years of age or older.",
+  terminos_cancelaciones:
+    "You must accept the General Terms of Use and the Cancellation, refunds and incidents Policy.",
+  privacidad: "You must confirm that you have read the Privacy Policy.",
+  intermediacion:
+    "You must confirm that you understand Home & Heart is an intermediary platform.",
+  several:
+    "You must tick all required boxes (age of majority, terms, privacy and intermediary role).",
+});
 
 /**
  * @param {unknown} value
@@ -36,20 +56,41 @@ export function isTruthyConsent(value) {
 }
 
 /**
- * Expande las 3 casillas de UI a los flags que espera el backend / trigger.
- * (a) condicionesUso → mayor_edad + terminos_cancelaciones + intermediacion
- * (b) privacidad
- * (c) marketingEmail (opcional)
- * autorizacionPublicidad solo en declaraciones de proveedor, no en registro.
+ * Mapea las 4 casillas de UI (+ opcionales) a los flags del backend.
+ * mayorEdad → mayor_edad
+ * condiciones → terminos_cancelaciones
+ * privacidad → privacidad
+ * intermediacion → intermediacion
+ *
+ * Compat: si llega `condicionesUso` (UI antigua), se aplica a mayor_edad +
+ * terminos_cancelaciones + intermediacion (sin tocar privacidad).
  *
  * @param {{
- *   condicionesUso?: unknown,
+ *   mayorEdad?: unknown,
+ *   condiciones?: unknown,
  *   privacidad?: unknown,
+ *   intermediacion?: unknown,
  *   marketingEmail?: unknown,
  *   autorizacionPublicidad?: unknown,
+ *   condicionesUso?: unknown,
  * }} ui
  */
 export function buildConsentsFromUiCheckboxes(ui = {}) {
+  const usesSplitUi =
+    "mayorEdad" in ui || "condiciones" in ui || "intermediacion" in ui;
+
+  if (usesSplitUi || !("condicionesUso" in ui)) {
+    return normalizeRegistrationConsents({
+      mayor_edad: ui.mayorEdad,
+      terminos_cancelaciones: ui.condiciones,
+      intermediacion: ui.intermediacion,
+      privacidad: ui.privacidad,
+      marketing_email: ui.marketingEmail,
+      autorizacion_publicidad: ui.autorizacionPublicidad,
+    });
+  }
+
+  // Compat UI antigua (una sola casilla condicionesUso).
   const condiciones = isTruthyConsent(ui.condicionesUso);
   return normalizeRegistrationConsents({
     mayor_edad: condiciones,
@@ -62,11 +103,27 @@ export function buildConsentsFromUiCheckboxes(ui = {}) {
 }
 
 /**
- * Valida los flags internos obligatorios (4) tras expandir la UI.
+ * @param {string[]} missing
+ * @param {'es'|'en'|string} [lang]
+ */
+export function messageForMissingRegistrationConsents(missing = [], lang = "es") {
+  const pack = String(lang).toLowerCase().startsWith("en")
+    ? MISSING_MESSAGES_EN
+    : MISSING_MESSAGES_ES;
+  if (!missing.length) return pack.several;
+  if (missing.length === 1) {
+    return pack[missing[0]] || pack.several;
+  }
+  return pack.several;
+}
+
+/**
+ * Valida los flags internos obligatorios (4).
  * @param {Record<string, unknown>} consents
+ * @param {{ lang?: string }} [opts]
  * @returns {{ ok: true } | { ok: false, error: string, missing: string[] }}
  */
-export function validateRequiredRegistrationConsents(consents = {}) {
+export function validateRequiredRegistrationConsents(consents = {}, opts = {}) {
   const missing = [];
   if (!isTruthyConsent(consents.mayor_edad)) missing.push("mayor_edad");
   if (!isTruthyConsent(consents.terminos_cancelaciones)) {
@@ -79,8 +136,7 @@ export function validateRequiredRegistrationConsents(consents = {}) {
     return {
       ok: false,
       missing,
-      error:
-        "Debes marcar las casillas obligatorias de condiciones de uso y privacidad.",
+      error: messageForMissingRegistrationConsents(missing, opts.lang || "es"),
     };
   }
   return { ok: true };

@@ -571,16 +571,18 @@ export const translations = {
       codigoBtn: "🎁 ¿Tienes código de invitación? Añadir",
       labelCodigo: "Código de invitación",
       codigoAplicado: "✓ Aplicado · 1 cupo extra sin comisión (donde haya comisión)",
-      consentCondicionesUsoA: "Soy mayor de 18 años y acepto las ",
-      consentCondicionesUsoLinkTerminos: "Condiciones generales de uso",
-      consentCondicionesUsoB: " y la ",
-      consentCondicionesUsoLinkCancelaciones:
+      consentMayorEdad: "Declaro que soy mayor de 18 años.",
+      consentCondicionesA: "He leído y acepto las ",
+      consentCondicionesLinkTerminos: "Condiciones generales de uso",
+      consentCondicionesB: " y la ",
+      consentCondicionesLinkCancelaciones:
         "Política de cancelaciones, reembolsos e incidencias",
-      consentCondicionesUsoC:
-        ". Entiendo que Home & Heart es una plataforma intermediaria y que el contrato de cada servicio se celebra directamente entre el cliente y quien lo presta.",
+      consentCondicionesC: ".",
       consentPrivacidadA: "He leído la ",
       consentPrivacidadLink: "Política de privacidad",
       consentPrivacidadB: " y entiendo cómo se tratarán mis datos.",
+      consentIntermediacion:
+        "Entiendo que Home & Heart es una plataforma intermediaria y que el contrato de cada servicio se celebra directamente entre el cliente y quien lo presta.",
       consentMarketingEmail:
         "Quiero recibir novedades y ofertas de Home & Heart por correo electrónico. Puedo darme de baja en cualquier momento.",
       creando: "Creando cuenta…",
@@ -590,7 +592,14 @@ export const translations = {
       errorContrasenas: "Las contraseñas no coinciden.",
       errorContrasenaCorta: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
       errorTerminos:
-        "Debes marcar las casillas obligatorias de condiciones de uso y privacidad.",
+        "Debes marcar todas las casillas obligatorias (mayoría de edad, condiciones, privacidad e intermediación).",
+      errorConsentMayorEdad: "Debes declarar que eres mayor de 18 años.",
+      errorConsentCondiciones:
+        "Debes aceptar las Condiciones generales de uso y la Política de cancelaciones, reembolsos e incidencias.",
+      errorConsentPrivacidad:
+        "Debes confirmar que has leído la Política de privacidad.",
+      errorConsentIntermediacion:
+        "Debes confirmar que entiendes que Home & Heart es una plataforma intermediaria.",
       errorCodigo: "Código no válido",
       verificacionTitulo: "Revisa tu email",
       verificacionDesc: (email) => `Te hemos enviado un enlace de verificación a ${email}. Haz clic en el enlace para activar tu cuenta.`,
@@ -2420,16 +2429,18 @@ export const translations = {
       codigoBtn: "🎁 Have an invitation code? Add it",
       labelCodigo: "Invitation code",
       codigoAplicado: "✓ Applied · 1 extra fee-free slot (where a fee applies)",
-      consentCondicionesUsoA: "I am 18 years of age or older and accept the ",
-      consentCondicionesUsoLinkTerminos: "General Terms of Use",
-      consentCondicionesUsoB: " and the ",
-      consentCondicionesUsoLinkCancelaciones:
+      consentMayorEdad: "I declare that I am 18 years of age or older.",
+      consentCondicionesA: "I have read and accept the ",
+      consentCondicionesLinkTerminos: "General Terms of Use",
+      consentCondicionesB: " and the ",
+      consentCondicionesLinkCancelaciones:
         "Cancellation, refunds and incidents Policy",
-      consentCondicionesUsoC:
-        ". I understand that Home & Heart is an intermediary platform and that the contract for each service is entered into directly between the client and the service provider.",
+      consentCondicionesC: ".",
       consentPrivacidadA: "I have read the ",
       consentPrivacidadLink: "Privacy Policy",
       consentPrivacidadB: " and understand how my data will be processed.",
+      consentIntermediacion:
+        "I understand that Home & Heart is an intermediary platform and that the contract for each service is entered into directly between the client and the service provider.",
       consentMarketingEmail:
         "I want to receive news and offers from Home & Heart by email. I can unsubscribe at any time.",
       creando: "Creating account…",
@@ -2439,7 +2450,15 @@ export const translations = {
       errorContrasenas: "Passwords do not match.",
       errorContrasenaCorta: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
       errorTerminos:
-        "You must tick the required boxes for terms of use and privacy.",
+        "You must tick all required boxes (age of majority, terms, privacy and intermediary role).",
+      errorConsentMayorEdad:
+        "You must declare that you are 18 years of age or older.",
+      errorConsentCondiciones:
+        "You must accept the General Terms of Use and the Cancellation, refunds and incidents Policy.",
+      errorConsentPrivacidad:
+        "You must confirm that you have read the Privacy Policy.",
+      errorConsentIntermediacion:
+        "You must confirm that you understand Home & Heart is an intermediary platform.",
       errorCodigo: "Invalid code",
       verificacionTitulo: "Check your email",
       verificacionDesc: (email) => `We have sent a verification link to ${email}. Click the link to activate your account.`,

@@ -255,8 +255,10 @@ function RegistroForm() {
   const [error, setError] = useState("");
   const [errorField, setErrorField] = useState("");
   const [loading, setLoading] = useState(false);
-  const [condicionesUso, setCondicionesUso] = useState(false);
+  const [mayorEdad, setMayorEdad] = useState(false);
+  const [condiciones, setCondiciones] = useState(false);
   const [privacidad, setPrivacidad] = useState(false);
+  const [intermediacion, setIntermediacion] = useState(false);
   const [marketingEmail, setMarketingEmail] = useState(false);
   const [mensajeVerificacion, setMensajeVerificacion] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
@@ -313,15 +315,19 @@ function RegistroForm() {
     }
 
     const consents = buildConsentsFromUiCheckboxes({
-      condicionesUso,
+      mayorEdad,
+      condiciones,
       privacidad,
+      intermediacion,
       marketingEmail,
       autorizacionPublicidad: false,
     });
-    const consentCheck = validateRequiredRegistrationConsents(consents);
+    const consentCheck = validateRequiredRegistrationConsents(consents, {
+      lang,
+    });
     if (!consentCheck.ok) {
-      setError(t.registro.errorTerminos);
-      setErrorField("terminos");
+      setError(consentCheck.error || t.registro.errorTerminos);
+      setErrorField(consentCheck.missing?.[0] || "terminos_cancelaciones");
       return;
     }
 
@@ -453,7 +459,12 @@ function RegistroForm() {
     setResendMessage(t.registro.reenviado);
   }
 
-  const canSubmit = !loading && condicionesUso && privacidad;
+  const canSubmit =
+    !loading &&
+    mayorEdad &&
+    condiciones &&
+    privacidad &&
+    intermediacion;
 
   if (mensajeVerificacion) {
     return (
@@ -780,10 +791,14 @@ function RegistroForm() {
         <div className="mb-5">
           <RegistrationConsentsFields
             t={t.registro}
-            condicionesUso={condicionesUso}
-            onCondicionesUso={setCondicionesUso}
+            mayorEdad={mayorEdad}
+            onMayorEdad={setMayorEdad}
+            condiciones={condiciones}
+            onCondiciones={setCondiciones}
             privacidad={privacidad}
             onPrivacidad={setPrivacidad}
+            intermediacion={intermediacion}
+            onIntermediacion={setIntermediacion}
             marketingEmail={marketingEmail}
             onMarketingEmail={setMarketingEmail}
             errorField={errorField}
