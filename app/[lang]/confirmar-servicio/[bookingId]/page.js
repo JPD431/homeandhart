@@ -64,6 +64,7 @@ export default function ConfirmarServicioPage() {
           motivo: motivo.trim(),
           comentario,
           declaracion_incidencia: true,
+          lang,
         }),
       });
 

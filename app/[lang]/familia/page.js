@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Navbar from "@/app/components/Navbar";
 import { BRAND, SERIF } from "@/app/components/brand";
 import FamiliaInviteBanner from "@/app/components/FamiliaInviteBanner";
+import ProfileAvatar from "@/app/components/ProfileAvatar";
 import {
   getFamiliaInitials,
   getUserFamiliaActiva,
@@ -68,32 +69,21 @@ function MiembroAvatar({
 }) {
   const avatarUrl = perfil?.foto_perfil || perfil?.avatar_url || null;
   const initials = getFamiliaInitials(perfil?.nombre, perfil?.apellido);
-  const dim = { width: size, height: size };
-
-  if (avatarUrl && !bgGray) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={avatarUrl}
-        alt=""
-        className="shrink-0 rounded-full object-cover"
-        style={{ ...dim, border: borderColor ? `2px solid ${borderColor}` : undefined }}
-      />
-    );
-  }
+  const resolved =
+    initials !== "?" ? initials : email?.[0]?.toUpperCase() || "?";
 
   return (
-    <span
-      className="flex shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white"
+    <ProfileAvatar
+      src={bgGray ? null : avatarUrl}
+      initials={resolved}
+      nombre={perfil?.nombre}
+      apellido={perfil?.apellido}
+      size={size}
+      bgColor={bgGray ? "#9ca3af" : GREEN}
       style={{
-        ...dim,
-        backgroundColor: bgGray ? "#9ca3af" : GREEN,
         border: borderColor ? `2px solid ${borderColor}` : undefined,
-        color: bgGray ? "#fff" : "#fff",
       }}
-    >
-      {initials !== "?" ? initials : email?.[0]?.toUpperCase() || "?"}
-    </span>
+    />
   );
 }
 

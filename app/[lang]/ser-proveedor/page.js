@@ -14,6 +14,7 @@ import MascotasServiceFields from "@/app/components/provider/MascotasServiceFiel
 import ToggleRow from "@/app/components/provider/ToggleRow";
 import ServiceOperationalFields from "@/app/components/ServiceOperationalFields";
 import { BRAND, SERIF } from "@/app/components/brand";
+import ProfileAvatar, { getProfileInitials } from "@/app/components/ProfileAvatar";
 import { validateHuespedesPrecio } from "@/app/lib/huespedes-precio";
 import { validateNruLax } from "@/app/lib/nru";
 import {
@@ -1915,13 +1916,14 @@ export default function SerProveedorPage() {
             style={{ borderColor: BRAND.border }}
           >
             <div className="flex items-center gap-4">
-              <div className="h-16 w-16 overflow-hidden rounded-full bg-[#f5f3ef]">
-                {profilePhotoPreview ? (
-                  <img src={profilePhotoPreview} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-2xl">👤</div>
-                )}
-              </div>
+              <ProfileAvatar
+                src={profilePhotoPreview}
+                nombre={nombre}
+                apellido={apellido}
+                initials={getProfileInitials(nombre, apellido)}
+                size={64}
+                bgColor={PRIMARY}
+              />
               <div>
                 <h3 className="text-lg font-semibold" style={{ fontFamily: SERIF }}>
                   {[nombre, apellido].filter(Boolean).join(" ") || "Tu nombre"}

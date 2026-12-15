@@ -4,6 +4,7 @@ import Link from "@/app/components/LocaleLink";
 import ProveedorPreguntarButton from "@/app/components/ProveedorPreguntarButton";
 import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
 import { SERIF } from "@/app/components/brand";
+import ProfileAvatar from "@/app/components/ProfileAvatar";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 import {
@@ -74,21 +75,15 @@ export default function AnuncioProveedorBlock({
       </h2>
 
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
-        {avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={avatarUrl}
-            alt={fullName || t.anuncio.proveedor}
-            className="h-16 w-16 shrink-0 rounded-full object-cover"
-          />
-        ) : (
-          <span
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-base font-semibold text-white"
-            style={{ backgroundColor: accentColor || theme.color }}
-          >
-            {initials}
-          </span>
-        )}
+        <ProfileAvatar
+          src={avatarUrl}
+          nombre={profile.nombre}
+          apellido={profile.apellido}
+          initials={initials}
+          alt={fullName || t.anuncio.proveedor}
+          size={64}
+          bgColor={accentColor || theme.color}
+        />
 
         <div className="min-w-0 flex-1">
           <p

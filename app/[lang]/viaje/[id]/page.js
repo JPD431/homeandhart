@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import Navbar from "@/app/components/Navbar";
 import { VerticalIcon as VerticalGlyph } from "@/app/components/vertical-icons";
 import { BRAND, SERIF } from "@/app/components/brand";
+import ProfileAvatar from "@/app/components/ProfileAvatar";
 import { getFamiliaInitials, getFamiliaMiembros } from "@/app/lib/familia";
 import {
   VERTICAL_THEME,
@@ -207,27 +208,20 @@ export default function ViajePage() {
                         .filter(Boolean)
                         .join(" ") || t.viajeDetalle.miembro;
 
-                    return avatarUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                    return (
+                      <ProfileAvatar
                         key={miembro.id}
                         src={avatarUrl}
-                        alt=""
+                        nombre={perfil?.nombre}
+                        apellido={perfil?.apellido}
+                        initials={initials}
+                        alt={nombre}
                         title={nombre}
-                        className="h-9 w-9 rounded-full object-cover ring-2 ring-white"
+                        size={36}
+                        bgColor={BRAND.light}
+                        textColor={BRAND.primary}
+                        className="ring-2 ring-white"
                       />
-                    ) : (
-                      <span
-                        key={miembro.id}
-                        title={nombre}
-                        className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold ring-2 ring-white"
-                        style={{
-                          backgroundColor: BRAND.light,
-                          color: BRAND.primary,
-                        }}
-                      >
-                        {initials}
-                      </span>
                     );
                   })}
                 </div>

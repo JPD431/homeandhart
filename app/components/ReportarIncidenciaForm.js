@@ -85,6 +85,7 @@ export default function ReportarIncidenciaForm({
         motivo: motivo.trim(),
         comentario: comentario.trim(),
         declaracion_incidencia: true,
+        lang,
       }),
     });
 

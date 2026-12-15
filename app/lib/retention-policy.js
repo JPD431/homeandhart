@@ -64,8 +64,19 @@ export const RETENTION = {
 };
 
 /**
+ * Kill-switch de las purgas de conservación (user_consents caducados +
+ * huellas antifraude). false = dry run (solo cuentan); true = borran.
+ * Activar solo tras revisar cifras en el resumen del cron diario.
+ */
+export const CONSERVACION_PURGA_ACTIVA = false;
+
+/**
  * Tablas / ámbitos que la maquinaria NUNCA debe borrar ni anonimizar.
  * Salvaguarda en código (además de no tener jobs sobre ellas).
+ *
+ * EXCEPCIÓN documentada: app/lib/cron/conservacion-purga.js puede DELETE
+ * filas de user_consents con conservar_hasta &lt; hoy. El job genérico de
+ * retención (retention.js / assertRetentionSafe) sigue prohibiendo tocarlas.
  */
 export const RETENTION_UNTOUCHABLE = Object.freeze([
   "bookings",
@@ -84,7 +95,7 @@ export const RETENTION_UNTOUCHABLE = Object.freeze([
   "bookings.tasa_comision_proveedor",
 ]);
 
-/** Tablas base que ningún job puede mutar. */
+/** Tablas base que ningún job de retención genérico puede mutar. */
 export const RETENTION_UNTOUCHABLE_TABLES = Object.freeze([
   "bookings",
   "credito_debitos",
