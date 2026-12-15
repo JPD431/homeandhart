@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import ServicePhotoPlaceholder from "@/app/components/ServicePhotoPlaceholder";
 import { resolveAmenitiesGrouped } from "@/app/lib/amenities";
 import { getCapacidadDisplayRows, formatCapacidadDisplayRow } from "@/app/lib/capacidad";
 import { formatHuespedesPrecioInfo } from "@/app/lib/huespedes-precio";
@@ -8,24 +10,44 @@ import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 import { getMascotasDisplayRows } from "@/app/lib/service-payload";
 import {
-  getServiceCardTheme,
   getServiceDescription,
   getServicePhotos,
 } from "@/app/lib/service-card-display";
 
-function ServicePhotoGallery({ photos, vertical, className = "", hero = false }) {
-  const theme = getServiceCardTheme(vertical);
+function GalleryImg({ src, vertical, className }) {
+  const [broken, setBroken] = useState(false);
+  if (broken || !src) {
+    return (
+      <ServicePhotoPlaceholder
+        vertical={vertical}
+        className={className}
+        emojiClassName="text-3xl opacity-45"
+      />
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt=""
+      className={className}
+      onError={() => setBroken(true)}
+    />
+  );
+}
 
+function ServicePhotoGallery({ photos, vertical, className = "", hero = false }) {
   if (!photos?.length) {
     return (
       <div
         className={`overflow-hidden ${hero ? "rounded-none" : "rounded-lg"} ${className}`}
-        style={{
-          background: theme.gradient,
-          minHeight: hero ? 280 : 180,
-        }}
-        aria-hidden
-      />
+        style={{ minHeight: hero ? 280 : 180 }}
+      >
+        <ServicePhotoPlaceholder
+          vertical={vertical}
+          emojiClassName="text-4xl opacity-45"
+        />
+      </div>
     );
   }
 
@@ -34,10 +56,9 @@ function ServicePhotoGallery({ photos, vertical, className = "", hero = false })
       <div
         className={`overflow-hidden ${hero ? "rounded-none" : "rounded-lg"} ${className}`}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <GalleryImg
           src={photos[0]}
-          alt=""
+          vertical={vertical}
           className={
             hero
               ? "h-full max-h-[min(480px,55vh)] w-full object-cover"
@@ -58,8 +79,11 @@ function ServicePhotoGallery({ photos, vertical, className = "", hero = false })
           className="overflow-hidden rounded-lg"
           style={{ aspectRatio: "4/3" }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt="" className="h-full w-full object-cover" />
+          <GalleryImg
+            src={url}
+            vertical={vertical}
+            className="h-full w-full object-cover"
+          />
         </div>
       ))}
     </div>

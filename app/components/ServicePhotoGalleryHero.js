@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import PhotoArchProgressBar from "@/app/components/PhotoArchProgressBar";
-import { getServiceCardTheme } from "@/app/lib/service-card-display";
+import ServicePhotoPlaceholder from "@/app/components/ServicePhotoPlaceholder";
 import {
   PHOTO_COVER_CLASS,
   PHOTO_SIZE,
@@ -10,24 +10,21 @@ import {
   photoFrameStyle,
 } from "@/app/lib/photo-arch-shape";
 
-import { getVerticalEmoji } from "@/app/lib/vertical-emojis";
-
 function ArchPlaceholder({ vertical, className = "" }) {
-  const theme = getServiceCardTheme(vertical);
   return (
     <div
-      className={`flex w-full items-center justify-center ${className}`}
+      className={`relative flex w-full items-center justify-center ${className}`}
       style={{
         ...photoArchStyle("main"),
         ...photoFrameStyle("heroMain", PHOTO_SIZE.heroMaxHeight),
       }}
       aria-hidden
     >
-      <div
+      <ServicePhotoPlaceholder
+        vertical={vertical}
         className="absolute inset-0"
-        style={{ background: theme.gradient }}
+        emojiClassName="relative text-4xl opacity-40"
       />
-      <span className="relative text-4xl opacity-40">{getVerticalEmoji(vertical)}</span>
     </div>
   );
 }

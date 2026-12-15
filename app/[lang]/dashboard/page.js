@@ -942,21 +942,7 @@ function TabProveedor({ perfil, userEmail, router, BRAND, highlightBookingId, t 
         configureCobrosLoading={connectLoading}
       />
       <ProviderListingChecklist perfil={perfil} BRAND={BRAND} />
-      <div style={{ marginTop: 8, marginBottom: 4 }}>
-        <AyudaLink
-          highlighted={perfil?.verificado === true && !cobrosActivos}
-          href={
-            perfil?.verificado === true && !cobrosActivos
-              ? '/ayuda?asunto=No%20puedo%20activar%20mi%20anuncio&destacado=1'
-              : '/ayuda'
-          }
-          label={
-            perfil?.verificado === true && !cobrosActivos
-              ? t.dashboard.atascadoSoporte
-              : t.dashboard.necesitasAyuda
-          }
-        />
-      </div>
+      {/* Ayuda: un solo enlace vía ProviderFirstStepsChecklist (incl. «Atascado» si falta cobros). */}
       {deudaPendiente > 0 && (
         <div
           style={{

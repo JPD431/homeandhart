@@ -3,7 +3,7 @@
 import Link from "@/app/components/LocaleLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PhotoArchProgressBar from "@/app/components/PhotoArchProgressBar";
-import { getServiceCardTheme } from "@/app/lib/service-card-display";
+import ServicePhotoPlaceholder from "@/app/components/ServicePhotoPlaceholder";
 import {
   PHOTO_COVER_CLASS,
   PHOTO_SIZE,
@@ -23,13 +23,19 @@ export default function ServiceCardPhotoCarousel({
   className = "",
   children = null,
 }) {
-  const theme = getServiceCardTheme(vertical);
   const [activeIndex, setActiveIndex] = useState(0);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [preloadedIndices, setPreloadedIndices] = useState(() => new Set([0]));
+  const [brokenUrls, setBrokenUrls] = useState(() => new Set());
   const touchStartX = useRef(null);
 
-  const count = photos.length;
+  const visiblePhotos = (Array.isArray(photos) ? photos : []).filter(
+    (url) =>
+      typeof url === "string" &&
+      url.trim().length > 0 &&
+      !brokenUrls.has(url),
+  );
+  const count = visiblePhotos.length;
   const hasCarousel = count > 1;
 
   const markInteracted = useCallback(() => {
@@ -79,12 +85,14 @@ export default function ServiceCardPhotoCarousel({
     [activeIndex, goTo],
   );
 
+  const safeIndex = count === 0 ? 0 : Math.min(activeIndex, count - 1);
+
   useEffect(() => {
     if (!hasInteracted || count <= 1) return;
-    const next = (activeIndex + 1) % count;
+    const next = (safeIndex + 1) % count;
     const img = new window.Image();
-    img.src = photos[next];
-  }, [activeIndex, count, hasInteracted, photos]);
+    img.src = visiblePhotos[next];
+  }, [safeIndex, count, hasInteracted, visiblePhotos]);
 
   const handleTouchStart = (e) => {
     touchStartX.current = e.changedTouches[0]?.clientX ?? null;
@@ -101,6 +109,15 @@ export default function ServiceCardPhotoCarousel({
     else goTo(activeIndex + 1);
   };
 
+  const markBroken = useCallback((url) => {
+    setBrokenUrls((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  }, []);
+
   const archContainerStyle = {
     ...photoArchStyle("card"),
     ...photoFrameStyle("card", PHOTO_SIZE.cardMaxHeight),
@@ -108,7 +125,7 @@ export default function ServiceCardPhotoCarousel({
 
   const photoLayer =
     count > 0 ? (
-      photos.map((url, i) =>
+      visiblePhotos.map((url, i) =>
         preloadedIndices.has(i) ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -119,14 +136,19 @@ export default function ServiceCardPhotoCarousel({
             decoding="async"
             className={`${PHOTO_COVER_CLASS} transition-opacity duration-200`}
             style={{
-              opacity: i === activeIndex ? 1 : 0,
+              opacity: i === safeIndex ? 1 : 0,
               pointerEvents: "none",
             }}
+            onError={() => markBroken(url)}
           />
         ) : null,
       )
     ) : (
-      <div className="absolute inset-0 h-full w-full" style={{ background: theme.gradient }} />
+      <ServicePhotoPlaceholder
+        vertical={vertical}
+        className="absolute inset-0"
+        emojiClassName="relative text-3xl opacity-45"
+      />
     );
 
   return (
@@ -176,7 +198,7 @@ export default function ServiceCardPhotoCarousel({
       {hasCarousel ? (
         <PhotoArchProgressBar
           count={count}
-          activeIndex={activeIndex}
+          activeIndex={safeIndex}
           vertical={vertical}
           className="mt-1 px-0.5"
         />
