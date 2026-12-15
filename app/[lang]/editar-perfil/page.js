@@ -3518,7 +3518,9 @@ function EditarPerfilContent() {
               </Link>
             </p>
           )}
-          {!hasDniUploaded(perfil) && (
+          {!deleteAccountBlockReason &&
+            !hasDniUploaded(perfil) &&
+            /dni|identidad|nie|pasaporte/i.test(String(errorMessage || "")) && (
             <p className="mt-2">
               <Link
                 href={`${DNI_SUBIR_RUTA}?next=/editar-perfil`}

@@ -132,6 +132,35 @@ export async function checkRateLimit(identifier, opts = {}) {
 }
 
 /**
+ * Ping ligero a Redis para evitar pausa por inactividad (Upstash free).
+ * Fail-open: nunca lanza.
+ *
+ * @returns {Promise<{ ok: boolean, skipped?: boolean, error?: string }>}
+ */
+export async function pingRedisKeepalive() {
+  if (!hasUpstashEnv()) {
+    console.warn(
+      `${LOG} keepalive omitido: faltan UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN`,
+    );
+    return { ok: true, skipped: true };
+  }
+
+  try {
+    const redis = getRedis();
+    if (!redis) {
+      return { ok: true, skipped: true };
+    }
+    const value = new Date().toISOString().slice(0, 10);
+    await redis.set("hh:keepalive", value, { ex: 60 * 60 * 24 * 7 });
+    return { ok: true };
+  } catch (err) {
+    const message = err?.message || String(err);
+    console.error(`${LOG} keepalive falló:`, message);
+    return { ok: false, error: message };
+  }
+}
+
+/**
  * Respuesta 429 estándar.
  * @param {number} [resetMs]
  */

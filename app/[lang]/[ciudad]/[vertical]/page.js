@@ -1,5 +1,6 @@
 import Link from "@/app/components/LocaleLink";
 import { notFound } from "next/navigation";
+import ServiceCoverImg from "@/app/components/ServiceCoverImg";
 import { getServiceCoverPhoto } from "@/app/lib/service-card-display";
 import { SERIF } from "@/app/components/brand";
 import {
@@ -131,12 +132,10 @@ function ProviderCard({ service, theme, rating, verificadoTooltip, verificadoLab
         style={{ borderColor: BORDER }}
       >
         <div className="relative h-[140px] w-full overflow-hidden">
-          {foto ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={foto} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <div className="h-full w-full" style={{ background: theme.gradient }} />
-          )}
+          <ServiceCoverImg
+            src={foto}
+            vertical={service.vertical || "alojamiento"}
+          />
           <div
             className="pointer-events-none absolute inset-0"
             style={{

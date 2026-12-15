@@ -7,6 +7,7 @@ import { runCancelHoldsHuerfanos } from "@/app/lib/cron/holds-huerfanos";
 import { runReembolsosPendientesCron } from "@/app/lib/cron/reembolsos-pendientes";
 import { runReferidosPremiosCron } from "@/app/lib/cron/referidos-premios";
 import { runReferidosCuposCaducidadCron } from "@/app/lib/cron/referidos-cupos-caducidad";
+import { pingRedisKeepalive } from "@/app/lib/rate-limit";
 
 async function runTask(name, fn) {
   try {
@@ -58,6 +59,18 @@ export async function runCronDiario() {
     runReferidosCuposCaducidadCron,
   );
 
+  // Keepalive Upstash: no forma parte del success de los jobs de negocio.
+  let keepalive = { ok: true, skipped: true };
+  try {
+    keepalive = await pingRedisKeepalive();
+  } catch (err) {
+    console.error(
+      "[cron/diario] keepalive unexpected:",
+      err?.message || err,
+    );
+    keepalive = { ok: false, error: err?.message || String(err) };
+  }
+
   const tasks = {
     actualizar_estados,
     calcular_respuesta,
@@ -77,6 +90,7 @@ export async function runCronDiario() {
     started_at: startedAt,
     finished_at: new Date().toISOString(),
     tasks,
+    keepalive,
     summary: buildCronSummary(tasks),
   };
 }
