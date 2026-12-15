@@ -1,10 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
+import { completarReservaYLiberarPago } from "@/app/lib/completar-reserva";
 import {
-  completarReservaYLiberarPago,
-  CRON_COMPLETE_AFTER_HOURS,
-  effectiveEndElapsedAfterHours,
   getBookingEffectiveEndDate,
-} from "@/app/lib/completar-reserva";
+  isPlazoIncidenciaPasado,
+} from "@/app/lib/plazo-reserva";
 import { capturarYTransferirPago } from "@/app/lib/capturar-y-transferir";
 import { sendPlatformEmail } from "@/app/lib/send-platform-email";
 
@@ -49,7 +48,8 @@ async function logServicioCompletado(clienteId, bookingId) {
  * Avanza estados de reservas:
  * 1) confirmada → en_curso al llegar fecha_inicio
  * 2) email «servicio_completado» cuando el fin efectivo ya pasó (sin completar aún)
- * 3) auto-completar + liberar pago a las 72h del fin (Vía 2, misma F2)
+ * 3) auto-completar + liberar pago al pasar getPlazoIncidenciaHasta
+ *    (48 h tras el fin del día de servicio; Vía 2, misma F2)
  * 4) reintentar capturas atascadas (completada sin pago_liberado_at)
  * 5) completada + problema → incidencia
  */
@@ -121,9 +121,9 @@ export async function runActualizarEstados() {
       }
     }
 
-    // Vía 2: 72h tras fin efectivo → completar + liberar (idempotente con Vía 1).
+    // Vía 2: mismo instante que el cierre de incidencias → completar + liberar.
     if (
-      effectiveEndElapsedAfterHours(booking, CRON_COMPLETE_AFTER_HOURS) &&
+      isPlazoIncidenciaPasado(booking) &&
       booking.confirmacion_cliente !== "problema"
     ) {
       const result = await completarReservaYLiberarPago(supabase, booking.id, {
