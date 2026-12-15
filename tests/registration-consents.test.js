@@ -10,10 +10,18 @@ import {
   buildConsentsFromUiCheckboxes,
   buildRegistrationConsentRows,
   buildSignupConsentMetadata,
+  messageForMissingRegistrationConsents,
   normalizeRegistrationConsents,
   validateRequiredRegistrationConsents,
 } from "@/app/lib/registration-consents";
 import { translations } from "@/app/lib/i18n";
+
+const ALL_UI = {
+  mayorEdad: true,
+  condiciones: true,
+  privacidad: true,
+  intermediacion: true,
+};
 
 const ALL_REQUIRED = {
   mayor_edad: true,
@@ -22,11 +30,10 @@ const ALL_REQUIRED = {
   intermediacion: true,
 };
 
-describe("buildConsentsFromUiCheckboxes (3 casillas → metadatos)", () => {
-  it("casilla (a) enciende los 4 flags internos de condiciones", () => {
+describe("buildConsentsFromUiCheckboxes (4 casillas → metadatos)", () => {
+  it("cada casilla de UI mapea a su flag (sin expandir)", () => {
     const consents = buildConsentsFromUiCheckboxes({
-      condicionesUso: true,
-      privacidad: true,
+      ...ALL_UI,
       marketingEmail: false,
     });
     expect(consents).toEqual({
@@ -39,29 +46,35 @@ describe("buildConsentsFromUiCheckboxes (3 casillas → metadatos)", () => {
     });
   });
 
-  it("sin casilla obligatoria (a) o (b) no valida", () => {
-    expect(
-      validateRequiredRegistrationConsents(
-        buildConsentsFromUiCheckboxes({
-          condicionesUso: false,
-          privacidad: true,
-        }),
-      ).ok,
-    ).toBe(false);
-    expect(
-      validateRequiredRegistrationConsents(
-        buildConsentsFromUiCheckboxes({
-          condicionesUso: true,
-          privacidad: false,
-        }),
-      ).ok,
-    ).toBe(false);
+  it("falta una casilla → no válido y dice cuál (es/en)", () => {
+    for (const [uiKey, missingKey] of [
+      ["mayorEdad", "mayor_edad"],
+      ["condiciones", "terminos_cancelaciones"],
+      ["privacidad", "privacidad"],
+      ["intermediacion", "intermediacion"],
+    ]) {
+      const ui = { ...ALL_UI, [uiKey]: false };
+      const consents = buildConsentsFromUiCheckboxes(ui);
+      const es = validateRequiredRegistrationConsents(consents, { lang: "es" });
+      expect(es.ok).toBe(false);
+      expect(es.missing).toEqual([missingKey]);
+      expect(es.error).toBe(
+        messageForMissingRegistrationConsents([missingKey], "es"),
+      );
+      expect(es.error.length).toBeGreaterThan(10);
+
+      const en = validateRequiredRegistrationConsents(consents, { lang: "en" });
+      expect(en.ok).toBe(false);
+      expect(en.missing).toEqual([missingKey]);
+      expect(en.error).toBe(
+        messageForMissingRegistrationConsents([missingKey], "en"),
+      );
+    }
   });
 
-  it("con (a)+(b) sí valida y metadatos incluyen 4 + privacidad + marketing", () => {
+  it("las 4 → válido; metadatos y marketing opcionales", () => {
     const consents = buildConsentsFromUiCheckboxes({
-      condicionesUso: true,
-      privacidad: true,
+      ...ALL_UI,
       marketingEmail: true,
     });
     expect(validateRequiredRegistrationConsents(consents).ok).toBe(true);
@@ -77,12 +90,11 @@ describe("buildConsentsFromUiCheckboxes (3 casillas → metadatos)", () => {
     expect(meta.consent_ip).toBe("203.0.113.10");
   });
 
-  it("filas user_consents: una por documento (sin publicidad si false)", () => {
+  it("user_consents genera las filas esperadas", () => {
     const rows = buildRegistrationConsentRows(
       "user-1",
       buildConsentsFromUiCheckboxes({
-        condicionesUso: true,
-        privacidad: true,
+        ...ALL_UI,
         marketingEmail: true,
       }),
       {
@@ -99,6 +111,21 @@ describe("buildConsentsFromUiCheckboxes (3 casillas → metadatos)", () => {
       "intermediacion",
       "marketing_email",
     ]);
+    expect(rows.every((r) => r.user_id === "user-1")).toBe(true);
+    expect(rows.every((r) => r.document_version === LEGAL_DOCS_VERSION)).toBe(
+      true,
+    );
+  });
+
+  it("compat: condicionesUso antigua sigue expandiendo a 3 flags", () => {
+    const consents = buildConsentsFromUiCheckboxes({
+      condicionesUso: true,
+      privacidad: true,
+    });
+    expect(consents.mayor_edad).toBe(true);
+    expect(consents.terminos_cancelaciones).toBe(true);
+    expect(consents.intermediacion).toBe(true);
+    expect(consents.privacidad).toBe(true);
   });
 });
 
@@ -114,11 +141,13 @@ describe("validateRequiredRegistrationConsents", () => {
       const result = validateRequiredRegistrationConsents(consents);
       expect(result.ok).toBe(false);
       expect(result.missing).toContain(key);
-      expect(result.error).toMatch(/condiciones de uso y privacidad/i);
+      expect(result.error).toBe(
+        messageForMissingRegistrationConsents([key], "es"),
+      );
     }
   });
 
-  it("falla con objeto vacío", () => {
+  it("falla con objeto vacío (mensaje de varias)", () => {
     const result = validateRequiredRegistrationConsents({});
     expect(result.ok).toBe(false);
     expect(result.missing).toEqual([
@@ -127,6 +156,7 @@ describe("validateRequiredRegistrationConsents", () => {
       "privacidad",
       "intermediacion",
     ]);
+    expect(result.error).toMatch(/casillas obligatorias/i);
   });
 
   it("pasa con las 4 obligatorias aunque las opcionales estén en false", () => {
@@ -172,7 +202,7 @@ describe("buildSignupConsentMetadata / rows", () => {
   });
 });
 
-describe("UI wiring 3 casillas", () => {
+describe("UI wiring 4 casillas", () => {
   it("registro usa RegistrationConsentsFields y no publicidad", () => {
     const src = readFileSync(
       join(process.cwd(), "app/[lang]/registro/page.js"),
@@ -182,30 +212,54 @@ describe("UI wiring 3 casillas", () => {
     expect(src).toMatch(/buildConsentsFromUiCheckboxes/);
     expect(src).toMatch(/autorizacionPublicidad:\s*false/);
     expect(src).not.toMatch(/setAutorizacionPublicidad/);
-    expect(src).not.toMatch(/consentMayorEdad/);
+    expect(src).toMatch(/mayorEdad/);
+    expect(src).toMatch(/intermediacion/);
+    expect(src).not.toMatch(/condicionesUso/);
     expect(src).not.toMatch(/consentAutorizacionPublicidad/);
   });
 
-  it("LegalConsentGate usa el mismo patrón de 3 casillas", () => {
+  it("LegalConsentGate usa las mismas 4 casillas separadas", () => {
     const src = readFileSync(
       join(process.cwd(), "app/components/LegalConsentGate.js"),
       "utf8",
     );
     expect(src).toMatch(/RegistrationConsentsFields/);
-    expect(src).toMatch(/mayor_edad/);
+    expect(src).toMatch(/mayorEdad/);
     expect(src).toMatch(/intermediacion/);
     expect(src).toMatch(/reaceptacion/);
+    expect(src).not.toMatch(/condicionesUso/);
   });
 
-  it("i18n ES/EN tienen textos de las 3 casillas", () => {
-    expect(translations.es.registro.consentCondicionesUsoA).toMatch(
-      /mayor de 18/,
+  it("i18n ES/EN tienen textos exactos de las 4 casillas + marketing", () => {
+    expect(translations.es.registro.consentMayorEdad).toBe(
+      "Declaro que soy mayor de 18 años.",
     );
-    expect(translations.es.registro.consentCondicionesUsoC).toMatch(
-      /intermediaria/,
+    expect(translations.es.registro.consentCondicionesA).toMatch(
+      /He leído y acepto/,
+    );
+    expect(translations.es.registro.consentCondicionesLinkTerminos).toBe(
+      "Condiciones generales de uso",
+    );
+    expect(translations.es.registro.consentCondicionesLinkCancelaciones).toBe(
+      "Política de cancelaciones, reembolsos e incidencias",
+    );
+    expect(translations.es.registro.consentPrivacidadA).toMatch(/He leído la/);
+    expect(translations.es.registro.consentIntermediacion).toMatch(
+      /plataforma intermediaria/,
     );
     expect(translations.es.registro.consentMarketingEmail).toMatch(/novedades/);
-    expect(translations.en.registro.consentCondicionesUsoA).toMatch(/18/);
+
+    expect(translations.en.registro.consentMayorEdad).toMatch(/18/);
+    expect(translations.en.registro.consentCondicionesA).toMatch(
+      /have read and accept/i,
+    );
+    expect(translations.en.registro.consentIntermediacion).toMatch(
+      /intermediary platform/i,
+    );
+
+    expect(translations.es.registro.consentCondicionesUsoA).toBeUndefined();
+    expect(translations.en.registro.consentCondicionesUsoA).toBeUndefined();
+
     expect(
       translations.es.providerDeclarations.consentAutorizacionPublicidad,
     ).toMatch(/fotos y textos/);

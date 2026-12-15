@@ -36,18 +36,21 @@ function shouldSkipPath(pathname) {
 /**
  * Modal bloqueante para usuarios logueados sin consentimiento vigente
  * (cuentas antiguas o tras cambio de versión de documentos).
- * Mismas 3 casillas que el registro; (a) expande a los 4 flags internos.
+ * Mismas 4 casillas obligatorias separadas que el registro (+ marketing opcional).
  */
 export default function LegalConsentGate() {
   const pathname = useCleanPathname();
   const { lang } = useLang();
   const t = useTranslation(lang).registro;
   const [open, setOpen] = useState(false);
-  const [condicionesUso, setCondicionesUso] = useState(false);
+  const [mayorEdad, setMayorEdad] = useState(false);
+  const [condiciones, setCondiciones] = useState(false);
   const [privacidad, setPrivacidad] = useState(false);
+  const [intermediacion, setIntermediacion] = useState(false);
   const [marketingEmail, setMarketingEmail] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [errorField, setErrorField] = useState("");
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
@@ -108,15 +111,21 @@ export default function LegalConsentGate() {
 
   async function handleAccept() {
     setError("");
+    setErrorField("");
     const consents = buildConsentsFromUiCheckboxes({
-      condicionesUso,
+      mayorEdad,
+      condiciones,
       privacidad,
+      intermediacion,
       marketingEmail,
       autorizacionPublicidad: false,
     });
-    const validation = validateRequiredRegistrationConsents(consents);
+    const validation = validateRequiredRegistrationConsents(consents, {
+      lang,
+    });
     if (!validation.ok) {
-      setError(t.errorTerminos);
+      setError(validation.error || t.errorTerminos);
+      setErrorField(validation.missing?.[0] || "terminos_cancelaciones");
       return;
     }
     setLoading(true);
@@ -140,8 +149,10 @@ export default function LegalConsentGate() {
         throw new Error(data.error || "No se pudo guardar");
       }
       setOpen(false);
-      setCondicionesUso(false);
+      setMayorEdad(false);
+      setCondiciones(false);
       setPrivacidad(false);
+      setIntermediacion(false);
       setMarketingEmail(false);
     } catch (err) {
       setError(err?.message || "Error al guardar el consentimiento");
@@ -151,6 +162,9 @@ export default function LegalConsentGate() {
   }
 
   if (checking || !open) return null;
+
+  const canContinue =
+    !loading && mayorEdad && condiciones && privacidad && intermediacion;
 
   return (
     <div
@@ -178,18 +192,26 @@ export default function LegalConsentGate() {
         <div className="mt-5">
           <RegistrationConsentsFields
             t={t}
-            condicionesUso={condicionesUso}
-            onCondicionesUso={setCondicionesUso}
+            mayorEdad={mayorEdad}
+            onMayorEdad={setMayorEdad}
+            condiciones={condiciones}
+            onCondiciones={setCondiciones}
             privacidad={privacidad}
             onPrivacidad={setPrivacidad}
+            intermediacion={intermediacion}
+            onIntermediacion={setIntermediacion}
             marketingEmail={marketingEmail}
             onMarketingEmail={setMarketingEmail}
+            errorField={errorField}
             idPrefix="reaceptacion"
           />
         </div>
 
         {error && (
-          <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
+          <p
+            id="registro-error"
+            className="mt-3 rounded-md bg-red-50 px-3 py-2 text-xs text-red-700"
+          >
             {error}
           </p>
         )}
@@ -197,7 +219,7 @@ export default function LegalConsentGate() {
         <button
           type="button"
           onClick={handleAccept}
-          disabled={loading || !condicionesUso || !privacidad}
+          disabled={!canContinue}
           className="mt-5 min-h-[44px] w-full rounded-lg text-sm font-semibold text-white disabled:opacity-50"
           style={{ backgroundColor: PRIMARY }}
         >

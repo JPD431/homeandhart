@@ -7,15 +7,19 @@ import { BRAND } from "@/app/components/brand";
 const PRIMARY = BRAND.primary;
 
 /**
- * Tres casillas unificadas (registro + reaceptación legal).
- * (a)+(b) obligatorias, (c) opcional. Sin marcar por defecto (estado del padre).
+ * Cuatro casillas obligatorias separadas + marketing opcional
+ * (registro + reaceptación legal). Sin marcar por defecto (estado del padre).
  *
  * @param {{
  *   t: Record<string, string>,
- *   condicionesUso: boolean,
- *   onCondicionesUso: (v: boolean) => void,
+ *   mayorEdad: boolean,
+ *   onMayorEdad: (v: boolean) => void,
+ *   condiciones: boolean,
+ *   onCondiciones: (v: boolean) => void,
  *   privacidad: boolean,
  *   onPrivacidad: (v: boolean) => void,
+ *   intermediacion: boolean,
+ *   onIntermediacion: (v: boolean) => void,
  *   marketingEmail: boolean,
  *   onMarketingEmail: (v: boolean) => void,
  *   errorField?: string,
@@ -24,10 +28,14 @@ const PRIMARY = BRAND.primary;
  */
 export default function RegistrationConsentsFields({
   t,
-  condicionesUso,
-  onCondicionesUso,
+  mayorEdad,
+  onMayorEdad,
+  condiciones,
+  onCondiciones,
   privacidad,
   onPrivacidad,
+  intermediacion,
+  onIntermediacion,
   marketingEmail,
   onMarketingEmail,
   errorField = "",
@@ -36,29 +44,41 @@ export default function RegistrationConsentsFields({
   return (
     <div className="flex flex-col gap-3">
       <ConsentCheckbox
-        id={`${idPrefix}-condiciones-uso`}
-        checked={condicionesUso}
-        onChange={onCondicionesUso}
+        id={`${idPrefix}-mayor-edad`}
+        checked={mayorEdad}
+        onChange={onMayorEdad}
         required
         errorField={errorField}
+        fieldKey="mayor_edad"
       >
-        {t.consentCondicionesUsoA}
+        {t.consentMayorEdad}
+      </ConsentCheckbox>
+
+      <ConsentCheckbox
+        id={`${idPrefix}-condiciones`}
+        checked={condiciones}
+        onChange={onCondiciones}
+        required
+        errorField={errorField}
+        fieldKey="terminos_cancelaciones"
+      >
+        {t.consentCondicionesA}
         <Link
           href={LEGAL_DOC_PATHS.terminos}
           target="_blank"
           style={{ color: PRIMARY, textDecoration: "underline" }}
         >
-          {t.consentCondicionesUsoLinkTerminos}
+          {t.consentCondicionesLinkTerminos}
         </Link>
-        {t.consentCondicionesUsoB}
+        {t.consentCondicionesB}
         <Link
           href={LEGAL_DOC_PATHS.cancelaciones}
           target="_blank"
           style={{ color: PRIMARY, textDecoration: "underline" }}
         >
-          {t.consentCondicionesUsoLinkCancelaciones}
+          {t.consentCondicionesLinkCancelaciones}
         </Link>
-        {t.consentCondicionesUsoC}
+        {t.consentCondicionesC}
       </ConsentCheckbox>
 
       <ConsentCheckbox
@@ -67,6 +87,7 @@ export default function RegistrationConsentsFields({
         onChange={onPrivacidad}
         required
         errorField={errorField}
+        fieldKey="privacidad"
       >
         {t.consentPrivacidadA}
         <Link
@@ -77,6 +98,17 @@ export default function RegistrationConsentsFields({
           {t.consentPrivacidadLink}
         </Link>
         {t.consentPrivacidadB}
+      </ConsentCheckbox>
+
+      <ConsentCheckbox
+        id={`${idPrefix}-intermediacion`}
+        checked={intermediacion}
+        onChange={onIntermediacion}
+        required
+        errorField={errorField}
+        fieldKey="intermediacion"
+      >
+        {t.consentIntermediacion}
       </ConsentCheckbox>
 
       <ConsentCheckbox
@@ -97,7 +129,11 @@ function ConsentCheckbox({
   children,
   required = false,
   errorField = "",
+  fieldKey = "",
 }) {
+  const showError =
+    required && fieldKey && errorField === fieldKey;
+
   return (
     <label
       htmlFor={id}
@@ -107,9 +143,7 @@ function ConsentCheckbox({
         type="checkbox"
         id={id}
         aria-required={required ? "true" : undefined}
-        aria-describedby={
-          required && errorField === "terminos" ? "registro-error" : undefined
-        }
+        aria-describedby={showError ? "registro-error" : undefined}
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
         className="mt-1 h-5 w-5 shrink-0 cursor-pointer"
