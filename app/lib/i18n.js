@@ -26,6 +26,8 @@ export const translations = {
       motivoLabel: "Motivo:",
       motivoAyuda: "Resume en pocas palabras qué ha pasado",
       motivoRequerido: "Indica el motivo de la incidencia.",
+      plazoIncidenciaExpirado:
+        "El plazo para abrir una incidencia terminó 48 horas después del fin del servicio. Escríbenos a info@homeandheart.es si necesitas ayuda.",
       eligeMotivo: "Elige un motivo…",
     },
     cookieBanner: {
@@ -204,7 +206,7 @@ export const translations = {
         "Niñeras: certificado de delitos de naturaleza sexual. Mascotas: identidad (DNI). Alojamiento: número de registro turístico (NRU). Todo revisado por nuestro equipo.",
       pagoTitulo: "Pago protegido",
       pagoDesc:
-        "El pago se retiene y no se libera hasta que el servicio se confirma; si hay un problema, se puede reembolsar.",
+        "El pago se retiene y se libera cuando confirmas el servicio o, como máximo, 48 horas después del fin; si hay un problema, se puede reembolsar.",
       garantiaTitulo: "Garantía Home&Heart",
       garantiaDesc:
         "Si tu proveedor cancela con menos de 24 horas, activamos la red de emergencia y te proponemos alternativas verificadas lo antes posible (nuestro objetivo: 30 minutos).",
@@ -229,7 +231,7 @@ export const translations = {
         "En lugar de resignarnos, en familia nos pusimos a trabajar. Durante casi dos años investigamos, estudiamos cada vertical a fondo, definimos qué era lo verdaderamente importante y reunimos toda la información necesaria para hacer las cosas bien. Sin atajos.\nDe ese esfuerzo nació Home&Heart: un ecosistema que reúne las tres cosas que más necesita cualquier familia —alojamiento, cuidado de niños y cuidado de mascotas— en un solo lugar. Puedes usarlo para una sola vertical, para dos o para las tres. Y en todas, con la misma tranquilidad.",
       s4titulo: 'Qué significa "verificado" para nosotros.',
       s4texto:
-        "No lo decimos por decir. Antes de publicar, nuestro equipo revisa la documentación de cada proveedor: identidad (DNI/NIE/pasaporte) y mayoría de edad en todos los casos; certificado de delitos de naturaleza sexual para niñeras; y el número de registro turístico (NRU) para alojamientos. Es una verificación documental —no una garantía de seguridad—: usa también tu propio criterio. A eso sumamos pagos protegidos —el importe queda retenido y no se libera hasta que el servicio se confirma— y la Garantía Home&Heart si tu proveedor cancela con poca antelación.",
+        "No lo decimos por decir. Antes de publicar, nuestro equipo revisa la documentación de cada proveedor: identidad (DNI/NIE/pasaporte) y mayoría de edad en todos los casos; certificado de delitos de naturaleza sexual para niñeras; y el número de registro turístico (NRU) para alojamientos. Es una verificación documental —no una garantía de seguridad—: usa también tu propio criterio. A eso sumamos pagos protegidos —el importe queda retenido y se libera cuando confirmas el servicio o, como máximo, 48 horas después del fin— y la Garantía Home&Heart si tu proveedor cancela con poca antelación.",
       s5titulo: "Esto también es para ti, si quieres cuidar.",
       s5texto:
         "Home&Heart no es solo para las familias que buscan: es también para las personas que quieren ofrecer sus servicios en un entorno serio, donde su trabajo se valora y donde los clientes confían porque saben que detrás hay verificación de verdad. Si tienes algo bueno que ofrecer —tu casa, tu experiencia con niños o tu cariño por los animales— aquí tienes un lugar hecho con cuidado para crecer.",
@@ -256,7 +258,8 @@ export const translations = {
         "Sin letras pequeñas. La política es visible antes de confirmar.",
       antesAhora: "CÓMO ERA ANTES · CÓMO ES AHORA",
       reservar: "Reservar y pagar",
-      pagoRetenido: "Pago retenido hasta que cada servicio se completa.",
+      pagoRetenido:
+        "Pago retenido hasta que confirmas el servicio o, como máximo, 48 horas después del fin.",
       antes1: "Un sitio para el alojamiento",
       ahora1: "Todo en H&H",
       antes2: "Otro sitio para la mascota",
@@ -1796,7 +1799,8 @@ export const translations = {
       sinGastosGestionLabel: "Sin gastos de gestión",
       gastosGestionIncluidos: (importe) =>
         `Gastos de gestión incluidos: ${Number(importe).toFixed(2).replace(".", ",")} €`,
-      pagoBloqueado: "🛡️ Pago retenido hasta que el servicio se completa. Reembolso total si algo falla.",
+      pagoBloqueado:
+        "🛡️ Pago retenido hasta que confirmas el servicio o, como máximo, 48 horas después del fin. Reembolso total si algo falla.",
       pagoAConfirmar48h:
         "Reserva a confirmar: el proveedor tiene 48 horas para aceptar. Hasta entonces el pago queda retenido y no se cobra nada. Si no responde a tiempo, la reserva caduca y se libera el pago.",
       volverASubir: "Volver a subir →",
@@ -1873,6 +1877,8 @@ export const translations = {
       motivoLabel: "Reason:",
       motivoAyuda: "Summarise in a few words what happened",
       motivoRequerido: "Please enter the reason for the incident.",
+      plazoIncidenciaExpirado:
+        "The deadline to open an incident ended 48 hours after the service finished. Write to us at info@homeandheart.es if you need help.",
       eligeMotivo: "Choose a reason…",
     },
     cookieBanner: {
@@ -2051,7 +2057,7 @@ export const translations = {
         "Childcare: sexual offences certificate. Pet care: identity (ID). Accommodation: tourist registration number (NRU). All reviewed by our team.",
       pagoTitulo: "Protected payment",
       pagoDesc:
-        "Payment is held and not released until the service is confirmed; if something goes wrong, you can get a refund.",
+        "Payment is held and released when you confirm the service or, at the latest, 48 hours after it ends; if something goes wrong, you can get a refund.",
       garantiaTitulo: "Home&Heart Guarantee",
       garantiaDesc:
         "If your provider cancels with less than 24 hours' notice, we activate the emergency network and propose verified alternatives as soon as possible (our goal: 30 minutes).",
@@ -2076,7 +2082,7 @@ export const translations = {
         "Instead of accepting it, we got to work as a family. For nearly two years we researched, studied each vertical in depth, defined what truly mattered, and gathered all the information needed to do things properly. No shortcuts.\nFrom that effort, Home&Heart was born: an ecosystem that brings together the three things every family needs most — accommodation, childcare, and pet care — in one place. You can use it for one vertical, for two, or for all three. And in all of them, with the same peace of mind.",
       s4titulo: 'What “verified” means to us.',
       s4texto:
-        "We don't say it lightly. Before publishing, our team reviews each provider's documents: identity (official ID) and confirmation they are 18+ in every case; a sexual offences certificate for childcare; and the tourist registration number (NRU) for accommodation. This is a documentary review by our team — not a guarantee of safety — so please use your own judgement too. On top of that we add protected payments — the amount is held and not released until the service is confirmed — and the Home&Heart Guarantee if your provider cancels at short notice.",
+        "We don't say it lightly. Before publishing, our team reviews each provider's documents: identity (official ID) and confirmation they are 18+ in every case; a sexual offences certificate for childcare; and the tourist registration number (NRU) for accommodation. This is a documentary review by our team — not a guarantee of safety — so please use your own judgement too. On top of that we add protected payments — the amount is held and released when you confirm the service or, at the latest, 48 hours after it ends — and the Home&Heart Guarantee if your provider cancels at short notice.",
       s5titulo: "This is for you too, if you want to provide care.",
       s5texto:
         "Home&Heart is not only for families who are searching: it's also for people who want to offer their services in a serious environment where their work is valued, and where clients trust because they know real verification sits behind it. If you have something good to offer — your home, your experience with children, or your love for animals — here you have a place built with care to grow.",
@@ -2101,7 +2107,8 @@ export const translations = {
       beneficio3desc: "No small print. Policy visible before confirming.",
       antesAhora: "BEFORE · NOW",
       reservar: "Book and pay",
-      pagoRetenido: "Payment held until each service is completed.",
+      pagoRetenido:
+        "Payment held until you confirm the service or, at the latest, 48 hours after it ends.",
       antes1: "One site for accommodation",
       ahora1: "All in H&H",
       antes2: "Another site for pets",
@@ -3640,7 +3647,8 @@ export const translations = {
       sinGastosGestionLabel: "No management fees",
       gastosGestionIncluidos: (importe) =>
         `Management fees included: ${Number(importe).toFixed(2)} €`,
-      pagoBloqueado: "🛡️ Payment held until the service is complete. Full refund if anything goes wrong.",
+      pagoBloqueado:
+        "🛡️ Payment held until you confirm the service or, at the latest, 48 hours after it ends. Full refund if anything goes wrong.",
       pagoAConfirmar48h:
         "Booking pending confirmation: the provider has 48 hours to accept. Until then the payment is held and nothing is charged. If they don’t respond in time, the booking expires and the hold is released.",
       volverASubir: "Re-upload →",

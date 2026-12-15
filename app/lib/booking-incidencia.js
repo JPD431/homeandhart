@@ -1,3 +1,5 @@
+import { isPlazoIncidenciaPasado } from "@/app/lib/plazo-reserva";
+
 /** Motivo libre de incidencia: obligatorio, máx. 120 caracteres. */
 export const MOTIVO_INCIDENCIA_MAX_LEN = 120;
 
@@ -7,6 +9,18 @@ export const ESTADOS_REPORTABLES_INCIDENCIA = new Set([
   "en_curso",
   "completada",
 ]);
+
+export const PLAZO_INCIDENCIA_MSG_ES =
+  "El plazo para abrir una incidencia terminó 48 horas después del fin del servicio. Escríbenos a info@homeandheart.es si necesitas ayuda.";
+
+export const PLAZO_INCIDENCIA_MSG_EN =
+  "The deadline to open an incident ended 48 hours after the service finished. Write to us at info@homeandheart.es if you need help.";
+
+export function messageForPlazoIncidenciaExpirado(lang = "es") {
+  return String(lang).toLowerCase().startsWith("en")
+    ? PLAZO_INCIDENCIA_MSG_EN
+    : PLAZO_INCIDENCIA_MSG_ES;
+}
 
 export function puedeReportarIncidencia(estado) {
   const key = estado === "cancelada_garantia" ? "cancelada" : estado;
@@ -57,6 +71,8 @@ export async function registrarIncidenciaReserva(supabaseAdmin, {
   reporterRol,
   motivo,
   comentario,
+  lang = "es",
+  nowMs,
 }) {
   if (!booking?.id || !service?.proveedor_id || !booking.cliente_id) {
     return { error: "Datos de reserva incompletos", status: 500 };
@@ -72,6 +88,14 @@ export async function registrarIncidenciaReserva(supabaseAdmin, {
   if (!puedeReportarIncidencia(booking.estado)) {
     return {
       error: "Solo se puede reportar una incidencia en reservas confirmadas, en curso o completadas.",
+      status: 400,
+    };
+  }
+
+  if (isPlazoIncidenciaPasado(booking, nowMs ?? Date.now())) {
+    return {
+      error: messageForPlazoIncidenciaExpirado(lang),
+      code: "plazo_incidencia_expirado",
       status: 400,
     };
   }

@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   MOTIVO_INCIDENCIA_MAX_LEN,
+  PLAZO_INCIDENCIA_MSG_EN,
+  PLAZO_INCIDENCIA_MSG_ES,
   normalizeMotivoIncidencia,
   registrarIncidenciaReserva,
 } from "@/app/lib/booking-incidencia";
 import { isMotivoGrave } from "@/app/lib/report-severity";
+import { getPlazoIncidenciaHasta } from "@/app/lib/plazo-reserva";
 
 describe("normalizeMotivoIncidencia", () => {
   it("rechaza vacío o no string", () => {
@@ -102,12 +105,15 @@ describe("registrarIncidenciaReserva con motivo libre", () => {
           id: "b1",
           cliente_id: "c1",
           estado: "completada",
+          fecha_inicio: "2026-01-10",
+          fecha_fin: "2026-01-10",
         },
         service: { proveedor_id: "p1" },
         reporterId: "c1",
         reporterRol: "cliente",
         motivo: "No avisó del retraso",
         comentario: "Llegó 40 minutos tarde sin avisar.",
+        nowMs: Date.parse("2026-01-12T12:00:00.000Z"),
       },
     );
 
@@ -115,6 +121,104 @@ describe("registrarIncidenciaReserva con motivo libre", () => {
     expect(result.motivoFinal).toBe("No avisó del retraso");
     expect(result.report_id).toBe("rep-1");
     expect(isMotivoGrave(result.motivoFinal)).toBe(false);
+  });
+
+  it("acepta incidencia dentro de plazo (cliente o proveedor)", async () => {
+    const from = vi.fn((table) => {
+      if (table === "reports") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: null }),
+              }),
+            }),
+          }),
+          insert: () => ({
+            select: () => ({
+              single: async () => ({ data: { id: "rep-2" }, error: null }),
+            }),
+          }),
+        };
+      }
+      if (table === "bookings") {
+        return {
+          update: () => ({
+            eq: async () => ({ error: null }),
+          }),
+        };
+      }
+      throw new Error(`tabla inesperada: ${table}`);
+    });
+
+    const booking = {
+      id: "b2",
+      cliente_id: "c1",
+      estado: "en_curso",
+      fecha_inicio: "2026-01-10",
+      fecha_fin: "2026-01-12",
+    };
+    const hasta = getPlazoIncidenciaHasta(booking);
+    const result = await registrarIncidenciaReserva(
+      { from },
+      {
+        booking,
+        service: { proveedor_id: "p1" },
+        reporterId: "p1",
+        reporterRol: "proveedor",
+        motivo: "Cliente no apareció",
+        comentario: "No llegó a la hora acordada.",
+        nowMs: hasta.getTime() - 1000,
+      },
+    );
+    expect(result.success).toBe(true);
+  });
+
+  it("rechaza incidencia fuera de plazo (es/en)", async () => {
+    const from = vi.fn();
+    const booking = {
+      id: "b3",
+      cliente_id: "c1",
+      estado: "completada",
+      fecha_inicio: "2026-01-10",
+      fecha_fin: "2026-01-10",
+    };
+    const hasta = getPlazoIncidenciaHasta(booking);
+
+    const es = await registrarIncidenciaReserva(
+      { from },
+      {
+        booking,
+        service: { proveedor_id: "p1" },
+        reporterId: "c1",
+        reporterRol: "cliente",
+        motivo: "Problema",
+        comentario: "Detalle",
+        lang: "es",
+        nowMs: hasta.getTime(),
+      },
+    );
+    expect(es.success).toBeUndefined();
+    expect(es.status).toBe(400);
+    expect(es.code).toBe("plazo_incidencia_expirado");
+    expect(es.error).toBe(PLAZO_INCIDENCIA_MSG_ES);
+    expect(from).not.toHaveBeenCalled();
+
+    const en = await registrarIncidenciaReserva(
+      { from },
+      {
+        booking,
+        service: { proveedor_id: "p1" },
+        reporterId: "c1",
+        reporterRol: "cliente",
+        motivo: "Issue",
+        comentario: "Details",
+        lang: "en",
+        nowMs: hasta.getTime() + 1,
+      },
+    );
+    expect(en.status).toBe(400);
+    expect(en.error).toBe(PLAZO_INCIDENCIA_MSG_EN);
   });
 
   it("falla si falta el motivo aunque haya descripción", async () => {

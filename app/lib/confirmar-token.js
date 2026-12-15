@@ -2,7 +2,8 @@ import { createHmac, timingSafeEqual } from "crypto";
 
 /**
  * Ventana del enlace de confirmación post-servicio.
- * El cron auto-completa a las 72h del fin; 96h da margen por retrasos
+ * El cron auto-libera 48 h tras el fin del día de servicio
+ * (getPlazoIncidenciaHasta); 96 h da margen por retrasos
  * de email / reloj sin dejar tokens eternos.
  */
 export const CONFIRM_TOKEN_MAX_AGE_MS = 96 * 60 * 60 * 1000;

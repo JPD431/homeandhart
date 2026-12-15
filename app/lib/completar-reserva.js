@@ -2,43 +2,18 @@ import { capturarYTransferirPago } from "@/app/lib/capturar-y-transferir";
 import { createNotification } from "@/app/lib/notifications";
 import { rewardReferidorPrimeraReserva } from "@/app/lib/referidos";
 
+/** Reexport del plazo único (definición en plazo-reserva.js; puro / sin server-only). */
+export {
+  PLAZO_UNICO_HORAS,
+  CRON_COMPLETE_AFTER_HOURS,
+  getBookingEffectiveEndDate,
+  getPlazoIncidenciaHasta,
+  isPlazoIncidenciaPasado,
+  effectiveEndElapsedAfterHours,
+} from "@/app/lib/plazo-reserva";
+
 /** Estados desde los que se puede completar. */
 export const COMPLETABLE_STATES = ["confirmada", "en_curso"];
-
-/** Horas tras el fin efectivo antes del auto-complete del cron (Vía 2). */
-export const CRON_COMPLETE_AFTER_HOURS = 72;
-
-/**
- * Fin efectivo del servicio: fecha_fin, o fecha_inicio si no hay fecha_fin (niñera).
- * @param {{ fecha_fin?: string | null, fecha_inicio?: string | null }} booking
- * @returns {string | null} YYYY-MM-DD
- */
-export function getBookingEffectiveEndDate(booking) {
-  const fin =
-    typeof booking?.fecha_fin === "string" && booking.fecha_fin.trim()
-      ? booking.fecha_fin.trim().slice(0, 10)
-      : null;
-  if (fin) return fin;
-  const inicio =
-    typeof booking?.fecha_inicio === "string" && booking.fecha_inicio.trim()
-      ? booking.fecha_inicio.trim().slice(0, 10)
-      : null;
-  return inicio || null;
-}
-
-/**
- * Instantánea UTC en la que el fin efectivo + `hours` ya ha pasado.
- * Usa medianoche UTC del día de fin + hours (coherente con el cron por fechas).
- * @param {number} [nowMs] — inyectable para tests
- */
-export function effectiveEndElapsedAfterHours(booking, hours, nowMs = Date.now()) {
-  const end = getBookingEffectiveEndDate(booking);
-  if (!end) return false;
-  const startMs = Date.parse(`${end}T00:00:00.000Z`);
-  if (!Number.isFinite(startMs)) return false;
-  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
-  return now >= startMs + hours * 60 * 60 * 1000;
-}
 
 /**
  * Completa una reserva y libera el pago UNA sola vez (F2: claim pago_liberado_at).
