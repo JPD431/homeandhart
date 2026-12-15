@@ -21,8 +21,9 @@ export const translations = {
       requerida: "Debes marcar la declaración obligatoria antes de enviar.",
       avisoMensajeLibre:
         "No incluyas datos de salud ni de otras personas salvo que sean imprescindibles para el servicio.",
-      reportarBtn: "Reportar",
+      reportarBtn: "Denunciar",
       reportarPrefijo: "¿Algo va mal?",
+      denunciarModalTitulo: "Denunciar",
       motivoLabel: "Motivo:",
       motivoAyuda: "Resume en pocas palabras qué ha pasado",
       motivoRequerido: "Indica el motivo de la incidencia.",
@@ -38,7 +39,7 @@ export const translations = {
         "La ubicación no puede superar 500 caracteres.",
       describeProblema: "Describe el problema",
       describeProblemaAntes: "Describe el problema antes de enviar.",
-      enviarReporte: "Enviar reporte",
+      enviarReporte: "Enviar denuncia",
       enviandoReporte: "Enviando…",
     },
     cookieBanner: {
@@ -1896,8 +1897,9 @@ export const translations = {
       requerida: "You must tick the required declaration before submitting.",
       avisoMensajeLibre:
         "Do not include health data or other people's personal data unless essential for the service.",
-      reportarBtn: "Report",
+      reportarBtn: "Report content",
       reportarPrefijo: "Something wrong?",
+      denunciarModalTitulo: "Report",
       motivoLabel: "Reason:",
       motivoAyuda: "Summarise in a few words what happened",
       motivoRequerido: "Please enter the reason for the incident.",
@@ -1913,7 +1915,7 @@ export const translations = {
         "The location cannot exceed 500 characters.",
       describeProblema: "Describe the problem",
       describeProblemaAntes: "Describe the problem before sending.",
-      enviarReporte: "Send report",
+      enviarReporte: "Submit report",
       enviandoReporte: "Sending…",
     },
     cookieBanner: {

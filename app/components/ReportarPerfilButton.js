@@ -19,7 +19,7 @@ export default function ReportarPerfilButton({
   const t = useTranslation(lang);
   const [open, setOpen] = useState(false);
   const buttonLabel =
-    label || t?.declaraciones?.reportarBtn || "Reportar";
+    label || t?.declaraciones?.reportarBtn || "Denunciar";
 
   return (
     <>

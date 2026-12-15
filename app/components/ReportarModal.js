@@ -211,7 +211,7 @@ export default function ReportarModal({
               id="reportar-title"
               className="text-lg font-semibold text-[#1a1a1a]"
             >
-              Reportar {reportedName}
+              {d?.denunciarModalTitulo || "Denunciar"} {reportedName}
             </h2>
 
             <div className="mt-4">
@@ -348,7 +348,7 @@ export default function ReportarModal({
               >
                 {submitting
                   ? d?.enviandoReporte || "Enviando…"
-                  : d?.enviarReporte || "Enviar reporte"}
+                  : d?.enviarReporte || "Enviar denuncia"}
               </button>
             </div>
           </form>

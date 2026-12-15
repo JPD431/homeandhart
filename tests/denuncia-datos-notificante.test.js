@@ -136,6 +136,27 @@ describe("i18n denuncia notificante", () => {
       "Declaro de buena fe que la información de esta notificación es exacta y completa.",
     );
   });
+
+  it("botón y modal usan Denunciar / Report content (no incidencias)", () => {
+    expect(translations.es.declaraciones.reportarBtn).toBe("Denunciar");
+    expect(translations.es.declaraciones.denunciarModalTitulo).toBe(
+      "Denunciar",
+    );
+    expect(translations.es.declaraciones.enviarReporte).toBe("Enviar denuncia");
+    expect(translations.es.declaraciones.reportarPrefijo).toBe(
+      "¿Algo va mal?",
+    );
+    expect(translations.en.declaraciones.reportarBtn).toBe("Report content");
+    expect(translations.en.declaraciones.denunciarModalTitulo).toBe("Report");
+    expect(translations.en.declaraciones.enviarReporte).toBe("Submit report");
+
+    const incidenciaForm = readFileSync(
+      join(ROOT, "app/components/ReportarIncidenciaForm.js"),
+      "utf8",
+    );
+    expect(incidenciaForm).toContain('buttonLabel = "Reportar incidencia"');
+    expect(incidenciaForm).toContain("Reportar incidencia");
+  });
 });
 
 describe("integración fuentes (API / modal / incidencias)", () => {
@@ -163,6 +184,8 @@ describe("integración fuentes (API / modal / incidencias)", () => {
     expect(modal).toContain("notificasComo");
     expect(modal).toContain("window.location.href");
     expect(modal).toContain("d?.reporte");
+    expect(modal).toContain("denunciarModalTitulo");
+    expect(modal).toContain('"Enviar denuncia"');
     expect(modal).toContain(
       "Declaro de buena fe que la información de esta notificación es exacta y completa.",
     );
