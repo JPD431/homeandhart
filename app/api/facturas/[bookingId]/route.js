@@ -26,6 +26,22 @@ function money(value) {
 }
 
 /**
+ * Formatea YYYY-MM-DD (o ISO con fecha al inicio) sin new Date() / timezone.
+ * es → dd/mm/aaaa; en → mm/dd/yyyy; sin idioma → dd/mm/aaaa.
+ * @param {unknown} value
+ * @param {'es'|'en'|null|undefined} [lang]
+ */
+function formatJustificanteDate(value, lang = null) {
+  if (value == null || value === "") return "";
+  const raw = String(value).trim();
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return raw;
+  const [, y, mo, d] = m;
+  if (lang === "en") return `${mo}/${d}/${y}`;
+  return `${d}/${mo}/${y}`;
+}
+
+/**
  * Justificante HTML de una reserva (no es factura fiscal).
  * Auth: sesión obligatoria.
  * Autorización: solo el CLIENTE de la reserva o un ADMIN verificado.
@@ -94,7 +110,14 @@ export async function GET(_request, { params }) {
     0,
     precioTotal - creditoAplicado - descuentoAlojamiento,
   );
-  const fecha = new Date(booking.created_at).toLocaleDateString("es-ES");
+  // El HTML del justificante no tiene selector de idioma hoy → dd/mm/aaaa.
+  const justificanteLang = null;
+  const fecha = formatJustificanteDate(booking.created_at, justificanteLang);
+  const fechaInicio = formatJustificanteDate(
+    booking.fecha_inicio,
+    justificanteLang,
+  );
+  const fechaFin = formatJustificanteDate(booking.fecha_fin, justificanteLang);
   const numeroJustificante = `HH-${bookingId.slice(0, 8).toUpperCase()}`;
 
   const conceptRows = [
@@ -169,7 +192,7 @@ export async function GET(_request, { params }) {
         <label>Servicio</label>
         <p>${booking.services?.titulo || "Servicio Home&Heart"}</p>
         <p style="color:#666; font-size:12px;">
-          ${booking.fecha_inicio || ""}${booking.fecha_fin ? " → " + booking.fecha_fin : ""}
+          ${fechaInicio}${fechaFin ? " → " + fechaFin : ""}
           ${booking.hora ? " · " + booking.hora : ""}
         </p>
         <p style="color:#666; font-size:12px;">Estado: ${booking.estado || "—"}</p>
