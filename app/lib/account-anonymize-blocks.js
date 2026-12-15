@@ -135,16 +135,89 @@ export async function loadAccountAnonymizeBlockFlags(admin, userId, email) {
  * @param {import("@supabase/supabase-js").SupabaseClient} admin
  * @param {string} userId
  * @param {string|null|undefined} [email]
+ * @param {{ ignoreCredito?: boolean }} [opts]
  * @returns {Promise<string|null>}
  */
-export async function resolveAccountAnonymizeBlockReason(admin, userId, email) {
+export async function resolveAccountAnonymizeBlockReason(
+  admin,
+  userId,
+  email,
+  opts = {},
+) {
   const flags = await loadAccountAnonymizeBlockFlags(admin, userId, email);
-  return getInactiveAnonymizeBlockReason({
-    isAdminOrInternal: flags.isAdminOrInternal,
-    deuda_pendiente: flags.deuda_pendiente,
-    saldo_pendiente_transferir: flags.saldo_pendiente_transferir,
-    credito_disponible: flags.credito_disponible,
-    hasPendingOrFailedRefund: flags.hasPendingOrFailedRefund,
-    hasOpenIncidencia: flags.hasOpenIncidencia,
-  });
+  return getInactiveAnonymizeBlockReason(
+    {
+      isAdminOrInternal: flags.isAdminOrInternal,
+      deuda_pendiente: flags.deuda_pendiente,
+      saldo_pendiente_transferir: flags.saldo_pendiente_transferir,
+      credito_disponible: flags.credito_disponible,
+      hasPendingOrFailedRefund: flags.hasPendingOrFailedRefund,
+      hasOpenIncidencia: flags.hasOpenIncidencia,
+    },
+    { ignoreCredito: opts.ignoreCredito === true },
+  );
+}
+
+/**
+ * Premios / crédito que el usuario perdería al borrar (aviso, no bloqueo duro).
+ * @param {import("@supabase/supabase-js").SupabaseClient} admin
+ * @param {string} userId
+ * @returns {Promise<{ credito: number, cupos: number, reservas_sin_comision: number }>}
+ */
+export async function loadAccountDeleteLossSummary(admin, userId) {
+  const empty = { credito: 0, cupos: 0, reservas_sin_comision: 0 };
+  if (!admin || !userId) return empty;
+
+  const { data: profile } = await admin
+    .from("profiles")
+    .select(
+      "credito_disponible, reservas_sin_comision_cliente, reservas_sin_comision_proveedor",
+    )
+    .eq("id", userId)
+    .maybeSingle();
+
+  const credito = Math.max(0, Number(profile?.credito_disponible) || 0);
+  const reservas_sin_comision = Math.max(
+    0,
+    (Number(profile?.reservas_sin_comision_cliente) || 0) +
+      (Number(profile?.reservas_sin_comision_proveedor) || 0),
+  );
+
+  const { count, error } = await admin
+    .from("referido_cupos")
+    .select("id", { count: "exact", head: true })
+    .eq("referidor_id", userId)
+    .eq("estado", "disponible");
+
+  if (error) {
+    console.error(
+      "[account-anonymize-blocks] cupos loss:",
+      error.message || error,
+    );
+  }
+
+  return {
+    credito,
+    cupos: Math.max(0, Number(count) || 0),
+    reservas_sin_comision,
+  };
+}
+
+/**
+ * @param {{ credito?: number, cupos?: number, reservas_sin_comision?: number } | null | undefined} loss
+ */
+export function accountDeleteHasLoss(loss) {
+  return (
+    Number(loss?.credito) > 0 ||
+    Number(loss?.cupos) > 0 ||
+    Number(loss?.reservas_sin_comision) > 0
+  );
+}
+
+/**
+ * @param {{ credito?: number, cupos?: number, reservas_sin_comision?: number } | null | undefined} loss
+ * @param {{ confirm_loss?: boolean } | null | undefined} body
+ */
+export function shouldRequireConfirmLoss(loss, body) {
+  return accountDeleteHasLoss(loss) && body?.confirm_loss !== true;
 }

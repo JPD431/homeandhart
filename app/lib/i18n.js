@@ -913,6 +913,12 @@ export const translations = {
       eliminarBloqueoIncidencia:
         "Tienes una incidencia abierta. Podrás eliminar tu cuenta cuando se resuelva.",
       eliminarContactarSoporte: "Contactar con soporte →",
+      eliminarPerdidaCredito: (importe) =>
+        `Si eliminas tu cuenta perderás tu crédito disponible (${importe} €) y tus premios, descuentos y reservas sin comisión sin usar. Si prefieres que antes te devolvamos el importe, escríbenos a info@homeandheart.es. ¿Quieres eliminar la cuenta igualmente?`,
+      eliminarPerdidaPremios:
+        "Si eliminas tu cuenta perderás tus premios, descuentos y reservas sin comisión sin usar. ¿Quieres eliminar la cuenta igualmente?",
+      eliminarCancelar: "Cancelar",
+      eliminarIgualmente: "Eliminar igualmente",
       eliminarErr: "Error al eliminar la cuenta",
       irPerfilBtn: "Ir a Perfil →",
       refErrCompleta: "Completa el nombre y el email del referente.",
@@ -2752,6 +2758,12 @@ export const translations = {
       eliminarBloqueoIncidencia:
         "You have an open incident. You can delete your account once it is resolved.",
       eliminarContactarSoporte: "Contact support →",
+      eliminarPerdidaCredito: (importe) =>
+        `If you delete your account you will lose your available credit (${importe} €) and your unused rewards, discounts and commission-free bookings. If you would prefer a refund of the amount first, write to us at info@homeandheart.es. Do you still want to delete the account?`,
+      eliminarPerdidaPremios:
+        "If you delete your account you will lose your unused rewards, discounts and commission-free bookings. Do you still want to delete the account?",
+      eliminarCancelar: "Cancel",
+      eliminarIgualmente: "Delete anyway",
       eliminarErr: "Error deleting account",
       irPerfilBtn: "Go to Profile →",
       refErrCompleta: "Please fill in the reference's name and email.",

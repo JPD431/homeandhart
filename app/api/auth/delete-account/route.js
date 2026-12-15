@@ -1,5 +1,12 @@
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import {
+  loadAccountDeleteLossSummary,
+  messageForAccountDeleteBlock,
+  resolveAccountAnonymizeBlockReason,
+  shouldRequireConfirmLoss,
+} from "@/app/lib/account-anonymize-blocks";
+import { countActiveBookingsBlockingDelete } from "@/app/lib/delete-account-active-bookings";
 import { executeAccountAnonymizationAndBan } from "@/app/lib/delete-account-execute";
 
 function getAdmin() {
@@ -18,9 +25,10 @@ function getAdmin() {
 
 /**
  * Borrado RGPD de la cuenta del usuario autenticado.
- * Orden: verificar bloqueo → storage → anonimizar BD (RPC) → ban + scrub auth
+ * Orden: verificar bloqueo → aviso de pérdida (crédito/premios) → storage →
+ * anonimizar BD (RPC) → ban + scrub auth
  * (SIN deleteUser: profiles_id_fkey es ON DELETE CASCADE y destruiría el historial).
- * Body: { confirm: true }
+ * Body: { confirm: true, confirm_loss?: true }
  */
 export async function POST(request) {
   try {
@@ -60,6 +68,98 @@ export async function POST(request) {
       );
     }
 
+    let blockReason = null;
+    try {
+      blockReason = await resolveAccountAnonymizeBlockReason(
+        supabaseAdmin,
+        user.id,
+        user.email || null,
+        { ignoreCredito: true },
+      );
+    } catch (err) {
+      console.error(
+        "[delete-account] block flags:",
+        err?.message || err,
+      );
+      return Response.json(
+        {
+          error: "No se pudo verificar si la cuenta puede eliminarse.",
+          code: "account_block_check_failed",
+        },
+        { status: 500 },
+      );
+    }
+
+    if (blockReason) {
+      return Response.json(
+        {
+          code: "account_blocked",
+          reason: blockReason,
+          error: messageForAccountDeleteBlock(blockReason, "es"),
+        },
+        { status: 409 },
+      );
+    }
+
+    let activeCount = 0;
+    try {
+      activeCount = await countActiveBookingsBlockingDelete(
+        supabaseAdmin,
+        user.id,
+      );
+    } catch (err) {
+      console.error(
+        "[delete-account] active bookings:",
+        err?.message || err,
+      );
+      return Response.json(
+        {
+          error: "No se pudo verificar reservas activas.",
+          code: "active_bookings_check_failed",
+        },
+        { status: 500 },
+      );
+    }
+
+    if (activeCount > 0) {
+      return Response.json(
+        {
+          error:
+            "Tienes reservas activas. Complétalas o cancélalas antes de eliminar tu cuenta.",
+          code: "active_bookings",
+        },
+        { status: 409 },
+      );
+    }
+
+    let loss = { credito: 0, cupos: 0, reservas_sin_comision: 0 };
+    try {
+      loss = await loadAccountDeleteLossSummary(supabaseAdmin, user.id);
+    } catch (err) {
+      console.error("[delete-account] loss summary:", err?.message || err);
+      return Response.json(
+        {
+          error: "No se pudo verificar el crédito y premios de la cuenta.",
+          code: "loss_check_failed",
+        },
+        { status: 500 },
+      );
+    }
+
+    if (shouldRequireConfirmLoss(loss, body)) {
+      return Response.json(
+        {
+          code: "confirm_loss_required",
+          loss: {
+            credito: loss.credito,
+            cupos: loss.cupos,
+            reservas_sin_comision: loss.reservas_sin_comision,
+          },
+        },
+        { status: 409 },
+      );
+    }
+
     const {
       data: { session },
     } = await supabase.auth.getSession();
@@ -70,6 +170,7 @@ export async function POST(request) {
       {
         accessToken: session?.access_token || null,
         email: user.email || null,
+        ignoreCredito: true,
       },
     );
 
