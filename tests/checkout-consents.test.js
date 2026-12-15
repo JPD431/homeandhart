@@ -7,6 +7,7 @@ import {
   needsWithdrawalConsent,
   resolveCheckoutWithdrawalRequired,
   servicesNeedWithdrawalConsent,
+  servicesNeedMascotasDeclarations,
   validateCheckoutConsents,
 } from "@/app/lib/checkout-consents";
 
@@ -232,6 +233,54 @@ describe("validateCheckoutConsents", () => {
       ).ok,
     ).toBe(true);
   });
+
+  it("exige casillas de mascotas solo cuando aplica", () => {
+    const base = {
+      revision_precio_pago: true,
+      intermediacion_inmediata: true,
+    };
+    expect(validateCheckoutConsents(base).ok).toBe(true);
+    expect(
+      validateCheckoutConsents(base, { requireMascotas: true }).missing,
+    ).toEqual(["mascota_microchip_vacunas", "mascota_no_peligroso"]);
+    expect(
+      validateCheckoutConsents(
+        {
+          ...base,
+          mascota_microchip_vacunas: true,
+          mascota_no_peligroso: false,
+        },
+        { requireMascotas: true },
+      ).missing,
+    ).toEqual(["mascota_no_peligroso"]);
+    expect(
+      validateCheckoutConsents(
+        {
+          ...base,
+          mascota_microchip_vacunas: true,
+          mascota_no_peligroso: true,
+        },
+        { requireMascotas: true },
+      ).ok,
+    ).toBe(true);
+  });
+});
+
+describe("servicesNeedMascotasDeclarations", () => {
+  it("true solo si hay vertical mascotas", () => {
+    expect(
+      servicesNeedMascotasDeclarations([
+        { vertical: "alojamiento" },
+        { vertical: "ninos" },
+      ]),
+    ).toBe(false);
+    expect(
+      servicesNeedMascotasDeclarations([
+        { vertical: "alojamiento" },
+        { vertical: "mascotas" },
+      ]),
+    ).toBe(true);
+  });
 });
 
 describe("buildCheckoutConsentRows", () => {
@@ -301,5 +350,33 @@ describe("checkoutConsentsReady / payload", () => {
     expect(checkoutConsentsReady(state, false)).toBe(true);
     expect(checkoutConsentsReady(state, true)).toBe(false);
     expect(checkoutConsentsPayload(state).revision_precio_pago).toBe(true);
+  });
+
+  it("ready exige casillas de mascotas cuando apply", () => {
+    const state = {
+      revisionPrecioPago: true,
+      intermediacionInmediata: true,
+      mascotaMicrochipVacunas: false,
+      mascotaNoPeligroso: false,
+    };
+    expect(
+      checkoutConsentsReady(state, {
+        requireWithdrawal: false,
+        requireMascotas: true,
+      }),
+    ).toBe(false);
+    expect(
+      checkoutConsentsReady(
+        {
+          ...state,
+          mascotaMicrochipVacunas: true,
+          mascotaNoPeligroso: true,
+        },
+        { requireMascotas: true },
+      ),
+    ).toBe(true);
+    expect(checkoutConsentsPayload(state).mascota_microchip_vacunas).toBe(
+      false,
+    );
   });
 });

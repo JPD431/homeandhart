@@ -12,6 +12,7 @@ import { recordCheckoutConsentsForBookings } from "@/app/lib/checkout-consents";
  *   checkoutConsentPersist: {
  *     consents?: object,
  *     requireWithdrawal?: boolean,
+ *     requireMascotas?: boolean,
  *     ipAddress?: string|null,
  *   }|null,
  *   insertedBookings: Array<{ id: string }>,
@@ -53,6 +54,7 @@ export async function persistCheckoutConsentsOrAbort(admin, args, hooks) {
         userId,
         consents: checkoutConsentPersist.consents,
         requireWithdrawal: checkoutConsentPersist.requireWithdrawal === true,
+        requireMascotas: checkoutConsentPersist.requireMascotas === true,
         bookingIds: (insertedBookings || []).map((b) => b.id),
         ipAddress: checkoutConsentPersist.ipAddress ?? null,
       });

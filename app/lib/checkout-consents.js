@@ -6,6 +6,8 @@ export const CHECKOUT_CONSENT_TYPES = {
   revisionPrecioPago: "revision_precio_pago",
   intermediacionInmediata: "intermediacion_inmediata",
   desistimientoInicioAnticipado: "desistimiento_inicio_anticipado",
+  mascotaMicrochipVacunas: "mascota_microchip_vacunas",
+  mascotaNoPeligroso: "mascota_no_peligroso",
 };
 
 /** Estado UI inicial / reset de casillas de checkout. */
@@ -13,6 +15,8 @@ export const EMPTY_CHECKOUT_CONSENTS = Object.freeze({
   revisionPrecioPago: false,
   intermediacionInmediata: false,
   desistimientoInicioAnticipado: false,
+  mascotaMicrochipVacunas: false,
+  mascotaNoPeligroso: false,
 });
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -63,12 +67,21 @@ export function bundleNeedsWithdrawalConsent(services = [], now = new Date()) {
 }
 
 /**
+ * ¿El carrito incluye al menos un servicio de mascotas?
+ * @param {Array<{ vertical?: string | null }>} rows
+ */
+export function servicesNeedMascotasDeclarations(rows = []) {
+  return rows.some((row) => row?.vertical === "mascotas");
+}
+
+/**
  * @param {Record<string, unknown>} body
- * @param {{ requireWithdrawal?: boolean }} [opts]
+ * @param {{ requireWithdrawal?: boolean, requireMascotas?: boolean }} [opts]
  * @returns {{ ok: true, consents: object } | { ok: false, error: string, missing: string[] }}
  */
 export function validateCheckoutConsents(body = {}, opts = {}) {
   const requireWithdrawal = opts.requireWithdrawal === true;
+  const requireMascotas = opts.requireMascotas === true;
   const missing = [];
 
   if (!isTruthyConsent(body.revision_precio_pago)) {
@@ -79,6 +92,12 @@ export function validateCheckoutConsents(body = {}, opts = {}) {
   }
   if (requireWithdrawal && !isTruthyConsent(body.desistimiento_inicio_anticipado)) {
     missing.push("desistimiento_inicio_anticipado");
+  }
+  if (requireMascotas && !isTruthyConsent(body.mascota_microchip_vacunas)) {
+    missing.push("mascota_microchip_vacunas");
+  }
+  if (requireMascotas && !isTruthyConsent(body.mascota_no_peligroso)) {
+    missing.push("mascota_no_peligroso");
   }
 
   if (missing.length > 0) {
@@ -98,6 +117,12 @@ export function validateCheckoutConsents(body = {}, opts = {}) {
       desistimiento_inicio_anticipado: requireWithdrawal
         ? true
         : isTruthyConsent(body.desistimiento_inicio_anticipado),
+      mascota_microchip_vacunas: requireMascotas
+        ? true
+        : isTruthyConsent(body.mascota_microchip_vacunas),
+      mascota_no_peligroso: requireMascotas
+        ? true
+        : isTruthyConsent(body.mascota_no_peligroso),
     },
   };
 }
@@ -108,9 +133,12 @@ export function validateCheckoutConsents(body = {}, opts = {}) {
  *   revision_precio_pago: boolean,
  *   intermediacion_inmediata: boolean,
  *   desistimiento_inicio_anticipado: boolean,
+ *   mascota_microchip_vacunas?: boolean,
+ *   mascota_no_peligroso?: boolean,
  * }} consents
  * @param {{
  *   requireWithdrawal?: boolean,
+ *   requireMascotas?: boolean,
  *   ipAddress?: string | null,
  *   acceptedAt?: string,
  *   source?: string,
@@ -127,6 +155,7 @@ export function buildCheckoutConsentRows(userId, consents, opts = {}) {
       : null;
   const version = LEGAL_DOCS_VERSION;
   const requireWithdrawal = opts.requireWithdrawal === true;
+  const requireMascotas = opts.requireMascotas === true;
 
   const bookingIds = Array.isArray(opts.bookingIds)
     ? opts.bookingIds.filter((id) => typeof id === "string" && id.length > 0)
@@ -163,6 +192,16 @@ export function buildCheckoutConsentRows(userId, consents, opts = {}) {
       consents.desistimiento_inicio_anticipado === true,
     );
   }
+  if (requireMascotas) {
+    push(
+      CHECKOUT_CONSENT_TYPES.mascotaMicrochipVacunas,
+      consents.mascota_microchip_vacunas === true,
+    );
+    push(
+      CHECKOUT_CONSENT_TYPES.mascotaNoPeligroso,
+      consents.mascota_no_peligroso === true,
+    );
+  }
 
   /** @type {Array<Record<string, unknown>>} */
   const rows = [];
@@ -181,12 +220,38 @@ export function buildCheckoutConsentRows(userId, consents, opts = {}) {
 
 /**
  * ¿Todas las casillas visibles están marcadas?
+ * @param {Record<string, boolean>} state
+ * @param {boolean|{ requireWithdrawal?: boolean, requireMascotas?: boolean }} requireWithdrawalOrOpts
+ * @param {boolean} [maybeMascotas]
  */
-export function checkoutConsentsReady(state, requireWithdrawal) {
+export function checkoutConsentsReady(
+  state,
+  requireWithdrawalOrOpts,
+  maybeMascotas,
+) {
+  let requireWithdrawal = false;
+  let requireMascotas = false;
+  if (
+    typeof requireWithdrawalOrOpts === "object" &&
+    requireWithdrawalOrOpts !== null
+  ) {
+    requireWithdrawal = requireWithdrawalOrOpts.requireWithdrawal === true;
+    requireMascotas = requireWithdrawalOrOpts.requireMascotas === true;
+  } else {
+    requireWithdrawal = requireWithdrawalOrOpts === true;
+    requireMascotas = maybeMascotas === true;
+  }
+
   if (!state?.revisionPrecioPago || !state?.intermediacionInmediata) {
     return false;
   }
   if (requireWithdrawal && !state?.desistimientoInicioAnticipado) {
+    return false;
+  }
+  if (
+    requireMascotas &&
+    (!state?.mascotaMicrochipVacunas || !state?.mascotaNoPeligroso)
+  ) {
     return false;
   }
   return true;
@@ -198,6 +263,8 @@ export function checkoutConsentsReady(state, requireWithdrawal) {
  *   revisionPrecioPago?: boolean,
  *   intermediacionInmediata?: boolean,
  *   desistimientoInicioAnticipado?: boolean,
+ *   mascotaMicrochipVacunas?: boolean,
+ *   mascotaNoPeligroso?: boolean,
  * }} state
  */
 export function checkoutConsentsPayload(state = {}) {
@@ -206,6 +273,8 @@ export function checkoutConsentsPayload(state = {}) {
     intermediacion_inmediata: state.intermediacionInmediata === true,
     desistimiento_inicio_anticipado:
       state.desistimientoInicioAnticipado === true,
+    mascota_microchip_vacunas: state.mascotaMicrochipVacunas === true,
+    mascota_no_peligroso: state.mascotaNoPeligroso === true,
   };
 }
 
@@ -312,6 +381,7 @@ export async function resolveCheckoutWithdrawalRequired(admin, contexts = []) {
   return {
     ok: true,
     requireWithdrawal: servicesNeedWithdrawalConsent(rows),
+    requireMascotas: servicesNeedMascotasDeclarations(rows),
     rows,
   };
 }
@@ -341,6 +411,7 @@ export async function validateCheckoutConsentsRequest(admin, args) {
 
   const validated = validateCheckoutConsents(consentBody, {
     requireWithdrawal: resolved.requireWithdrawal,
+    requireMascotas: resolved.requireMascotas,
   });
   if (!validated.ok) {
     return {
@@ -355,6 +426,7 @@ export async function validateCheckoutConsentsRequest(admin, args) {
   return {
     ok: true,
     requireWithdrawal: resolved.requireWithdrawal,
+    requireMascotas: resolved.requireMascotas,
     consents: validated.consents,
   };
 }
@@ -368,8 +440,11 @@ export async function validateCheckoutConsentsRequest(admin, args) {
  *     revision_precio_pago: boolean,
  *     intermediacion_inmediata: boolean,
  *     desistimiento_inicio_anticipado: boolean,
+ *     mascota_microchip_vacunas?: boolean,
+ *     mascota_no_peligroso?: boolean,
  *   },
  *   requireWithdrawal?: boolean,
+ *   requireMascotas?: boolean,
  *   bookingIds: string[],
  *   ipAddress?: string | null,
  * }} args
@@ -384,6 +459,7 @@ export async function recordCheckoutConsentsForBookings(admin, args) {
 
   const rows = buildCheckoutConsentRows(args.userId, args.consents, {
     requireWithdrawal: args.requireWithdrawal === true,
+    requireMascotas: args.requireMascotas === true,
     ipAddress: args.ipAddress ?? null,
     source: "api",
     bookingIds,
@@ -420,6 +496,7 @@ export async function validateAndRecordCheckoutConsents(admin, args) {
     return {
       ok: true,
       requireWithdrawal: validated.requireWithdrawal,
+      requireMascotas: validated.requireMascotas,
       consents: validated.consents,
     };
   }
@@ -428,6 +505,7 @@ export async function validateAndRecordCheckoutConsents(admin, args) {
     userId: args.userId,
     consents: validated.consents,
     requireWithdrawal: validated.requireWithdrawal,
+    requireMascotas: validated.requireMascotas,
     bookingIds,
     ipAddress: args.ipAddress ?? null,
   });
@@ -443,6 +521,7 @@ export async function validateAndRecordCheckoutConsents(admin, args) {
   return {
     ok: true,
     requireWithdrawal: validated.requireWithdrawal,
+    requireMascotas: validated.requireMascotas,
     consents: validated.consents,
   };
 }

@@ -1724,6 +1724,10 @@ export const translations = {
         "Solicito que Home & Heart preste de inmediato su servicio de intermediación y entiendo que, una vez confirmada la reserva, no podré desistir respecto de la comisión de servicio, sin perjuicio de la Política de cancelaciones.",
       casillaDesistimientoInicioAnticipado:
         "Solicito que el servicio comience antes de que termine el plazo de desistimiento de 14 días. Entiendo que, si desisto, deberé pagar la parte ya prestada y que perderé el derecho de desistimiento cuando el servicio se haya prestado por completo.",
+      casillaMascotaMicrochipVacunas:
+        "Declaro que mi mascota está identificada con microchip y registrada, y que tiene al día las vacunas obligatorias, cuando la normativa lo exija para su especie.",
+      casillaMascotaNoPeligroso:
+        "Declaro que mi mascota no es un perro potencialmente peligroso. Si lo es, escríbenos a info@homeandheart.es antes de reservar.",
       pagarYReservar: "Pagar y reservar",
       marcaCasillasObligatorias: "Marca las casillas obligatorias",
       faltanDatos: "Faltan datos",
@@ -1750,7 +1754,7 @@ export const translations = {
       avisoMensajeMultiProveedor:
         "Este mensaje lo verán todos los proveedores de tu reserva",
       avisoMicrochipMascotas:
-        "Recuerda que perros, gatos y hurones deben estar identificados con microchip y registrados, según la normativa. Si tu perro es de una raza considerada potencialmente peligrosa, debes cumplir también la normativa aplicable (licencia, registro y seguro). Estas obligaciones son del propietario del animal.",
+        "Recuerda que perros, gatos y hurones deben estar identificados con microchip y registrados, según la normativa. Si tu perro es de una raza considerada potencialmente peligrosa, no puedes reservar aquí: escríbenos a info@homeandheart.es. Las casillas de declaración están en el paso de confirmación.",
       reservarBajoGrupo: (nombre) => `Reservar bajo el grupo familiar ${nombre}`,
       ofertaActiva: (precio, sufijo) => `Oferta activa: ${precio}€${sufijo}`,
       siCancelarasAhora: (pct, importe, opts = {}) => {
@@ -3627,6 +3631,10 @@ export const translations = {
         "I request that Home & Heart provide its intermediation service immediately and I understand that, once the booking is confirmed, I will not be able to withdraw with respect to the service fee, without prejudice to the Cancellation Policy.",
       casillaDesistimientoInicioAnticipado:
         "I request that the service begin before the 14-day withdrawal period ends. I understand that, if I withdraw, I must pay for the part already provided and that I will lose the right of withdrawal once the service has been fully provided.",
+      casillaMascotaMicrochipVacunas:
+        "I declare that my pet is identified with a microchip and registered, and that it is up to date with the mandatory vaccines, when the rules require it for its species.",
+      casillaMascotaNoPeligroso:
+        "I declare that my pet is not a potentially dangerous dog. If it is, write to us at info@homeandheart.es before booking.",
       pagarYReservar: "Pay and book",
       marcaCasillasObligatorias: "Tick the required boxes",
       faltanDatos: "Incomplete",
@@ -3653,7 +3661,7 @@ export const translations = {
       avisoMensajeMultiProveedor:
         "This message will be seen by all providers in your booking",
       avisoMicrochipMascotas:
-        "Remember that dogs, cats and ferrets must be identified with a microchip and registered, as required by law. If your dog is of a breed considered potentially dangerous, you must also meet the applicable rules (licence, registration and insurance). These obligations fall on the animal's owner.",
+        "Remember that dogs, cats and ferrets must be identified with a microchip and registered, as required by law. If your dog is of a breed considered potentially dangerous, you cannot book here: write to us at info@homeandheart.es. The declaration checkboxes are in the confirmation step.",
       reservarBajoGrupo: (nombre) => `Book under the family group ${nombre}`,
       ofertaActiva: (precio, sufijo) => `Active offer: ${precio}€${sufijo}`,
       siCancelarasAhora: (pct, importe, opts = {}) => {

@@ -1556,7 +1556,7 @@ function buildCheckoutContextsFromCompleteBody(body = {}) {
  * Valida casillas antes de cobrar. No inserta (eso va tras crear bookings).
  * @returns {Promise<
  *   | { ok: false, response: Response }
- *   | { ok: true, consents: object, requireWithdrawal: boolean, ipAddress: string | null }
+ *   | { ok: true, consents: object, requireWithdrawal: boolean, requireMascotas: boolean, ipAddress: string | null }
  * >}
  */
 async function assertCheckoutConsentsForComplete(body, request) {
@@ -1582,6 +1582,7 @@ async function assertCheckoutConsentsForComplete(body, request) {
     ok: true,
     consents: result.consents,
     requireWithdrawal: result.requireWithdrawal,
+    requireMascotas: result.requireMascotas === true,
     ipAddress: getClientIp(request),
   };
 }
@@ -1607,6 +1608,7 @@ async function completePerServicePayments(userId, body, request) {
   const checkoutConsentPersist = {
     consents: consentCheck.consents,
     requireWithdrawal: consentCheck.requireWithdrawal,
+    requireMascotas: consentCheck.requireMascotas,
     ipAddress: consentCheck.ipAddress,
   };
 
@@ -2207,6 +2209,7 @@ export async function POST(request) {
     const checkoutConsentPersist = {
       consents: consentCheck.consents,
       requireWithdrawal: consentCheck.requireWithdrawal,
+      requireMascotas: consentCheck.requireMascotas,
       ipAddress: consentCheck.ipAddress,
     };
 

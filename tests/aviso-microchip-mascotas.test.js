@@ -14,18 +14,16 @@ describe("aviso microchip mascotas en reservar", () => {
     const en = translations.en.reservar.avisoMicrochipMascotas;
     expect(es).toMatch(/microchip/i);
     expect(es).toMatch(/potencialmente peligrosa/i);
-    expect(es).toMatch(/propietario del animal/i);
+    expect(es).toMatch(/info@homeandheart\.es/i);
     expect(en).toMatch(/microchip/i);
     expect(en).toMatch(/potentially dangerous/i);
-    expect(en).toMatch(/animal's owner/i);
+    expect(en).toMatch(/info@homeandheart\.es/i);
   });
 
-  it("solo se muestra para vertical mascotas, sin casilla", () => {
+  it("aviso informativo sin casilla; casillas van en el paso de confirmación", () => {
     const src = readFileSync(RESERVAR_PAGE, "utf8");
     expect(src).toMatch(/avisoMicrochipMascotas/);
-    expect(src).toMatch(
-      /selectedServices\.some\(\(s\) => s\?\.vertical === "mascotas"\)/,
-    );
+    expect(src).toMatch(/cartHasMascotas/);
     expect(src).toMatch(/data-testid="aviso-microchip-mascotas"/);
     const block = src.slice(
       src.indexOf('data-testid="aviso-microchip-mascotas"'),
@@ -33,5 +31,7 @@ describe("aviso microchip mascotas en reservar", () => {
     );
     expect(block).not.toMatch(/type=["']checkbox["']/);
     expect(block).not.toMatch(/<input\b/);
+    expect(src).toMatch(/data-testid="casilla-mascota-microchip-vacunas"/);
+    expect(src).toMatch(/data-testid="casilla-mascota-no-peligroso"/);
   });
 });
