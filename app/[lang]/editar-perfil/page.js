@@ -1287,6 +1287,7 @@ function EditarPerfilContent() {
   const [submitting, setSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [deleteAccountBlockReason, setDeleteAccountBlockReason] = useState("");
   const [referencias, setReferencias] = useState([]);
   const [refNombre, setRefNombre] = useState("");
   const [refEmail, setRefEmail] = useState("");
@@ -2919,6 +2920,9 @@ function EditarPerfilContent() {
 
     if (!confirmacion) return;
 
+    setErrorMessage("");
+    setDeleteAccountBlockReason("");
+
     try {
       const res = await fetch("/api/auth/delete-account", {
         method: "POST",
@@ -2942,8 +2946,19 @@ function EditarPerfilContent() {
         return;
       }
 
+      if (res.status === 409 && data.code === "account_blocked") {
+        setErrorMessage(
+          data.error ||
+            t.editarPerfil.eliminarErr ||
+            "No se puede eliminar la cuenta en este momento.",
+        );
+        setDeleteAccountBlockReason(data.reason || "");
+        return;
+      }
+
       if (res.status === 409 || data.code === "active_bookings") {
-        alert(data.error || t.editarPerfil.eliminarActivasMsg);
+        setErrorMessage(data.error || t.editarPerfil.eliminarActivasMsg);
+        setDeleteAccountBlockReason("");
         return;
       }
 
@@ -2962,9 +2977,13 @@ function EditarPerfilContent() {
         return;
       }
 
-      alert(t.editarPerfil.eliminarErr + ": " + (data.error || "Inténtalo de nuevo"));
+      setErrorMessage(
+        t.editarPerfil.eliminarErr +
+          ": " +
+          (data.error || "Inténtalo de nuevo"),
+      );
     } catch {
-      alert(t.editarPerfil.eliminarErr);
+      setErrorMessage(t.editarPerfil.eliminarErr);
     }
   };
 
@@ -3486,6 +3505,19 @@ function EditarPerfilContent() {
       {errorMessage && (
         <div className="mx-6 mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
           {errorMessage}
+          {(deleteAccountBlockReason === "deuda_pendiente" ||
+            deleteAccountBlockReason === "credito_disponible") && (
+            <p className="mt-2">
+              <Link
+                href="/ayuda"
+                className="font-semibold no-underline hover:underline"
+                style={{ color: BRAND.primary }}
+              >
+                {t.editarPerfil.eliminarContactarSoporte ||
+                  "Contactar con soporte →"}
+              </Link>
+            </p>
+          )}
           {!hasDniUploaded(perfil) && (
             <p className="mt-2">
               <Link

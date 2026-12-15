@@ -67,7 +67,10 @@ export async function POST(request) {
     const result = await executeAccountAnonymizationAndBan(
       supabaseAdmin,
       user.id,
-      { accessToken: session?.access_token || null },
+      {
+        accessToken: session?.access_token || null,
+        email: user.email || null,
+      },
     );
 
     if (!result.ok) {
@@ -78,6 +81,16 @@ export async function POST(request) {
               result.error ||
               "Tienes reservas activas. Complétalas o cancélalas antes de eliminar tu cuenta.",
             code: "active_bookings",
+          },
+          { status: 409 },
+        );
+      }
+      if (result.code === "account_blocked") {
+        return Response.json(
+          {
+            code: "account_blocked",
+            reason: result.reason,
+            error: result.error,
           },
           { status: 409 },
         );
