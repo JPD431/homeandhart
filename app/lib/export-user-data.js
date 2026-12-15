@@ -293,6 +293,26 @@ export async function buildUserDataExport(admin, user) {
     bookingContacts.map((c) => [c.booking_id, c.direccion_cliente]),
   );
 
+  // Datos de cuidado (niñera) del propio cliente
+  let saludCuidadoRows = [];
+  let saludExportWarning = null;
+  if (bookingClienteIds.length > 0) {
+    const { data, error: saludErr } = await admin
+      .from("booking_salud_cuidado")
+      .select(
+        "booking_id, alergias, medicacion, situacion_urgencia, alimentacion, necesidades_especiales, contacto_emergencia_nombre, contacto_emergencia_telefono, created_at",
+      )
+      .in("booking_id", bookingClienteIds.slice(0, 500));
+    if (saludErr) {
+      saludExportWarning = saludErr.message;
+    } else {
+      saludCuidadoRows = data || [];
+    }
+  }
+  const saludByBooking = Object.fromEntries(
+    saludCuidadoRows.map((r) => [r.booking_id, r]),
+  );
+
   const profile = profileRes.data
     ? sanitizeOwnProfile(profileRes.data)
     : null;
@@ -321,6 +341,21 @@ export async function buildUserDataExport(admin, user) {
     comentario_problema: b.comentario_problema,
     created_at: b.created_at,
     completada_at: b.completada_at,
+    datos_cuidado: saludByBooking[b.id]
+      ? {
+          alergias: saludByBooking[b.id].alergias,
+          medicacion: saludByBooking[b.id].medicacion,
+          situacion_urgencia: saludByBooking[b.id].situacion_urgencia,
+          alimentacion: saludByBooking[b.id].alimentacion,
+          necesidades_especiales:
+            saludByBooking[b.id].necesidades_especiales,
+          contacto_emergencia_nombre:
+            saludByBooking[b.id].contacto_emergencia_nombre,
+          contacto_emergencia_telefono:
+            saludByBooking[b.id].contacto_emergencia_telefono,
+          created_at: saludByBooking[b.id].created_at,
+        }
+      : null,
     servicio: b.services
       ? {
           id: b.services.id,
@@ -405,14 +440,17 @@ export async function buildUserDataExport(admin, user) {
       note:
         "Exportación de datos personales (RGPD). Los datos de terceros se limitan a identificador y nombre público. No se incluyen documentos binarios; sí las rutas/metadatos de tus propios documentos si existen.",
       limits: LIMITS,
-      warnings: softWarnings([
-        debitoRes,
-        abonoRes,
-        claimsRes,
-        viajesRes,
-        familiaMiembroRes,
-        providerDocsRes,
-      ]),
+      warnings: [
+        ...softWarnings([
+          debitoRes,
+          abonoRes,
+          claimsRes,
+          viajesRes,
+          familiaMiembroRes,
+          providerDocsRes,
+        ]),
+        ...(saludExportWarning ? [saludExportWarning] : []),
+      ],
     },
     perfil: profile,
     consentimiento_legal: {
@@ -439,6 +477,7 @@ export async function buildUserDataExport(admin, user) {
       updated_at: d.updated_at,
     })),
     reservas_como_cliente: reservasComoCliente,
+    datos_cuidado_ninos: saludCuidadoRows,
     reservas_como_proveedor: reservasComoProveedor,
     conversaciones,
     mensajes_enviados: mensajesEnviados,

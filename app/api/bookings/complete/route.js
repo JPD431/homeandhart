@@ -67,6 +67,8 @@ import {
 } from "@/app/lib/pagos-modo-cerrado";
 import { validateCheckoutConsentsRequest } from "@/app/lib/checkout-consents";
 import { persistCheckoutConsentsOrAbort } from "@/app/lib/persist-checkout-consents-or-abort";
+import { persistSaludCuidadoOrAbort } from "@/app/lib/persist-salud-cuidado-or-abort";
+import { validateSaludCuidadoForComplete } from "@/app/lib/salud-cuidado";
 
 const MAX_CREDITO_PORCENTAJE = 0.6;
 
@@ -1301,6 +1303,7 @@ async function finalizeInsertedBookings({
   mensaje,
   grupoReserva,
   checkoutConsentPersist = null,
+  saludPersist = null,
 }) {
   const paymentIntentIdsForRollback =
     rollbackPaymentIntentIds ??
@@ -1399,6 +1402,36 @@ async function finalizeInsertedBookings({
         error: consentPersist.error,
         code: "checkout_consents_persist_failed",
         detail: consentPersist.detail || null,
+      },
+      { status: 500 },
+    );
+  }
+
+  const saludPersistResult = await persistSaludCuidadoOrAbort(
+    supabaseAdmin,
+    {
+      userId,
+      saludPersist,
+      insertedBookings,
+      insertedBookingIds,
+      serviceMap,
+      paymentIntentIdsForRollback,
+      sinComisionIdempotencyKey,
+      creditoIdempotencyKey,
+      grupoReserva,
+    },
+    {
+      rollbackInsertedBookings,
+      releaseReservaSinComision,
+      releaseCreditoDebito,
+    },
+  );
+  if (!saludPersistResult.ok) {
+    return NextResponse.json(
+      {
+        error: saludPersistResult.error,
+        code: "salud_cuidado_persist_failed",
+        detail: saludPersistResult.detail || null,
       },
       { status: 500 },
     );
@@ -1628,6 +1661,31 @@ async function completePerServicePayments(userId, body, request) {
       { status: 400 },
     );
   }
+
+  const hasNinosVertical = [...serviceMap.values()].some(
+    (s) => s?.vertical === "ninos",
+  );
+  const saludCheck = validateSaludCuidadoForComplete({
+    body,
+    hasNinosVertical,
+  });
+  if (!saludCheck.ok) {
+    return NextResponse.json(
+      {
+        error: saludCheck.error,
+        code: saludCheck.code,
+        missing: saludCheck.missing,
+      },
+      { status: saludCheck.status || 400 },
+    );
+  }
+  const saludPersist = saludCheck.skip
+    ? { skip: true }
+    : {
+        skip: false,
+        row: saludCheck.row,
+        ipAddress: getClientIp(request),
+      };
 
   const bookability = validateServicesBookable(services);
   if (!bookability.ok) {
@@ -2063,6 +2121,7 @@ async function completePerServicePayments(userId, body, request) {
     comision,
     mensaje,
     grupoReserva: grupo_reserva,
+    saludPersist,
   });
 }
 
@@ -2212,6 +2271,31 @@ export async function POST(request) {
         { status: 400 },
       );
     }
+
+    const hasNinosVertical = [...serviceMap.values()].some(
+      (s) => s?.vertical === "ninos",
+    );
+    const saludCheck = validateSaludCuidadoForComplete({
+      body,
+      hasNinosVertical,
+    });
+    if (!saludCheck.ok) {
+      return NextResponse.json(
+        {
+          error: saludCheck.error,
+          code: saludCheck.code,
+          missing: saludCheck.missing,
+        },
+        { status: saludCheck.status || 400 },
+      );
+    }
+    const saludPersist = saludCheck.skip
+      ? { skip: true }
+      : {
+          skip: false,
+          row: saludCheck.row,
+          ipAddress: getClientIp(request),
+        };
 
     const bookability = validateServicesBookable(services);
     if (!bookability.ok) {
@@ -2706,6 +2790,7 @@ export async function POST(request) {
       mensaje,
       grupoReserva: grupo_reserva,
       checkoutConsentPersist,
+      saludPersist,
     });
   } catch (error) {
     console.error("[bookings/complete]", error);

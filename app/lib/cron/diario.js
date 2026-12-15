@@ -7,6 +7,7 @@ import { runCancelHoldsHuerfanos } from "@/app/lib/cron/holds-huerfanos";
 import { runReembolsosPendientesCron } from "@/app/lib/cron/reembolsos-pendientes";
 import { runReferidosPremiosCron } from "@/app/lib/cron/referidos-premios";
 import { runReferidosCuposCaducidadCron } from "@/app/lib/cron/referidos-cupos-caducidad";
+import { runSaludCuidadoPurgaCron } from "@/app/lib/cron/salud-purga";
 import { pingRedisKeepalive } from "@/app/lib/rate-limit";
 
 async function runTask(name, fn) {
@@ -58,6 +59,10 @@ export async function runCronDiario() {
     "referidos-cupos-caducidad",
     runReferidosCuposCaducidadCron,
   );
+  const salud_cuidado_purga = await runTask(
+    "salud-cuidado-purga",
+    runSaludCuidadoPurgaCron,
+  );
 
   // Keepalive Upstash: no forma parte del success de los jobs de negocio.
   let keepalive = { ok: true, skipped: true };
@@ -81,6 +86,7 @@ export async function runCronDiario() {
     reembolsos_pendientes,
     referidos_premios,
     referidos_cupos_caducidad,
+    salud_cuidado_purga,
   };
 
   const allOk = Object.values(tasks).every((t) => taskSucceeded(t));
@@ -114,6 +120,7 @@ export function buildCronSummary(tasks) {
   const rp = tasks.reembolsos_pendientes;
   const refp = tasks.referidos_premios;
   const refc = tasks.referidos_cupos_caducidad;
+  const scp = tasks.salud_cuidado_purga;
 
   if (ae?.status === "ok" && ae.result) {
     const { iniciadas = 0, completadas = 0, liberadas = 0 } = ae.result;
@@ -255,6 +262,26 @@ export function buildCronSummary(tasks) {
     }
   } else if (refc?.status === "error") {
     parts.push(`referidos-cupos-caducidad: error (${refc.error})`);
+  }
+
+  if (scp?.status === "ok" && scp.result) {
+    const {
+      scanned = 0,
+      deleted = 0,
+      deleted_estado = 0,
+      deleted_age = 0,
+      errors = [],
+    } = scp.result;
+    parts.push(
+      `salud-cuidado: ${deleted}/${scanned} borradas (${deleted_estado} estado, ${deleted_age} antigüedad)`,
+    );
+    if (Array.isArray(errors) && errors.length > 0) {
+      parts.push(
+        `${errors.length} error${errors.length === 1 ? "" : "es"} salud-cuidado: ${errors.slice(0, 3).join("; ")}`,
+      );
+    }
+  } else if (scp?.status === "error") {
+    parts.push(`salud-cuidado-purga: error (${scp.error})`);
   }
 
   return parts.length > 0

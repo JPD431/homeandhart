@@ -6,6 +6,7 @@ import {
 } from "@/app/lib/account-anonymize-blocks";
 import { countActiveBookingsBlockingDelete } from "@/app/lib/delete-account-active-bookings";
 import { deleteUserSensitiveStorage } from "@/app/lib/delete-account-storage";
+import { deleteSaludCuidadoForCliente } from "@/app/lib/salud-cuidado";
 
 /** ~100 años — sintaxis documentada en @supabase/auth-js Admin API. */
 export const ACCOUNT_BAN_DURATION = "876000h";
@@ -150,6 +151,32 @@ export async function executeAccountAnonymizationAndBan(
       ok: false,
       code: "storage_delete_failed",
       error: storageErr?.message || "Error borrando storage",
+    };
+  }
+
+  // Datos de salud/cuidado del cliente: borrar SIEMPRE antes de la RPC.
+  try {
+    const saludDel = await deleteSaludCuidadoForCliente(supabaseAdmin, userId);
+    if (!saludDel.ok) {
+      console.error(
+        "[delete-account-execute] SALUD ABORT:",
+        saludDel.error,
+      );
+      return {
+        ok: false,
+        code: "salud_cuidado_delete_failed",
+        error: saludDel.error || "Error borrando datos de cuidado",
+      };
+    }
+  } catch (saludErr) {
+    console.error(
+      "[delete-account-execute] SALUD ABORT:",
+      saludErr?.message || saludErr,
+    );
+    return {
+      ok: false,
+      code: "salud_cuidado_delete_failed",
+      error: saludErr?.message || "Error borrando datos de cuidado",
     };
   }
 

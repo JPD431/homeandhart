@@ -1667,6 +1667,35 @@ export const translations = {
       faqMascJardinQ: (ciudad) => `¿Hay cuidadores con jardín en ${ciudad}?`,
       faqMascJardinA: "Sí. Puedes filtrar por \"Con jardín\" en el buscador para ver cuidadores que tienen espacio exterior.",
     },
+    saludCuidado: {
+      titulo: "Datos de cuidado (opcional)",
+      ayuda:
+        "Solo lo imprescindible para cuidar con seguridad. Todo es opcional.",
+      label_alergias:
+        "Alergias o intolerancias (alimentarias, a medicamentos u otras)",
+      label_medicacion:
+        "Medicación que el cuidador deba administrar (nombre, dosis y horario)",
+      label_situacion_urgencia:
+        "Situación de salud ante la que el cuidador deba actuar de una forma concreta en una urgencia, y cómo",
+      label_alimentacion: "Restricciones o pautas de alimentación",
+      label_necesidades_especiales:
+        "Necesidades especiales de cuidado (sueño, movilidad, comunicación)",
+      label_contacto_emergencia_nombre: "Contacto de emergencia (nombre)",
+      label_contacto_emergencia_telefono: "Contacto de emergencia (teléfono)",
+      consentimiento:
+        "Consiento expresamente que Home & Heart trate los datos de salud y necesidades de cuidado que facilito, con la única finalidad de gestionar este servicio y compartirlos con el cuidador. Puedo retirar este consentimiento en cualquier momento.",
+      legitimacionA:
+        "Declaro que estoy legitimado para facilitar los datos de la persona a la que se prestará el cuidado (por ser su representante legal o contar con su autorización) y que la he informado de la ",
+      legitimacionLink: "Política de privacidad",
+      legitimacionB: ".",
+      casillasRequeridas:
+        "Si facilitas datos de cuidado, debes marcar ambas casillas antes de pagar.",
+      tarjetaTitulo: "Datos de cuidado",
+      notaConfidencial:
+        "Información confidencial: úsala solo para este servicio.",
+      avisoChat:
+        "No compartas datos de salud por el chat. Si son necesarios para el servicio, indícalos en el formulario de la Reserva.",
+    },
     reservar: {
       volverPerfil: "← Volver al perfil",
       cargandoServicio: "Cargando servicio…",
@@ -3540,6 +3569,35 @@ export const translations = {
       faqMascFotosA: "Yes. Carers with the \"Sends photos\" badge send regular updates to owners.",
       faqMascJardinQ: (ciudad) => `Are there carers with a garden in ${ciudad}?`,
       faqMascJardinA: "Yes. You can filter by \"With garden\" in the search to see carers who have outdoor space.",
+    },
+    saludCuidado: {
+      titulo: "Care details (optional)",
+      ayuda:
+        "Only what is essential to care safely. Everything is optional.",
+      label_alergias:
+        "Allergies or intolerances (food, medication or other)",
+      label_medicacion:
+        "Medication the carer must administer (name, dose and schedule)",
+      label_situacion_urgencia:
+        "Health situation in which the carer must act in a specific way in an emergency, and how",
+      label_alimentacion: "Dietary restrictions or guidelines",
+      label_necesidades_especiales:
+        "Special care needs (sleep, mobility, communication)",
+      label_contacto_emergencia_nombre: "Emergency contact (name)",
+      label_contacto_emergencia_telefono: "Emergency contact (phone)",
+      consentimiento:
+        "I expressly consent to Home & Heart processing the health and care-need data I provide, solely to manage this service and share them with the carer. I may withdraw this consent at any time.",
+      legitimacionA:
+        "I declare that I am authorised to provide the data of the person who will receive care (as their legal representative or with their authorisation) and that I have informed them of the ",
+      legitimacionLink: "Privacy Policy",
+      legitimacionB: ".",
+      casillasRequeridas:
+        "If you provide care details, you must tick both boxes before paying.",
+      tarjetaTitulo: "Care details",
+      notaConfidencial:
+        "Confidential information: use it only for this service.",
+      avisoChat:
+        "Do not share health data in chat. If it is needed for the service, enter it in the Booking form.",
     },
     reservar: {
       volverPerfil: "← Back to profile",

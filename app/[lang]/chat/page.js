@@ -1554,6 +1554,13 @@ export default function ChatPage() {
                   </div>
                 )}
 
+                <p
+                  className="mb-2 text-[12px] font-normal not-italic leading-snug text-[#5c5c5c]"
+                  data-testid="aviso-salud-chat"
+                >
+                  {t?.saludCuidado?.avisoChat ||
+                    "No compartas datos de salud por el chat. Si son necesarios para el servicio, indícalos en el formulario de la Reserva."}
+                </p>
                 <form onSubmit={handleSend} className="flex gap-2">
                   <input
                     type="text"
