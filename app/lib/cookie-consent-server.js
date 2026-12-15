@@ -2,11 +2,11 @@
  * Validación pura del payload POST /api/cookie-consent.
  */
 
+import { addMonthsUtc } from "@/app/lib/conservacion";
+import { COOKIE_CONSENT_MAX_MONTHS } from "@/app/lib/cookie-notice";
+
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-/** decided_at no puede ser más antiguo que esto (anti-replay suave). */
-export const COOKIE_CONSENT_DECIDED_AT_MAX_AGE_MS = 5 * 60 * 1000;
 
 /**
  * @param {unknown} value
@@ -87,6 +87,7 @@ export function validateCookieConsentPayload(body, opts = {}) {
     };
   }
 
+  // Tolerancia 1 s frente a desfase de reloj
   if (decidedAt.getTime() > now.getTime() + 1000) {
     return {
       ok: false,
@@ -95,7 +96,9 @@ export function validateCookieConsentPayload(body, opts = {}) {
     };
   }
 
-  if (now.getTime() - decidedAt.getTime() > COOKIE_CONSENT_DECIDED_AT_MAX_AGE_MS) {
+  // Misma ventana que la validez local de la elección (24 meses)
+  const expiresAt = addMonthsUtc(decidedAt, COOKIE_CONSENT_MAX_MONTHS);
+  if (now.getTime() > expiresAt.getTime()) {
     return {
       ok: false,
       error: "decided_at demasiado antiguo",

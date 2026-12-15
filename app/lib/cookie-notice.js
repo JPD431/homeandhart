@@ -175,6 +175,10 @@ export function getOrCreateVisitorId() {
 
 /**
  * Envía la decisión al servidor. No lanza a la UI: devuelve ok/false.
+ * - 2xx → server_synced=true
+ * - 400 → server_synced=true (no reintentar payload inválido en cada carga)
+ * - red / 5xx → server_synced=false (reintentar más tarde)
+ *
  * @param {CookieConsent} consent
  * @returns {Promise<boolean>}
  */
@@ -195,9 +199,15 @@ export async function syncCookieConsentToServer(consent) {
         decided_at: consent.decided_at,
       }),
     });
-    if (!res.ok) return false;
-    markCookieConsentServerSynced(true);
-    return true;
+    if (res.ok) {
+      markCookieConsentServerSynced(true);
+      return true;
+    }
+    if (res.status === 400) {
+      markCookieConsentServerSynced(true);
+      return false;
+    }
+    return false;
   } catch {
     return false;
   }

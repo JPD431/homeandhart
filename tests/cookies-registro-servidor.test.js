@@ -66,14 +66,15 @@ describe("caducidad cookies 24 meses", () => {
 describe("validateCookieConsentPayload", () => {
   const now = new Date("2026-12-15T12:00:00.000Z");
 
-  it("acepta payload válido", () => {
+  it("acepta decisión de hace 3 días (reintento)", () => {
+    const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
     const result = validateCookieConsentPayload(
       {
         visitor_id: VISITOR,
         version: "2026-07",
         analitica: true,
         publicidad: false,
-        decided_at: "2026-12-15T11:59:00.000Z",
+        decided_at: threeDaysAgo.toISOString(),
         user_id: "should-be-ignored-by-route",
       },
       { now },
@@ -86,7 +87,7 @@ describe("validateCookieConsentPayload", () => {
     }
   });
 
-  it("rechaza visitor_id / decided_at futuro / stale / tipos", () => {
+  it("rechaza decided_at de hace 25 meses, futuro e inválidos", () => {
     expect(
       validateCookieConsentPayload(
         {
@@ -113,6 +114,7 @@ describe("validateCookieConsentPayload", () => {
       ).code,
     ).toBe("decided_at_future");
 
+    const twentyFiveMonthsAgo = addMonthsUtc(now, -25);
     expect(
       validateCookieConsentPayload(
         {
@@ -120,7 +122,7 @@ describe("validateCookieConsentPayload", () => {
           version: "2026-07",
           analitica: true,
           publicidad: false,
-          decided_at: "2026-12-15T11:00:00.000Z",
+          decided_at: twentyFiveMonthsAgo.toISOString(),
         },
         { now },
       ).code,
@@ -205,6 +207,50 @@ describe("sync local: fallo de red no rompe", () => {
 
     const again = await retryPendingCookieConsentSync();
     expect(again).toBe(false);
+  });
+
+  it("400 marca server_synced y no reintenta; 5xx sí se reintenta", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        json: async () => ({ error: "decided_at demasiado antiguo" }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        json: async () => ({ error: "fail" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    saveCookieConsent({ analytics: true, advertising: false });
+
+    const after400 = await syncCookieConsentToServer(readCookieConsent());
+    expect(after400).toBe(false);
+    expect(readCookieConsent()?.server_synced).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // No más reintentos tras 400
+    expect(await retryPendingCookieConsentSync()).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Simula 5xx: dejar pendiente otra vez
+    markCookieConsentServerSynced(false);
+    const after5xx = await syncCookieConsentToServer(readCookieConsent());
+    expect(after5xx).toBe(false);
+    expect(readCookieConsent()?.server_synced).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    const afterRetry = await retryPendingCookieConsentSync();
+    expect(afterRetry).toBe(true);
+    expect(readCookieConsent()?.server_synced).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("markCookieConsentServerSynced actualiza solo la marca", () => {
