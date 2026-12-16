@@ -5257,25 +5257,6 @@ export default function ReservarPage() {
                         </>
                       )}
 
-                      {line?.ready && (
-                        <>
-                          <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-[#6b6b6b]">
-                            {t?.reservar?.desglosePrecio ?? "Desglose del precio"}
-                          </p>
-                          <div className="mt-1 flex items-center justify-between gap-2 text-[12px]">
-                            <span className="text-[#444]">
-                              {line.detail}
-                              {line.unitClient != null
-                                ? ` × ${formatEuro(line.unitClient)}`
-                                : ""}
-                            </span>
-                            <span className="shrink-0 font-medium text-[#1a1a1a]">
-                              {formatEuro(line.total)}
-                            </span>
-                          </div>
-                        </>
-                      )}
-
                       <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-[#6b6b6b]">
                         {t?.reservar?.modalidadCancelacion ?? "Modalidad de cancelación"}
                       </p>
@@ -5366,6 +5347,31 @@ export default function ReservarPage() {
                       {priceSummary.subtotal.toFixed(2)}€
                     </span>
                   </div>
+                  {(() => {
+                    const detailLines = priceSummary.lines.filter(
+                      (line) => line?.ready && line.detail,
+                    );
+                    return detailLines.map((line) => {
+                      const detailText = `${
+                        detailLines.length > 1 && line.name
+                          ? `${line.name} · `
+                          : ""
+                      }${line.detail}${
+                        line.unitClient != null
+                          ? ` × ${formatEuro(line.unitClient)}`
+                          : ""
+                      }`;
+                      return (
+                        <p
+                          key={line.id}
+                          className="mt-0.5 max-w-full break-words text-[10px] leading-snug text-[#6b6b6b]"
+                          data-testid="pago-desglose-detalle"
+                        >
+                          {detailText}
+                        </p>
+                      );
+                    });
+                  })()}
                   {priceSummary.commission > 0 && (
                     <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px]">
                       <span className="min-w-0 shrink text-[#444]">

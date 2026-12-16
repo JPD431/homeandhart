@@ -104,6 +104,8 @@ describe("comisión nunca con porcentaje en UI/i18n nuevos", () => {
     expect(block).toMatch(/desgloseComision/);
     expect(block).toMatch(/ivaNota/);
     expect(block).toMatch(/priceSummary\.commission\.toFixed\(2\)/);
+    expect(block).toMatch(/pago-desglose-detalle/);
+    expect(block).not.toMatch(/desglosePrecio/);
     expect(block).not.toMatch(/tasa_comision|%\s*\)/);
   });
 });
