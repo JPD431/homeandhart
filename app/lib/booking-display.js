@@ -397,20 +397,36 @@ export function getClientPriceBreakdown(booking, { lang = "es" } = {}) {
   const descuento = roundMoney(
     Math.max(0, Number(booking?.descuento_alojamiento_aplicado) || 0),
   );
-  const gestion = getClientGestionAmount(booking);
+  // Comisión = diferencia persistida (no se recalcula con tasas).
+  const gestion = roundMoney(Math.max(0, total - base));
   const sinGestion = gestion <= 0;
-  const footnote = formatClientGestionFootnote(gestion, lang);
+  const footnote = {
+    kind: "iva",
+    amount: 0,
+    text:
+      lang === "en"
+        ? "Prices include VAT where applicable."
+        : "Los precios incluyen el IVA cuando corresponda.",
+  };
+
+  const servicioLabel = lang === "en" ? "Service" : "Servicio";
+  const comisionLabel =
+    lang === "en" ? "Home & Heart fee" : "Comisión Home & Heart";
+  const descuentoLabel =
+    lang === "en" ? "Home & Heart discount" : "Descuento Home & Heart";
+  const creditoLabel =
+    lang === "en" ? "Credit applied" : "Crédito aplicado";
 
   /** @type {Array<{ label: string, amount: number, muted?: boolean }>} */
-  const lines = [];
-  if (credito > 0 || descuento > 0) {
-    lines.push({ label: "Total reserva", amount: total });
-    if (credito > 0) {
-      lines.push({ label: "Crédito aplicado", amount: -credito });
-    }
-    if (descuento > 0) {
-      lines.push({ label: "Descuento alojamiento", amount: -descuento });
-    }
+  const lines = [{ label: servicioLabel, amount: base }];
+  if (gestion > 0) {
+    lines.push({ label: comisionLabel, amount: gestion });
+  }
+  if (descuento > 0) {
+    lines.push({ label: descuentoLabel, amount: -descuento });
+  }
+  if (credito > 0) {
+    lines.push({ label: creditoLabel, amount: -credito });
   }
 
   const aPagar = roundMoney(Math.max(0, total - credito - descuento));
@@ -546,16 +562,21 @@ export function getCancelRefundBreakdown(booking) {
   const reembolsoTotal = Number(booking.reembolso_cliente_total) || 0;
   const reembolsoPct = Number(booking.reembolso_cliente_pct) || 0;
   const reembolsoCredito = Number(booking.reembolso_cliente_credito) || 0;
+  const reembolsoTarjeta = Math.max(0, reembolsoTotal - reembolsoCredito);
+  const retenido = Math.max(0, pagadoCliente - reembolsoTotal);
   const pendiente =
     booking.reembolso_estado === "pendiente" ||
     booking.reembolso_estado === "fallido";
 
   return {
-    importeFinal: Math.max(0, pagadoCliente - reembolsoTotal),
+    pagado: pagadoCliente,
+    importeFinal: retenido,
+    retenido,
     descuentoAlojamiento: descuento,
     reembolsoTotal,
     reembolsoPct,
     reembolsoCredito,
+    reembolsoTarjeta,
     comisionRetenida: wasClientCommissionRetainedOnCancel(booking),
     reembolsoPendiente: pendiente,
     reembolsoEstado: booking.reembolso_estado || null,

@@ -115,6 +115,7 @@ function BookingCard({
   cancelling,
   onIncidenciaReported,
   t,
+  lang = "es",
 }) {
   const estado = getBookingEstado(booking);
   const statusMeta = getBookingStatusMeta(booking, {
@@ -168,18 +169,29 @@ function BookingCard({
               </p>
             ) : refundBreakdown ? (
               <>
-                <p className="text-[13px] font-semibold" style={{ color: PRIMARY }}>
-                  {t.historial.pagas} {formatBookingPrice(refundBreakdown.importeFinal)}
+                <p className="text-[10px] font-medium text-[#666]">
+                  {t.historial.totalPagado || "Total pagado:"}{" "}
+                  {formatBookingPrice(refundBreakdown.pagado)}
                 </p>
                 <p className="mt-0.5 text-[10px] font-medium" style={{ color: GREEN }}>
-                  {t.historial.devolucion} {formatBookingPrice(refundBreakdown.reembolsoTotal)} (
-                  {refundBreakdown.reembolsoPct}%)
+                  {t.historial.importeDevuelto || t.historial.devolucion}{" "}
+                  {formatBookingPrice(refundBreakdown.reembolsoTotal)}
                 </p>
-                {refundBreakdown.reembolsoCredito > 0 && (
+                {refundBreakdown.reembolsoTarjeta > 0 && (
                   <p className="mt-0.5 text-[10px] font-medium" style={{ color: GREEN }}>
-                    +{formatBookingPrice(refundBreakdown.reembolsoCredito)} {t.historial.atuCredito}
+                    {formatBookingPrice(refundBreakdown.reembolsoTarjeta)}{" "}
+                    {t.historial.aTarjeta || "a tarjeta"}
                   </p>
                 )}
+                {refundBreakdown.reembolsoCredito > 0 && (
+                  <p className="mt-0.5 text-[10px] font-medium" style={{ color: GREEN }}>
+                    {formatBookingPrice(refundBreakdown.reembolsoCredito)} {t.historial.atuCredito}
+                  </p>
+                )}
+                <p className="mt-0.5 text-[13px] font-semibold" style={{ color: PRIMARY }}>
+                  {t.historial.importeRetenido || t.historial.pagas}{" "}
+                  {formatBookingPrice(refundBreakdown.retenido)}
+                </p>
                 {refundBreakdown.comisionRetenida &&
                   t.historial.notaComisionNoDevuelta && (
                     <p className="mt-0.5 text-[10px] leading-snug text-[#888]">
@@ -237,7 +249,7 @@ function BookingCard({
           {estado === "completada" && (
             <>
               <a
-                href={`/api/facturas/${booking.id}`}
+                href={`/api/facturas/${booking.id}?lang=${lang === "en" ? "en" : "es"}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-md px-3 py-1.5 text-[11px] font-medium text-white no-underline"
@@ -713,6 +725,7 @@ export default function HistorialPage() {
                         cancelling={cancellingId}
                         onIncidenciaReported={handleIncidenciaReported}
                         t={t}
+                        lang={lang}
                       />
                     </li>
                   ))}
