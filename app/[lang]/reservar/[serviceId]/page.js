@@ -5257,25 +5257,6 @@ export default function ReservarPage() {
                         </>
                       )}
 
-                      {line?.ready && (
-                        <>
-                          <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-[#6b6b6b]">
-                            {t?.reservar?.desglosePrecio ?? "Desglose del precio"}
-                          </p>
-                          <div className="mt-1 flex items-center justify-between gap-2 text-[12px]">
-                            <span className="text-[#444]">
-                              {line.detail}
-                              {line.unitClient != null
-                                ? ` × ${formatEuro(line.unitClient)}`
-                                : ""}
-                            </span>
-                            <span className="shrink-0 font-medium text-[#1a1a1a]">
-                              {formatEuro(line.total)}
-                            </span>
-                          </div>
-                        </>
-                      )}
-
                       <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-[#6b6b6b]">
                         {t?.reservar?.modalidadCancelacion ?? "Modalidad de cancelación"}
                       </p>
@@ -5356,52 +5337,88 @@ export default function ReservarPage() {
                 <div
                   className="mt-4 rounded-lg border px-3 py-3"
                   style={{ borderColor: "#e8e4de" }}
+                  data-testid="pago-desglose"
                 >
-                  <div className="flex items-center justify-between text-[12px]">
-                    <span className="text-[#444]">
-                      {creditoAplicado > 0 || descuentoAplicado > 0
-                        ? (t?.reservar?.totalReserva ?? "Total reserva")
-                        : (t?.reservar?.total ?? "Total")}
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
+                    <span className="min-w-0 shrink text-[#444]">
+                      {t?.reservar?.desgloseServicio ?? "Servicio"}
                     </span>
-                    <span className="font-semibold text-[#1a1a1a]">
-                      {priceSummary.total.toFixed(2)}€
+                    <span className="shrink-0 font-semibold tabular-nums text-[#1a1a1a]">
+                      {priceSummary.subtotal.toFixed(2)}€
                     </span>
                   </div>
-                  {creditoAplicado > 0 && (
-                    <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium text-green-700">
-                      <span>{t?.reservar?.creditoAplicado ?? "Crédito aplicado"}</span>
-                      <span>−{creditoAplicado.toFixed(2)}€</span>
+                  {(() => {
+                    const detailLines = priceSummary.lines.filter(
+                      (line) => line?.ready && line.detail,
+                    );
+                    return detailLines.map((line) => {
+                      const detailText = `${
+                        detailLines.length > 1 && line.name
+                          ? `${line.name} · `
+                          : ""
+                      }${line.detail}${
+                        line.unitClient != null
+                          ? ` × ${formatEuro(line.unitClient)}`
+                          : ""
+                      }`;
+                      return (
+                        <p
+                          key={line.id}
+                          className="mt-0.5 max-w-full break-words text-[10px] leading-snug text-[#6b6b6b]"
+                          data-testid="pago-desglose-detalle"
+                        >
+                          {detailText}
+                        </p>
+                      );
+                    });
+                  })()}
+                  {priceSummary.commission > 0 && (
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px]">
+                      <span className="min-w-0 shrink text-[#444]">
+                        {t?.reservar?.desgloseComision ??
+                          "Comisión Home & Heart"}
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums text-[#1a1a1a]">
+                        {priceSummary.commission.toFixed(2)}€
+                      </span>
                     </div>
                   )}
                   {descuentoAplicado > 0 && (
-                    <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium text-green-700">
-                      <span>
-                        {t?.reservar?.descuentoAlojamientoAplicado ??
-                          "Descuento alojamiento (−5 €)"}
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-medium text-green-700">
+                      <span className="min-w-0 shrink">
+                        {typeof t?.reservar?.descuentoHomeHeart === "function"
+                          ? t.reservar.descuentoHomeHeart(descuentoAplicado)
+                          : `Descuento Home & Heart: −${descuentoAplicado.toFixed(2)} €`}
                       </span>
-                      <span>−{descuentoAplicado.toFixed(2)}€</span>
+                      <span className="shrink-0 tabular-nums">
+                        −{descuentoAplicado.toFixed(2)}€
+                      </span>
                     </div>
                   )}
-                  {(creditoAplicado > 0 || descuentoAplicado > 0) && (
-                    <div className="mt-1.5 flex items-center justify-between text-[12px] font-semibold text-[#1a1a1a]">
-                      <span>{t?.reservar?.totalAPagar ?? "Total a pagar"}</span>
-                      <span>{totalAPagar.toFixed(2)}€</span>
+                  {creditoAplicado > 0 && (
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-medium text-green-700">
+                      <span className="min-w-0 shrink">
+                        {t?.reservar?.creditoAplicado ?? "Crédito aplicado"}
+                      </span>
+                      <span className="shrink-0 tabular-nums">
+                        −{creditoAplicado.toFixed(2)}€
+                      </span>
                     </div>
                   )}
-                  {priceSummary.commission > 0 ? (
-                    <p className="mt-1 text-[10px] text-[#6b6b6b]">
-                      {typeof t?.reservar?.gastosGestionIncluidos === "function"
-                        ? t.reservar.gastosGestionIncluidos(
-                            priceSummary.commission,
-                          )
-                        : `Gastos de gestión incluidos: ${Number(priceSummary.commission).toFixed(2).replace(".", ",")} €`}
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-[10px] text-[#0e7a5c]">
-                      {t?.reservar?.sinGastosGestionLabel ??
-                        "Sin gastos de gestión"}
-                    </p>
-                  )}
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2 text-[12px] font-semibold text-[#1a1a1a]"
+                    style={{ borderColor: "#e8e4de" }}
+                  >
+                    <span className="min-w-0 shrink">
+                      {t?.reservar?.totalAPagar ?? "Total a pagar"}
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      {totalAPagar.toFixed(2)}€
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[10px] leading-snug text-[#6b6b6b]">
+                    {t?.reservar?.ivaNota ??
+                      "Los precios incluyen el IVA cuando corresponda."}
+                  </p>
                 </div>
               )}
 

@@ -855,12 +855,7 @@ export default function ReservaDetallePage() {
                   {priceBreakdown.footnote ? (
                     <p
                       className="text-[11px] leading-relaxed"
-                      style={{
-                        color:
-                          priceBreakdown.footnote.kind === "sin_gestion"
-                            ? GREEN
-                            : "#888",
-                      }}
+                      style={{ color: "#888" }}
                     >
                       {priceBreakdown.footnote.text}
                     </p>
@@ -873,28 +868,47 @@ export default function ReservaDetallePage() {
                         </p>
                       ) : (
                         <>
-                          <p style={{ color: GREEN }}>
-                            {t.reserva.devolucion}{" "}
-                            {formatBookingPrice(refundBreakdown.reembolsoTotal)} (
-                            {refundBreakdown.reembolsoPct}%)
-                          </p>
+                          <div className="flex justify-between gap-3">
+                            <span>{t.reserva.totalPagadoLabel || t.reserva.totalPagado}</span>
+                            <span className="tabular-nums font-medium">
+                              {formatBookingPrice(refundBreakdown.pagado)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-3" style={{ color: GREEN }}>
+                            <span>{t.reserva.importeDevuelto || t.reserva.devolucion}</span>
+                            <span className="tabular-nums font-medium">
+                              {formatBookingPrice(refundBreakdown.reembolsoTotal)}
+                            </span>
+                          </div>
+                          {refundBreakdown.reembolsoTarjeta > 0 && (
+                            <p style={{ color: GREEN }}>
+                              {formatBookingPrice(refundBreakdown.reembolsoTarjeta)}{" "}
+                              {t.reserva.aTarjeta || "a tarjeta"}
+                            </p>
+                          )}
                           {refundBreakdown.reembolsoCredito > 0 && (
                             <p style={{ color: GREEN }}>
-                              +
                               {formatBookingPrice(refundBreakdown.reembolsoCredito)}{" "}
                               {t.reserva.aTuCredito}
                             </p>
                           )}
+                          <div className="flex justify-between gap-3">
+                            <span>{t.reserva.importeRetenido || t.reserva.pagasFinalmente}</span>
+                            <span className="tabular-nums font-semibold" style={{ color: PRIMARY }}>
+                              {formatBookingPrice(refundBreakdown.retenido)}
+                            </span>
+                          </div>
+                          {typeof t.reserva.motivoReembolso === "function" ? (
+                            <p className="leading-relaxed" style={{ color: "#888" }}>
+                              {t.reserva.motivoReembolso(refundBreakdown.reembolsoPct)}
+                            </p>
+                          ) : null}
                           {refundBreakdown.comisionRetenida &&
                             t.reserva.notaComisionNoDevuelta && (
                               <p className="leading-relaxed" style={{ color: "#888" }}>
                                 {t.reserva.notaComisionNoDevuelta}
                               </p>
                             )}
-                          <p className="font-semibold" style={{ color: PRIMARY }}>
-                            {t.reserva.pagasFinalmente}{" "}
-                            {formatBookingPrice(refundBreakdown.importeFinal)}
-                          </p>
                         </>
                       )}
                     </div>
@@ -1218,7 +1232,7 @@ export default function ReservaDetallePage() {
               {viewerRole === "cliente" && estado === "completada" && (
                 <>
                   <ActionButton
-                    href={`/api/facturas/${booking.id}`}
+                    href={`/api/facturas/${booking.id}?lang=${lang === "en" ? "en" : "es"}`}
                     primary
                   >
                     {t.reserva.descargarFactura}

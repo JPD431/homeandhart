@@ -1112,8 +1112,6 @@ function reservaCanceladaClienteEmailHtml(data) {
     </div>`;
   }
 
-  const devolucionLabel =
-    pct > 0 ? `Devolución (${pct}%)` : "Devolución";
   const comisionNoDevuelta = Number(data.comision_no_devuelta) || 0;
   const showComisionRetenida =
     !!data.retain_full_commission && comisionNoDevuelta > 0;
@@ -1144,13 +1142,13 @@ function reservaCanceladaClienteEmailHtml(data) {
       ${comisionHtml}
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:24px 0 0;background-color:${BRAND_LIGHT};border-radius:8px;padding:16px 20px;">
         <tr>
-          <td style="padding:6px 0;font-size:14px;color:#666;">Total de la reserva</td>
-          <td style="padding:6px 0;font-size:14px;color:#222;font-weight:600;text-align:right;">${formatEurEmail(precioTotal)}</td>
+          <td style="padding:6px 0;font-size:14px;color:#666;">Total pagado</td>
+          <td style="padding:6px 0;font-size:14px;color:#222;font-weight:600;text-align:right;">${formatEurEmail(pagadoCliente)}</td>
         </tr>
         ${
           descuentoAlojamiento > 0
             ? `<tr>
-          <td style="padding:6px 0;font-size:14px;color:#666;">Descuento alojamiento</td>
+          <td style="padding:6px 0;font-size:14px;color:#666;">Descuento Home &amp; Heart</td>
           <td style="padding:6px 0;font-size:14px;color:${BRAND_GREEN};font-weight:600;text-align:right;">−${formatEurEmail(descuentoAlojamiento)}</td>
         </tr>`
             : ""
@@ -1164,8 +1162,28 @@ function reservaCanceladaClienteEmailHtml(data) {
             : ""
         }
         <tr>
-          <td style="padding:6px 0;font-size:14px;color:#666;">${devolucionLabel}</td>
-          <td style="padding:6px 0;font-size:14px;color:${BRAND_GREEN};font-weight:600;text-align:right;">−${formatEurEmail(reembolsoTotal)}</td>
+          <td style="padding:6px 0;font-size:14px;color:#666;">Importe devuelto${pct > 0 ? ` (${pct}%)` : ""}</td>
+          <td style="padding:6px 0;font-size:14px;color:${BRAND_GREEN};font-weight:600;text-align:right;">${formatEurEmail(reembolsoTotal)}</td>
+        </tr>
+        ${
+          reembolsoTarjeta > 0
+            ? `<tr>
+          <td style="padding:6px 0;font-size:13px;color:#888;">→ a tarjeta</td>
+          <td style="padding:6px 0;font-size:13px;color:${BRAND_GREEN};text-align:right;">${formatEurEmail(reembolsoTarjeta)}</td>
+        </tr>`
+            : ""
+        }
+        ${
+          reembolsoCredito > 0
+            ? `<tr>
+          <td style="padding:6px 0;font-size:13px;color:#888;">→ a crédito Home&amp;Heart</td>
+          <td style="padding:6px 0;font-size:13px;color:${BRAND_GREEN};text-align:right;">${formatEurEmail(reembolsoCredito)}</td>
+        </tr>`
+            : ""
+        }
+        <tr>
+          <td style="padding:6px 0;font-size:14px;color:#666;">Importe retenido</td>
+          <td style="padding:6px 0;font-size:14px;color:#222;font-weight:600;text-align:right;">${formatEurEmail(importeFinal)}</td>
         </tr>
         <tr>
           <td colspan="2" style="padding:8px 0 0;border-top:1px solid ${BRAND_BORDER};"></td>
