@@ -89,7 +89,7 @@ export default function CookieBanner() {
           id="cookie-banner-desc"
           className="mt-1 text-sm leading-relaxed text-[#5c5c5c]"
         >
-          {c.texto}{" "}
+          {c.texto}
           <Link
             href="/legal/cookies"
             className="font-medium underline underline-offset-2"
@@ -145,16 +145,24 @@ export default function CookieBanner() {
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <button
               type="button"
-              className={btnBase}
-              style={{ backgroundColor: BRAND.primary, color: "#fff" }}
+              className={`${btnBase} border`}
+              style={{
+                borderColor: BRAND.border,
+                color: BRAND.primary,
+                background: "#fff",
+              }}
               onClick={() => persist({ analytics: true, advertising: true })}
             >
               {c.aceptarTodo}
             </button>
             <button
               type="button"
-              className={btnBase}
-              style={{ backgroundColor: "#163a6b", color: "#fff" }}
+              className={`${btnBase} border`}
+              style={{
+                borderColor: BRAND.border,
+                color: BRAND.primary,
+                background: "#fff",
+              }}
               onClick={() => persist({ analytics: false, advertising: false })}
             >
               {c.rechazarTodo}
@@ -162,7 +170,11 @@ export default function CookieBanner() {
             <button
               type="button"
               className={`${btnBase} border`}
-              style={{ borderColor: BRAND.border, color: BRAND.primary, background: "#fff" }}
+              style={{
+                borderColor: BRAND.border,
+                color: BRAND.primary,
+                background: "#fff",
+              }}
               onClick={() => setMode("prefs")}
             >
               {c.configurar}

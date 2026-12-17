@@ -218,54 +218,59 @@ export const PAGE_COPY = {
   },
   terminos: {
     es: {
-      title: "Términos de uso",
-      description: "Términos de uso de la plataforma Home&Heart (texto provisional pendiente de revisión legal).",
+      title: "Condiciones generales de uso",
+      description:
+        "Condiciones generales de uso de la plataforma Home & Heart.",
     },
     en: {
-      title: "Terms of use",
-      description: "Terms of use of the Home&Heart platform (provisional text pending legal review).",
+      title: "General terms of use",
+      description:
+        "General terms of use of the Home & Heart platform (available in Spanish).",
     },
   },
   privacidad: {
     es: {
       title: "Política de privacidad",
-      description: "Cómo trata Home&Heart tus datos personales (texto provisional pendiente de revisión legal).",
+      description: "Cómo trata Home & Heart tus datos personales.",
     },
     en: {
       title: "Privacy policy",
-      description: "How Home&Heart handles your personal data (provisional text pending legal review).",
+      description:
+        "How Home & Heart handles your personal data (available in Spanish).",
     },
   },
   cookies: {
     es: {
       title: "Política de cookies",
-      description: "Qué cookies y almacenamiento del navegador usa Home&Heart y para qué.",
+      description: "Qué cookies usa Home & Heart y para qué.",
     },
     en: {
       title: "Cookie policy",
-      description: "Which cookies and browser storage Home&Heart uses and why.",
+      description:
+        "Which cookies Home & Heart uses and why (available in Spanish).",
     },
   },
   aviso: {
     es: {
       title: "Aviso legal",
-      description: "Aviso legal e información identificativa de Home&Heart (texto provisional pendiente de revisión legal).",
+      description: "Aviso legal e información identificativa de Home & Heart.",
     },
     en: {
       title: "Legal notice",
-      description: "Legal notice and identification details of Home&Heart (provisional text pending legal review).",
+      description:
+        "Legal notice and identification details of Home & Heart (available in Spanish).",
     },
   },
   cancelaciones: {
     es: {
       title: "Cancelaciones, reembolsos e incidencias",
       description:
-        "Política de cancelaciones, reembolsos e incidencias de Home&Heart (texto en revisión).",
+        "Política de cancelaciones, reembolsos e incidencias de Home & Heart.",
     },
     en: {
       title: "Cancellations, refunds and incidents",
       description:
-        "Home&Heart cancellation, refunds and incidents policy (text under review).",
+        "Home & Heart cancellation, refunds and incidents policy (available in Spanish).",
     },
   },
 };

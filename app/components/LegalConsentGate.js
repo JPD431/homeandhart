@@ -36,18 +36,15 @@ function shouldSkipPath(pathname) {
 /**
  * Modal bloqueante para usuarios logueados sin consentimiento vigente
  * (cuentas antiguas o tras cambio de versión de documentos).
- * Mismas 4 casillas obligatorias separadas que el registro (+ marketing opcional).
+ * Solo Condiciones + cancelaciones (aceptar) y Privacidad (he leído).
  */
 export default function LegalConsentGate() {
   const pathname = useCleanPathname();
   const { lang } = useLang();
   const t = useTranslation(lang).registro;
   const [open, setOpen] = useState(false);
-  const [mayorEdad, setMayorEdad] = useState(false);
   const [condiciones, setCondiciones] = useState(false);
   const [privacidad, setPrivacidad] = useState(false);
-  const [intermediacion, setIntermediacion] = useState(false);
-  const [marketingEmail, setMarketingEmail] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [errorField, setErrorField] = useState("");
@@ -112,12 +109,13 @@ export default function LegalConsentGate() {
   async function handleAccept() {
     setError("");
     setErrorField("");
+    // Reaceptación: mayoría de edad e intermediación ya constan del registro.
     const consents = buildConsentsFromUiCheckboxes({
-      mayorEdad,
+      mayorEdad: true,
       condiciones,
       privacidad,
-      intermediacion,
-      marketingEmail,
+      intermediacion: true,
+      marketingEmail: false,
       autorizacionPublicidad: false,
     });
     const validation = validateRequiredRegistrationConsents(consents, {
@@ -149,11 +147,8 @@ export default function LegalConsentGate() {
         throw new Error(data.error || "No se pudo guardar");
       }
       setOpen(false);
-      setMayorEdad(false);
       setCondiciones(false);
       setPrivacidad(false);
-      setIntermediacion(false);
-      setMarketingEmail(false);
     } catch (err) {
       setError(err?.message || "Error al guardar el consentimiento");
     } finally {
@@ -163,8 +158,7 @@ export default function LegalConsentGate() {
 
   if (checking || !open) return null;
 
-  const canContinue =
-    !loading && mayorEdad && condiciones && privacidad && intermediacion;
+  const canContinue = !loading && condiciones && privacidad;
 
   return (
     <div
@@ -192,16 +186,17 @@ export default function LegalConsentGate() {
         <div className="mt-5">
           <RegistrationConsentsFields
             t={t}
-            mayorEdad={mayorEdad}
-            onMayorEdad={setMayorEdad}
+            mode="reaceptacion"
+            mayorEdad
+            onMayorEdad={() => {}}
             condiciones={condiciones}
             onCondiciones={setCondiciones}
             privacidad={privacidad}
             onPrivacidad={setPrivacidad}
-            intermediacion={intermediacion}
-            onIntermediacion={setIntermediacion}
-            marketingEmail={marketingEmail}
-            onMarketingEmail={setMarketingEmail}
+            intermediacion
+            onIntermediacion={() => {}}
+            marketingEmail={false}
+            onMarketingEmail={() => {}}
             errorField={errorField}
             idPrefix="reaceptacion"
           />

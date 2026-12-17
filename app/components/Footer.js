@@ -52,7 +52,9 @@ export default function Footer() {
   const legalLinks = [
     { label: t.footer.terminos, href: "/legal/terminos" },
     { label: t.footer.privacidad, href: "/legal/privacidad" },
+    { label: t.footer.cancelaciones, href: "/legal/cancelaciones" },
     { label: t.footer.cookies, href: "/legal/cookies" },
+    { label: t.footer.aviso, href: "/legal/aviso" },
   ];
 
   return (
