@@ -952,6 +952,8 @@ export const translations = {
         "Tienes un reembolso en curso. Podrás eliminar tu cuenta cuando termine.",
       eliminarBloqueoIncidencia:
         "Tienes una incidencia abierta. Podrás eliminar tu cuenta cuando se resuelva.",
+      eliminarSolicitudRegistrada:
+        "Hemos registrado tu solicitud de cierre de cuenta. La tramitaremos en cuanto se resuelva el motivo del bloqueo y te responderemos como máximo en un mes.",
       eliminarContactarSoporte: "Contactar con soporte →",
       eliminarPerdidaCredito: (importe) =>
         `Si eliminas tu cuenta perderás tu crédito disponible (${importe} €) y tus premios, descuentos y reservas sin comisión sin usar. Si prefieres que antes te devolvamos el importe, escríbenos a info@homeandheart.es. ¿Quieres eliminar la cuenta igualmente?`,
@@ -2893,6 +2895,8 @@ export const translations = {
         "You have a refund in progress. You can delete your account once it finishes.",
       eliminarBloqueoIncidencia:
         "You have an open incident. You can delete your account once it is resolved.",
+      eliminarSolicitudRegistrada:
+        "We have registered your account closure request. We will process it as soon as the blocking reason is resolved and will reply within one month at the latest.",
       eliminarContactarSoporte: "Contact support →",
       eliminarPerdidaCredito: (importe) =>
         `If you delete your account you will lose your available credit (${importe} €) and your unused rewards, discounts and commission-free bookings. If you would prefer a refund of the amount first, write to us at info@homeandheart.es. Do you still want to delete the account?`,
