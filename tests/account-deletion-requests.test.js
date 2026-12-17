@@ -24,8 +24,11 @@ import {
   markReadyAccountDeletionRequests,
   messageForRegisteredDeletionRequest,
   normalizeDeletionBlockReason,
+  notifyOverdueAccountDeletionRequests,
   registerAccountDeletionRequest,
+  shouldWarnAccountDeletionDeadline,
 } from "@/app/lib/account-deletion-requests";
+import { runAccountDeletionRequestsCron } from "@/app/lib/cron/account-deletion-requests";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { translations } from "@/app/lib/i18n";
@@ -223,8 +226,100 @@ describe("markReadyAccountDeletionRequests", () => {
   });
 });
 
-describe("delete-account route cableado", () => {
-  it("registra solicitud en 409 y no activa cierre automático en diario", () => {
+describe("plazo 25 días (responded_at = aviso único)", () => {
+  it("shouldWarnAccountDeletionDeadline", () => {
+    const now = new Date("2026-03-01T00:00:00.000Z");
+    expect(
+      shouldWarnAccountDeletionDeadline(
+        {
+          estado: "abierta",
+          created_at: "2026-02-01T00:00:00.000Z",
+          responded_at: null,
+        },
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      shouldWarnAccountDeletionDeadline(
+        {
+          estado: "abierta",
+          created_at: "2026-02-20T00:00:00.000Z",
+          responded_at: null,
+        },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      shouldWarnAccountDeletionDeadline(
+        {
+          estado: "abierta",
+          created_at: "2026-02-01T00:00:00.000Z",
+          responded_at: "2026-02-28T00:00:00.000Z",
+        },
+        now,
+      ),
+    ).toBe(false);
+  });
+
+  it("notifyOverdue avisa una vez y marca responded_at (no cierra cuenta)", async () => {
+    sendPlatformEmail.mockResolvedValue({ ok: true, status: 200 });
+    const updateEq = vi.fn(() => ({
+      is: vi.fn(async () => ({ error: null })),
+    }));
+    const update = vi.fn(() => ({ eq: updateEq }));
+    const admin = {
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          in: vi.fn(() => ({
+            is: vi.fn(() => ({
+              is: vi.fn(() => ({
+                lte: vi.fn(() => ({
+                  order: vi.fn(() => ({
+                    limit: vi.fn(async () => ({
+                      data: [
+                        {
+                          id: "req-old",
+                          user_id: "u1",
+                          block_reason: "active_bookings",
+                          estado: "abierta",
+                          created_at: "2026-01-01T00:00:00.000Z",
+                          responded_at: null,
+                          resolved_at: null,
+                        },
+                      ],
+                      error: null,
+                    })),
+                  })),
+                })),
+              })),
+            })),
+          })),
+        })),
+        update,
+      })),
+    };
+
+    const stats = await notifyOverdueAccountDeletionRequests(admin, {
+      now: new Date("2026-03-01T00:00:00.000Z"),
+    });
+    expect(stats.warned).toBe(1);
+    expect(sendPlatformEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tipo: "admin_account_deletion_deadline",
+        request_id: "req-old",
+      }),
+    );
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ responded_at: expect.any(String) }),
+    );
+    expect(JSON.stringify(update.mock.calls)).not.toMatch(
+      /anonymiz|deleteUser|ban/,
+    );
+  });
+});
+
+describe("cron diario cableado", () => {
+  it("registra solicitud en 409 y diario llama al cron de solicitudes", () => {
     const route = readFileSync(
       join(process.cwd(), "app/api/auth/delete-account/route.js"),
       "utf8",
@@ -236,7 +331,66 @@ describe("delete-account route cableado", () => {
       join(process.cwd(), "app/lib/cron/diario.js"),
       "utf8",
     );
-    expect(diario).not.toMatch(/markReadyAccountDeletionRequests/);
-    expect(diario).not.toMatch(/account.deletion/);
+    expect(diario).toMatch(/runAccountDeletionRequestsCron/);
+    expect(diario).toMatch(/account_deletion_requests/);
+    expect(diario).not.toMatch(/executeAccountAnonymizationAndBan/);
+  });
+
+  it("buildCronSummary en diario incluye cifras de cierre-cuenta", () => {
+    const diario = readFileSync(
+      join(process.cwd(), "app/lib/cron/diario.js"),
+      "utf8",
+    );
+    expect(diario).toMatch(/cierre-cuenta: \$\{marked_ready\}\/\$\{scanned\} listas/);
+    expect(diario).toMatch(/\$\{overdue_warned\}\/\$\{overdue_scanned\} avisos plazo/);
+    expect(diario).toMatch(/account-deletion-requests: error/);
+  });
+
+  it("runAccountDeletionRequestsCron no rompe si falta la tabla", async () => {
+    const admin = {
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            not: vi.fn(() => ({
+              order: vi.fn(() => ({
+                limit: vi.fn(async () => ({
+                  data: null,
+                  error: {
+                    code: "42P01",
+                    message: 'relation "account_deletion_requests" does not exist',
+                  },
+                })),
+              })),
+            })),
+          })),
+          in: vi.fn(() => ({
+            is: vi.fn(() => ({
+              is: vi.fn(() => ({
+                lte: vi.fn(() => ({
+                  order: vi.fn(() => ({
+                    limit: vi.fn(async () => ({
+                      data: null,
+                      error: {
+                        code: "42P01",
+                        message:
+                          'relation "account_deletion_requests" does not exist',
+                      },
+                    })),
+                  })),
+                })),
+              })),
+            })),
+          })),
+        })),
+      })),
+    };
+
+    const stats = await runAccountDeletionRequestsCron({
+      supabaseAdmin: admin,
+    });
+    expect(stats.marked_ready).toBe(0);
+    expect(stats.errors.some((e) => /table_missing|42P01|does not exist/i.test(e))).toBe(
+      true,
+    );
   });
 });

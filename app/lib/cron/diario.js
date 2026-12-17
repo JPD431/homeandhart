@@ -11,6 +11,7 @@ import { runSaludCuidadoPurgaCron } from "@/app/lib/cron/salud-purga";
 import { runConservacionPurgaCron } from "@/app/lib/cron/conservacion-purga";
 import { runAntifraudePurgaCron } from "@/app/lib/cron/antifraude-purga";
 import { runCookiesPurgaCron } from "@/app/lib/cron/cookies-purga";
+import { runAccountDeletionRequestsCron } from "@/app/lib/cron/account-deletion-requests";
 import { pingRedisKeepalive } from "@/app/lib/rate-limit";
 
 async function runTask(name, fn) {
@@ -75,6 +76,10 @@ export async function runCronDiario() {
     runAntifraudePurgaCron,
   );
   const cookies_purga = await runTask("cookies-purga", runCookiesPurgaCron);
+  const account_deletion_requests = await runTask(
+    "account-deletion-requests",
+    runAccountDeletionRequestsCron,
+  );
 
   // Keepalive Upstash: no forma parte del success de los jobs de negocio.
   let keepalive = { ok: true, skipped: true };
@@ -102,6 +107,7 @@ export async function runCronDiario() {
     conservacion_purga,
     antifraude_purga,
     cookies_purga,
+    account_deletion_requests,
   };
 
   const allOk = Object.values(tasks).every((t) => taskSucceeded(t));
@@ -139,6 +145,7 @@ export function buildCronSummary(tasks) {
   const cns = tasks.conservacion_purga;
   const afp = tasks.antifraude_purga;
   const ckp = tasks.cookies_purga;
+  const adr = tasks.account_deletion_requests;
 
   if (ae?.status === "ok" && ae.result) {
     const { iniciadas = 0, completadas = 0, liberadas = 0 } = ae.result;
@@ -366,6 +373,27 @@ export function buildCronSummary(tasks) {
     }
   } else if (ckp?.status === "error") {
     parts.push(`cookies-purga: error (${ckp.error})`);
+  }
+
+  if (adr?.status === "ok" && adr.result) {
+    const {
+      scanned = 0,
+      marked_ready = 0,
+      still_blocked = 0,
+      overdue_warned = 0,
+      overdue_scanned = 0,
+      errors = [],
+    } = adr.result;
+    parts.push(
+      `cierre-cuenta: ${marked_ready}/${scanned} listas, ${still_blocked} bloqueadas, ${overdue_warned}/${overdue_scanned} avisos plazo`,
+    );
+    if (Array.isArray(errors) && errors.length > 0) {
+      parts.push(
+        `${errors.length} error${errors.length === 1 ? "" : "es"} cierre-cuenta: ${errors.slice(0, 3).join("; ")}`,
+      );
+    }
+  } else if (adr?.status === "error") {
+    parts.push(`account-deletion-requests: error (${adr.error})`);
   }
 
   return parts.length > 0

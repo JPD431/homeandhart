@@ -4,9 +4,28 @@ import {
   messageForAccountDeleteBlock,
   resolveAccountAnonymizeBlockReason,
 } from "@/app/lib/account-anonymize-blocks";
+import { resolveOpenAccountDeletionRequestsOnAccountClosed } from "@/app/lib/account-deletion-requests";
 import { countActiveBookingsBlockingDelete } from "@/app/lib/delete-account-active-bookings";
 import { deleteUserSensitiveStorage } from "@/app/lib/delete-account-storage";
 import { deleteSaludCuidadoForCliente } from "@/app/lib/salud-cuidado";
+
+/**
+ * Tras cierre OK: marca solicitudes abiertas como resuelta.
+ * Nunca propaga errores (el cierre ya terminó bien).
+ */
+async function markDeletionRequestsResolvedAfterSuccess(supabaseAdmin, userId) {
+  try {
+    await resolveOpenAccountDeletionRequestsOnAccountClosed(
+      supabaseAdmin,
+      userId,
+    );
+  } catch (err) {
+    console.error(
+      "[delete-account-execute] account_deletion_requests resolve:",
+      err?.message || err,
+    );
+  }
+}
 
 /** ~100 años — sintaxis documentada en @supabase/auth-js Admin API. */
 export const ACCOUNT_BAN_DURATION = "876000h";
@@ -130,6 +149,7 @@ export async function executeAccountAnonymizationAndBan(
     );
     const email = authUser?.user?.email || "";
     if (email.startsWith("deleted-") || authUser?.user?.banned_until) {
+      await markDeletionRequestsResolvedAfterSuccess(supabaseAdmin, userId);
       return {
         ok: true,
         anonymized: true,
@@ -259,6 +279,8 @@ export async function executeAccountAnonymizationAndBan(
       console.error("[delete-account-execute] signOut excepción:", e?.message || e);
     }
   }
+
+  await markDeletionRequestsResolvedAfterSuccess(supabaseAdmin, userId);
 
   return {
     ok: true,
