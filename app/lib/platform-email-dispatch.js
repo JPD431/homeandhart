@@ -2647,6 +2647,50 @@ export async function dispatchPlatformEmail(payload = {}) {
       return { ok: true, status: 200, data: { success: true } };
     }
 
+    if (tipo === "admin_account_deletion_deadline") {
+      const adminEmail = process.env.ADMIN_EMAIL || FROM;
+      const baseUrl = process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
+      const adminUrl = `${baseUrl}/admin`;
+      const reason = escapeHtml(data.block_reason || "—");
+      const userId = escapeHtml(data.user_id || "—");
+      const requestId = escapeHtml(data.request_id || "—");
+      const createdAt = escapeHtml(data.created_at || "—");
+
+      const result = await resend.emails.send({
+        from: FROM,
+        to: adminEmail,
+        subject:
+          "Solicitud de cierre de cuenta pendiente: quedan pocos días para el plazo de un mes",
+        html: emailLayout({
+          title: "Plazo de cierre de cuenta",
+          bodyHtml: `
+            <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND_PRIMARY};">Solicitud pendiente de plazo</h1>
+            <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#444;">
+              Solicitud de cierre de cuenta pendiente: quedan pocos días para el plazo de un mes.
+            </p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Request ID:</strong> ${requestId}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>User ID:</strong> ${userId}</p>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;"><strong>Creada:</strong> ${createdAt}</p>
+            <p style="margin:0 0 24px;font-size:14px;line-height:1.6;"><strong>Motivo:</strong> ${reason}</p>
+            <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#444;">
+              La cuenta <strong>no</strong> se cierra sola. Revisad y responded al usuario o tramitad el cierre a mano.
+            </p>
+            <p style="margin:0;text-align:center;">
+              <a href="${adminUrl}" style="display:inline-block;background-color:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:15px;font-weight:600;">
+                Abrir admin →
+              </a>
+            </p>
+          `,
+        }),
+      });
+
+      if (result.error) {
+        return { ok: false, status: 400, error: result.error.message };
+      }
+
+      return { ok: true, status: 200, data: { success: true } };
+    }
+
     if (tipo === "servicio_publicado") {
       const userId = data.user_id || data.proveedor_id;
       const email =

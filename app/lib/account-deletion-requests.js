@@ -14,6 +14,12 @@ export const ACCOUNT_DELETION_OPEN_STATES = Object.freeze([
 ]);
 
 /**
+ * Días desde created_at para avisar a ADMIN de que el plazo de un mes se acerca.
+ * responded_at marca que ya se envió ese aviso (una sola vez).
+ */
+export const ACCOUNT_DELETION_DEADLINE_WARN_DAYS = 25;
+
+/**
  * @param {unknown} reason
  * @returns {string}
  */
@@ -123,10 +129,7 @@ export async function isAccountDeletionStillBlocked(admin, userId, email) {
 /**
  * Marca solicitudes abiertas como lista_para_revisar si ya no hay bloqueo.
  * NO cierra la cuenta. Avisa a ADMIN_EMAIL por cada una marcada.
- *
- * Forma sencilla de ejecutarla: llamar desde el cron diario
- * (`runAccountDeletionRequestsReadyCron`). Hoy no está cableada en diario.js
- * a propósito (activar cuando la migración esté aplicada en producción).
+ * Cableada en el cron diario vía runAccountDeletionRequestsCron.
  *
  * @param {import("@supabase/supabase-js").SupabaseClient} admin
  * @param {{ limit?: number }} [opts]
@@ -183,6 +186,100 @@ export async function markReadyAccountDeletionRequests(admin, opts = {}) {
         block_reason: row.block_reason,
         email,
       });
+    } catch (err) {
+      stats.errors.push(`${row.id}: ${err?.message || err}`);
+    }
+  }
+
+  return stats;
+}
+
+/**
+ * ¿Debe enviarse el aviso de plazo (25 días abiertos, sin responded_at)?
+ * @param {{ created_at?: string|null, responded_at?: string|null, resolved_at?: string|null, estado?: string }} row
+ * @param {Date} [now]
+ * @param {number} [warnDays]
+ */
+export function shouldWarnAccountDeletionDeadline(
+  row,
+  now = new Date(),
+  warnDays = ACCOUNT_DELETION_DEADLINE_WARN_DAYS,
+) {
+  if (!row || row.resolved_at) return false;
+  if (!ACCOUNT_DELETION_OPEN_STATES.includes(row.estado)) return false;
+  if (row.responded_at) return false;
+  const createdMs = new Date(row.created_at).getTime();
+  if (!Number.isFinite(createdMs)) return false;
+  const ageMs = now.getTime() - createdMs;
+  const thresholdMs = Number(warnDays) * 24 * 60 * 60 * 1000;
+  return ageMs >= thresholdMs;
+}
+
+/**
+ * Avisa una sola vez a ADMIN_EMAIL si la solicitud lleva ≥25 días abierta
+ * sin resolverse. Usa responded_at como marca de “ya avisado del plazo”.
+ * NO cierra la cuenta.
+ *
+ * @param {import("@supabase/supabase-js").SupabaseClient} admin
+ * @param {{ limit?: number, now?: Date|string|number }} [opts]
+ */
+export async function notifyOverdueAccountDeletionRequests(admin, opts = {}) {
+  const limit = Math.min(Math.max(Number(opts.limit) || 50, 1), 200);
+  const now = opts.now ? new Date(opts.now) : new Date();
+  const cutoffIso = new Date(
+    now.getTime() -
+      ACCOUNT_DELETION_DEADLINE_WARN_DAYS * 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const { data: rows, error } = await admin
+    .from("account_deletion_requests")
+    .select("id, user_id, block_reason, estado, created_at, responded_at, resolved_at")
+    .in("estado", [...ACCOUNT_DELETION_OPEN_STATES])
+    .is("responded_at", null)
+    .is("resolved_at", null)
+    .lte("created_at", cutoffIso)
+    .order("created_at", { ascending: true })
+    .limit(limit);
+
+  if (error) throw error;
+
+  const stats = {
+    scanned: (rows || []).length,
+    warned: 0,
+    errors: [],
+  };
+
+  for (const row of rows || []) {
+    try {
+      if (!shouldWarnAccountDeletionDeadline(row, now)) continue;
+
+      const mail = await sendPlatformEmail({
+        tipo: "admin_account_deletion_deadline",
+        request_id: row.id,
+        user_id: row.user_id,
+        block_reason: row.block_reason,
+        created_at: row.created_at,
+      });
+
+      if (!mail?.ok) {
+        stats.errors.push(
+          `${row.id}: email_failed:${mail?.error || "unknown"}`,
+        );
+        continue;
+      }
+
+      const { error: updErr } = await admin
+        .from("account_deletion_requests")
+        .update({ responded_at: now.toISOString() })
+        .eq("id", row.id)
+        .is("responded_at", null);
+
+      if (updErr) {
+        stats.errors.push(`${row.id}: ${updErr.message}`);
+        continue;
+      }
+
+      stats.warned += 1;
     } catch (err) {
       stats.errors.push(`${row.id}: ${err?.message || err}`);
     }
