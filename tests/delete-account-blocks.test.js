@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
+vi.mock("@/app/lib/send-platform-email", () => ({
+  sendPlatformEmail: vi.fn(async () => ({ ok: true, status: 200 })),
+}));
+
 vi.mock("@/app/lib/delete-account-storage", () => ({
   deleteUserSensitiveStorage: vi.fn(async () => {}),
 }));
@@ -115,6 +119,133 @@ describe("executeAccountAnonymizationAndBan bloqueos financieros", () => {
     expect(result.ok).toBe(true);
     expect(deleteUserSensitiveStorage).toHaveBeenCalled();
     expect(admin.rpc).toHaveBeenCalled();
+  });
+});
+
+describe("executeAccountAnonymizationAndBan resuelve account_deletion_requests", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    countActiveBookingsBlockingDelete.mockResolvedValue(0);
+    resolveAccountAnonymizeBlockReason.mockResolvedValue(null);
+  });
+
+  function makeAdminWithDeletionRequests({ updateResult } = {}) {
+    const updateIn = vi.fn(() => ({
+      select: vi.fn(async () => updateResult ?? { data: [], error: null }),
+    }));
+    const updateEq = vi.fn(() => ({
+      in: updateIn,
+    }));
+    const update = vi.fn(() => ({
+      eq: updateEq,
+    }));
+
+    const from = vi.fn((table) => {
+      if (table === "account_deletion_requests") {
+        return { update };
+      }
+      if (table === "bookings") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(async () => ({ data: [], error: null })),
+          })),
+        };
+      }
+      return {
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            maybeSingle: vi.fn(async () => ({
+              data: { nombre: "Ana", foto_perfil: null },
+              error: null,
+            })),
+          })),
+        })),
+      };
+    });
+
+    return {
+      from,
+      update,
+      updateEq,
+      updateIn,
+      rpc: vi.fn(async () => ({ data: { ok: true }, error: null })),
+      auth: {
+        admin: {
+          getUserById: vi.fn(async () => ({ data: { user: {} } })),
+          updateUserById: vi.fn(async () => ({ error: null })),
+          signOut: vi.fn(async () => ({ error: null })),
+        },
+      },
+    };
+  }
+
+  it("cierre con solicitud abierta → queda resuelta", async () => {
+    const admin = makeAdminWithDeletionRequests({
+      updateResult: { data: [{ id: "req-1" }], error: null },
+    });
+
+    const result = await executeAccountAnonymizationAndBan(admin, "u1", {
+      skipFinancialBlocks: true,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(admin.from).toHaveBeenCalledWith("account_deletion_requests");
+    expect(admin.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        estado: "resuelta",
+        resolved_at: expect.any(String),
+      }),
+    );
+    expect(admin.updateEq).toHaveBeenCalledWith("user_id", "u1");
+    expect(admin.updateIn).toHaveBeenCalledWith("estado", [
+      "abierta",
+      "lista_para_revisar",
+    ]);
+  });
+
+  it("cierre sin solicitud → sin error", async () => {
+    const admin = makeAdminWithDeletionRequests({
+      updateResult: { data: [], error: null },
+    });
+
+    const result = await executeAccountAnonymizationAndBan(admin, "u1", {
+      skipFinancialBlocks: true,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(admin.update).toHaveBeenCalled();
+  });
+
+  it("error al actualizar → el cierre sigue siendo correcto", async () => {
+    const admin = makeAdminWithDeletionRequests({
+      updateResult: {
+        data: null,
+        error: {
+          code: "42P01",
+          message: 'relation "account_deletion_requests" does not exist',
+        },
+      },
+    });
+
+    const result = await executeAccountAnonymizationAndBan(admin, "u1", {
+      skipFinancialBlocks: true,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.anonymized).toBe(true);
+    expect(admin.rpc).toHaveBeenCalled();
+  });
+
+  it("no marca resuelta si el cierre falla antes", async () => {
+    resolveAccountAnonymizeBlockReason.mockResolvedValue("deuda_pendiente");
+    const admin = makeAdminWithDeletionRequests();
+
+    const result = await executeAccountAnonymizationAndBan(admin, "u1", {
+      email: "u@test.com",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(admin.update).not.toHaveBeenCalled();
   });
 });
 

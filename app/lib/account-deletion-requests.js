@@ -216,6 +216,60 @@ export function shouldWarnAccountDeletionDeadline(
 }
 
 /**
+ * Tras cierre exitoso de cuenta: marca solicitudes abiertas/lista_para_revisar
+ * como resuelta. No lanza: si falta la tabla o falla el update, registra y sigue.
+ *
+ * @param {import("@supabase/supabase-js").SupabaseClient} admin
+ * @param {string} userId
+ * @param {{ now?: Date|string|number }} [opts]
+ * @returns {Promise<{ updated: number, errors: string[] }>}
+ */
+export async function resolveOpenAccountDeletionRequestsOnAccountClosed(
+  admin,
+  userId,
+  opts = {},
+) {
+  const stats = { updated: 0, errors: [] };
+  if (!admin || !userId) {
+    stats.errors.push("missing_args");
+    return stats;
+  }
+
+  const now = opts.now ? new Date(opts.now) : new Date();
+  const resolvedAt = now.toISOString();
+
+  try {
+    const { data, error } = await admin
+      .from("account_deletion_requests")
+      .update({
+        estado: "resuelta",
+        resolved_at: resolvedAt,
+      })
+      .eq("user_id", userId)
+      .in("estado", [...ACCOUNT_DELETION_OPEN_STATES])
+      .select("id");
+
+    if (error) {
+      const msg = error.message || String(error);
+      console.error(
+        "[account-deletion-requests] resolve_on_close:",
+        msg,
+      );
+      stats.errors.push(msg);
+      return stats;
+    }
+
+    stats.updated = (data || []).length;
+    return stats;
+  } catch (err) {
+    const msg = err?.message || String(err);
+    console.error("[account-deletion-requests] resolve_on_close:", msg);
+    stats.errors.push(msg);
+    return stats;
+  }
+}
+
+/**
  * Avisa una sola vez a ADMIN_EMAIL si la solicitud lleva ≥25 días abierta
  * sin resolverse. Usa responded_at como marca de “ya avisado del plazo”.
  * NO cierra la cuenta.
