@@ -376,11 +376,12 @@ export async function jobMessages(admin, dryRun) {
     pages < MESSAGES_MAX_PAGES
   ) {
     pages += 1;
-    // Candidatos: mensajes aún no anonimizados. La elegibilidad real
-    // (fin de reserva vs antigüedad) se decide por conversación.
+    // Solo mensajes anteriores al cutoff (en booking_end y en fallback).
+    // Además la conversación no debe tener actividad posterior al cutoff.
     let q = admin
       .from("messages")
       .select("id, conversation_id, content, created_at")
+      .lt("created_at", cutoff)
       .neq("content", MSG_PLACEHOLDER)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
@@ -461,11 +462,8 @@ export async function jobMessages(admin, dryRun) {
         else skippedNotEligible += 1;
         continue;
       }
-      // Fallback sin reserva: solo mensajes anteriores al cutoff.
-      if (
-        decision.mode === "message_age_fallback" &&
-        new Date(m.created_at) >= new Date(cutoff)
-      ) {
+      // En todos los modos: el mensaje debe ser anterior al cutoff.
+      if (new Date(m.created_at) >= new Date(cutoff)) {
         skippedNotEligible += 1;
         continue;
       }

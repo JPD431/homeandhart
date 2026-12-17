@@ -237,7 +237,7 @@ describe("retention-guards: aviso, gracia, bloqueos, messages, reports", () => {
     );
   });
 
-  it("mensajes: con reserva → reloj en fin de reserva; sin reserva → fallback", () => {
+  it("mensajes: con reserva → fin de reserva + sin actividad reciente; sin reserva → fallback", () => {
     const cutoff = "2025-01-01T00:00:00.000Z";
     expect(
       conversationMessageRetentionDecision({
@@ -260,8 +260,23 @@ describe("retention-guards: aviso, gracia, bloqueos, messages, reports", () => {
     expect(byBooking.eligible).toBe(true);
     expect(byBooking.mode).toBe("booking_end");
 
+    const bookingOldButChatRecent = conversationMessageRetentionDecision({
+      jointBookings: [
+        {
+          estado: "completada",
+          fecha_fin: "2023-01-01",
+          completada_at: "2023-01-02T12:00:00.000Z",
+        },
+      ],
+      lastMessageAt: "2025-06-01T00:00:00.000Z",
+      cutoffIso: cutoff,
+    });
+    expect(bookingOldButChatRecent.eligible).toBe(false);
+    expect(bookingOldButChatRecent.reason).toBe("recent_activity");
+
     const tooRecentBooking = conversationMessageRetentionDecision({
       jointBookings: [{ estado: "completada", fecha_fin: "2025-06-01" }],
+      lastMessageAt: "2024-01-01T00:00:00.000Z",
       cutoffIso: cutoff,
     });
     expect(tooRecentBooking.eligible).toBe(false);
@@ -686,87 +701,151 @@ describe("jobMessages: incidencia + fin de reserva + cursor", () => {
     }
   });
 
-  it("anonimiza por fin de reserva (no por fecha del mensaje reciente)", async () => {
-    const prev = RETENTION.MESSAGES_DAYS;
-    RETENTION.MESSAGES_DAYS = 365;
-    try {
-      const recent = new Date();
-      recent.setUTCMonth(recent.getUTCMonth() - 1);
-      const msgsPage1 = [
-        {
-          id: "m1",
-          conversation_id: "c1",
-          content: "hola",
-          created_at: recent.toISOString(),
-        },
-      ];
-
-      let messagesCalls = 0;
-      let bookingsCalls = 0;
-      const updateChain = makeChain({ data: null, error: null });
-
-      const admin = {
-        from: vi.fn((table) => {
-          if (table === "messages") {
-            messagesCalls += 1;
-            if (messagesCalls === 1) {
-              return makeChain({ data: msgsPage1, error: null });
-            }
-            if (messagesCalls === 2) {
-              return makeChain({
-                data: [
-                  {
-                    conversation_id: "c1",
-                    created_at: recent.toISOString(),
-                  },
-                ],
-                error: null,
-              });
-            }
-            if (messagesCalls === 3) {
-              return updateChain;
-            }
-            return makeChain({ data: [], error: null });
+  function buildMessagesAdmin({
+    msgCreatedAt,
+    lastMessageAt,
+    bookingFechaFin,
+    bookingCompletadaAt,
+  }) {
+    const msgsPage1 = [
+      {
+        id: "m1",
+        conversation_id: "c1",
+        content: "hola",
+        created_at: msgCreatedAt,
+      },
+    ];
+    let messagesCalls = 0;
+    let bookingsCalls = 0;
+    const updateChain = makeChain({ data: null, error: null });
+    const admin = {
+      from: vi.fn((table) => {
+        if (table === "messages") {
+          messagesCalls += 1;
+          if (messagesCalls === 1) {
+            // Query con .lt(created_at, cutoff): si el mensaje es reciente,
+            // el mock aún puede devolverlo; el job/decision deben filtrar.
+            const cutoffMs = Date.now() - 365 * 24 * 60 * 60 * 1000;
+            const inQueryWindow = new Date(msgCreatedAt).getTime() < cutoffMs;
+            return makeChain({
+              data: inQueryWindow ? msgsPage1 : [],
+              error: null,
+            });
           }
-          if (table === "conversations") {
+          if (messagesCalls === 2) {
             return makeChain({
               data: [
                 {
-                  id: "c1",
-                  participant_a_id: "a",
-                  participant_b_id: "b",
+                  conversation_id: "c1",
+                  created_at: lastMessageAt,
                 },
               ],
               error: null,
             });
           }
-          if (table === "bookings") {
-            bookingsCalls += 1;
-            // 1-2 active empty; 3-4 incidencia empty; 5 joint asCliente
-            if (bookingsCalls === 5) {
-              return makeChain({
-                data: [
-                  {
-                    id: "bk1",
-                    estado: "completada",
-                    fecha_fin: "2023-01-15",
-                    completada_at: "2023-01-16T10:00:00.000Z",
-                    services: { proveedor_id: "b" },
-                  },
-                ],
-                error: null,
-              });
-            }
-            return makeChain({ data: [], error: null });
+          if (messagesCalls === 3) {
+            return updateChain;
           }
           return makeChain({ data: [], error: null });
-        }),
-      };
+        }
+        if (table === "conversations") {
+          return makeChain({
+            data: [
+              {
+                id: "c1",
+                participant_a_id: "a",
+                participant_b_id: "b",
+              },
+            ],
+            error: null,
+          });
+        }
+        if (table === "bookings") {
+          bookingsCalls += 1;
+          // 1-2 active empty; 3-4 incidencia empty; 5 joint asCliente
+          if (bookingsCalls === 5) {
+            return makeChain({
+              data: [
+                {
+                  id: "bk1",
+                  estado: "completada",
+                  fecha_fin: bookingFechaFin,
+                  completada_at: bookingCompletadaAt,
+                  services: { proveedor_id: "b" },
+                },
+              ],
+              error: null,
+            });
+          }
+          return makeChain({ data: [], error: null });
+        }
+        return makeChain({ data: [], error: null });
+      }),
+      _updateChain: updateChain,
+    };
+    return admin;
+  }
 
+  it("(a) reserva hace 13 meses + mensaje de ayer → NO anonimiza", async () => {
+    const prev = RETENTION.MESSAGES_DAYS;
+    RETENTION.MESSAGES_DAYS = 365;
+    try {
+      const yesterday = new Date();
+      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+      const end13m = new Date();
+      end13m.setUTCMonth(end13m.getUTCMonth() - 13);
+      const admin = buildMessagesAdmin({
+        msgCreatedAt: yesterday.toISOString(),
+        lastMessageAt: yesterday.toISOString(),
+        bookingFechaFin: end13m.toISOString().slice(0, 10),
+        bookingCompletadaAt: end13m.toISOString(),
+      });
+      const result = await jobMessages(admin, false);
+      expect(result.affected).toBe(0);
+      expect(admin._updateChain.update).not.toHaveBeenCalled();
+    } finally {
+      RETENTION.MESSAGES_DAYS = prev;
+    }
+  });
+
+  it("(b) reserva hace 13 meses + último mensaje hace 13 meses → sí anonimiza", async () => {
+    const prev = RETENTION.MESSAGES_DAYS;
+    RETENTION.MESSAGES_DAYS = 365;
+    try {
+      const end13m = new Date();
+      end13m.setUTCMonth(end13m.getUTCMonth() - 13);
+      const admin = buildMessagesAdmin({
+        msgCreatedAt: end13m.toISOString(),
+        lastMessageAt: end13m.toISOString(),
+        bookingFechaFin: end13m.toISOString().slice(0, 10),
+        bookingCompletadaAt: end13m.toISOString(),
+      });
       const result = await jobMessages(admin, false);
       expect(result.affected).toBe(1);
       expect(result.details.by_booking_end).toBe(1);
-      expect(updateChain.update).toHaveBeenCalled();
+      expect(admin._updateChain.update).toHaveBeenCalled();
+    } finally {
+      RETENTION.MESSAGES_DAYS = prev;
+    }
+  });
+
+  it("(c) reserva terminada hace 6 meses → no anonimiza", async () => {
+    const prev = RETENTION.MESSAGES_DAYS;
+    RETENTION.MESSAGES_DAYS = 365;
+    try {
+      const end6m = new Date();
+      end6m.setUTCMonth(end6m.getUTCMonth() - 6);
+      const msgOld = new Date();
+      msgOld.setUTCMonth(msgOld.getUTCMonth() - 13);
+      const admin = buildMessagesAdmin({
+        msgCreatedAt: msgOld.toISOString(),
+        lastMessageAt: msgOld.toISOString(),
+        bookingFechaFin: end6m.toISOString().slice(0, 10),
+        bookingCompletadaAt: end6m.toISOString(),
+      });
+      const result = await jobMessages(admin, false);
+      expect(result.affected).toBe(0);
+      expect(admin._updateChain.update).not.toHaveBeenCalled();
     } finally {
       RETENTION.MESSAGES_DAYS = prev;
     }

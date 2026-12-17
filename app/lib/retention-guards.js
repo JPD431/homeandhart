@@ -198,7 +198,10 @@ export function maxJointBookingEndIso(bookings = []) {
 /**
  * Elegibilidad de anonimizar mensajes de una conversación.
  * - Con reserva ligada (par cliente/proveedor): 12 meses desde fin de Reserva.
- * - Sin reserva: fallback = antigüedad del último mensaje (criterio histórico).
+ * - Sin reserva: fallback por antigüedad.
+ * En TODOS los modos: la conversación no debe tener actividad posterior al
+ * cutoff (último mensaje &lt; cutoff). Cada mensaje candidato debe cumplir
+ * además created_at &lt; cutoff (lo aplica el job).
  *
  * @param {{
  *   hasActiveBooking?: boolean,
@@ -223,6 +226,10 @@ export function conversationMessageRetentionDecision(input) {
     return { eligible: false, mode: "protected", reason: "protected" };
   }
 
+  const last = input.lastMessageAt;
+  const noRecentActivity =
+    Boolean(last) && new Date(last) < new Date(cutoffIso);
+
   const joints = Array.isArray(input.jointBookings) ? input.jointBookings : [];
   if (joints.length > 0) {
     const bookingEnd = maxJointBookingEndIso(joints);
@@ -234,23 +241,30 @@ export function conversationMessageRetentionDecision(input) {
         booking_end: null,
       };
     }
-    if (new Date(bookingEnd) < new Date(cutoffIso)) {
+    if (new Date(bookingEnd) >= new Date(cutoffIso)) {
       return {
-        eligible: true,
+        eligible: false,
         mode: "booking_end",
+        reason: "booking_not_old_enough",
+        booking_end: bookingEnd,
+      };
+    }
+    if (!noRecentActivity) {
+      return {
+        eligible: false,
+        mode: "booking_end",
+        reason: "recent_activity",
         booking_end: bookingEnd,
       };
     }
     return {
-      eligible: false,
+      eligible: true,
       mode: "booking_end",
-      reason: "booking_not_old_enough",
       booking_end: bookingEnd,
     };
   }
 
-  const last = input.lastMessageAt;
-  if (last && new Date(last) < new Date(cutoffIso)) {
+  if (noRecentActivity) {
     return { eligible: true, mode: "message_age_fallback" };
   }
   return {
