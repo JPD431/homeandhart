@@ -1,0 +1,192 @@
+/**
+ * Solicitudes de cierre de cuenta cuando el borrado está bloqueado.
+ * No cierra la cuenta automáticamente al desbloquearse: solo registra /
+ * marca lista_para_revisar para intervención humana.
+ */
+
+import { sendPlatformEmail } from "@/app/lib/send-platform-email";
+import { resolveAccountAnonymizeBlockReason } from "@/app/lib/account-anonymize-blocks";
+import { countActiveBookingsBlockingDelete } from "@/app/lib/delete-account-active-bookings";
+
+export const ACCOUNT_DELETION_OPEN_STATES = Object.freeze([
+  "abierta",
+  "lista_para_revisar",
+]);
+
+/**
+ * @param {unknown} reason
+ * @returns {string}
+ */
+export function normalizeDeletionBlockReason(reason) {
+  const r = String(reason || "").trim();
+  return r || "unknown";
+}
+
+/**
+ * Mensaje de UI (es/en) tras registrar la solicitud en un 409.
+ * @param {'es'|'en'|string} [lang]
+ */
+export function messageForRegisteredDeletionRequest(lang = "es") {
+  if (String(lang).toLowerCase().startsWith("en")) {
+    return "We have registered your account closure request. We will process it as soon as the blocking reason is resolved and will reply within one month at the latest.";
+  }
+  return "Hemos registrado tu solicitud de cierre de cuenta. La tramitaremos en cuanto se resuelva el motivo del bloqueo y te responderemos como máximo en un mes.";
+}
+
+/**
+ * Busca una solicitud aún abierta del usuario.
+ * @param {import("@supabase/supabase-js").SupabaseClient} admin
+ * @param {string} userId
+ */
+export async function findOpenAccountDeletionRequest(admin, userId) {
+  const { data, error } = await admin
+    .from("account_deletion_requests")
+    .select("id, user_id, block_reason, estado, created_at")
+    .eq("user_id", userId)
+    .in("estado", [...ACCOUNT_DELETION_OPEN_STATES])
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data || null;
+}
+
+/**
+ * Registra la solicitud si no hay otra abierta. Avisa a ADMIN_EMAIL solo al crear.
+ * @param {import("@supabase/supabase-js").SupabaseClient} admin
+ * @param {{ userId: string, blockReason: string, email?: string|null }} input
+ * @returns {Promise<{ created: boolean, id: string|null, email_ok?: boolean }>}
+ */
+export async function registerAccountDeletionRequest(admin, input) {
+  const userId = input?.userId;
+  const blockReason = normalizeDeletionBlockReason(input?.blockReason);
+  if (!userId) {
+    return { created: false, id: null };
+  }
+
+  const existing = await findOpenAccountDeletionRequest(admin, userId);
+  if (existing?.id) {
+    return { created: false, id: existing.id };
+  }
+
+  const { data, error } = await admin
+    .from("account_deletion_requests")
+    .insert({
+      user_id: userId,
+      block_reason: blockReason,
+      estado: "abierta",
+    })
+    .select("id")
+    .single();
+
+  if (error) throw error;
+
+  const mail = await sendPlatformEmail({
+    tipo: "admin_account_deletion_request",
+    request_id: data.id,
+    user_id: userId,
+    block_reason: blockReason,
+    email: input.email || null,
+  });
+
+  return {
+    created: true,
+    id: data.id,
+    email_ok: mail?.ok === true,
+  };
+}
+
+/**
+ * ¿La cuenta sigue bloqueada para borrado?
+ * @param {import("@supabase/supabase-js").SupabaseClient} admin
+ * @param {string} userId
+ * @param {string|null|undefined} [email]
+ */
+export async function isAccountDeletionStillBlocked(admin, userId, email) {
+  const blockReason = await resolveAccountAnonymizeBlockReason(
+    admin,
+    userId,
+    email || null,
+    { ignoreCredito: true },
+  );
+  if (blockReason) {
+    return { blocked: true, reason: blockReason };
+  }
+  const active = await countActiveBookingsBlockingDelete(admin, userId);
+  if (active > 0) {
+    return { blocked: true, reason: "active_bookings" };
+  }
+  return { blocked: false, reason: null };
+}
+
+/**
+ * Marca solicitudes abiertas como lista_para_revisar si ya no hay bloqueo.
+ * NO cierra la cuenta. Avisa a ADMIN_EMAIL por cada una marcada.
+ *
+ * Forma sencilla de ejecutarla: llamar desde el cron diario
+ * (`runAccountDeletionRequestsReadyCron`). Hoy no está cableada en diario.js
+ * a propósito (activar cuando la migración esté aplicada en producción).
+ *
+ * @param {import("@supabase/supabase-js").SupabaseClient} admin
+ * @param {{ limit?: number }} [opts]
+ */
+export async function markReadyAccountDeletionRequests(admin, opts = {}) {
+  const limit = Math.min(Math.max(Number(opts.limit) || 50, 1), 200);
+  const { data: openRows, error } = await admin
+    .from("account_deletion_requests")
+    .select("id, user_id, block_reason, estado")
+    .eq("estado", "abierta")
+    .not("user_id", "is", null)
+    .order("created_at", { ascending: true })
+    .limit(limit);
+
+  if (error) throw error;
+
+  const stats = {
+    scanned: (openRows || []).length,
+    marked_ready: 0,
+    still_blocked: 0,
+    errors: [],
+  };
+
+  for (const row of openRows || []) {
+    try {
+      const { data: authData } = await admin.auth.admin.getUserById(row.user_id);
+      const email = authData?.user?.email || null;
+      const status = await isAccountDeletionStillBlocked(
+        admin,
+        row.user_id,
+        email,
+      );
+      if (status.blocked) {
+        stats.still_blocked += 1;
+        continue;
+      }
+
+      const { error: updErr } = await admin
+        .from("account_deletion_requests")
+        .update({ estado: "lista_para_revisar" })
+        .eq("id", row.id)
+        .eq("estado", "abierta");
+
+      if (updErr) {
+        stats.errors.push(`${row.id}: ${updErr.message}`);
+        continue;
+      }
+
+      stats.marked_ready += 1;
+      await sendPlatformEmail({
+        tipo: "admin_account_deletion_ready",
+        request_id: row.id,
+        user_id: row.user_id,
+        block_reason: row.block_reason,
+        email,
+      });
+    } catch (err) {
+      stats.errors.push(`${row.id}: ${err?.message || err}`);
+    }
+  }
+
+  return stats;
+}

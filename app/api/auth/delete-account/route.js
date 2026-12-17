@@ -6,6 +6,10 @@ import {
   resolveAccountAnonymizeBlockReason,
   shouldRequireConfirmLoss,
 } from "@/app/lib/account-anonymize-blocks";
+import {
+  messageForRegisteredDeletionRequest,
+  registerAccountDeletionRequest,
+} from "@/app/lib/account-deletion-requests";
 import { countActiveBookingsBlockingDelete } from "@/app/lib/delete-account-active-bookings";
 import { executeAccountAnonymizationAndBan } from "@/app/lib/delete-account-execute";
 
@@ -24,11 +28,62 @@ function getAdmin() {
 }
 
 /**
+ * Registra la solicitud de cierre (sin duplicar) y construye el 409.
+ * @param {import("@supabase/supabase-js").SupabaseClient} supabaseAdmin
+ * @param {{
+ *   userId: string,
+ *   email?: string|null,
+ *   code: "account_blocked"|"active_bookings",
+ *   reason: string,
+ *   lang?: string,
+ * }} opts
+ */
+async function blockedDeletionResponse(supabaseAdmin, opts) {
+  let requestRegistered = false;
+  let requestId = null;
+  try {
+    const reg = await registerAccountDeletionRequest(supabaseAdmin, {
+      userId: opts.userId,
+      blockReason: opts.reason,
+      email: opts.email || null,
+    });
+    requestRegistered = true;
+    requestId = reg.id;
+  } catch (err) {
+    console.error(
+      "[delete-account] register deletion request:",
+      err?.message || err,
+    );
+  }
+
+  const lang = opts.lang || "es";
+  const base =
+    opts.code === "active_bookings"
+      ? lang === "en"
+        ? "You have active bookings. Complete or cancel them before deleting your account."
+        : "Tienes reservas activas. Complétalas o cancélalas antes de eliminar tu cuenta."
+      : messageForAccountDeleteBlock(opts.reason, lang);
+
+  const registeredMsg = messageForRegisteredDeletionRequest(lang);
+
+  return Response.json(
+    {
+      code: opts.code,
+      reason: opts.reason,
+      request_registered: requestRegistered,
+      request_id: requestId,
+      error: requestRegistered ? `${base} ${registeredMsg}` : base,
+    },
+    { status: 409 },
+  );
+}
+
+/**
  * Borrado RGPD de la cuenta del usuario autenticado.
  * Orden: verificar bloqueo → aviso de pérdida (crédito/premios) → storage →
  * anonimizar BD (RPC) → ban + scrub auth
  * (SIN deleteUser: profiles_id_fkey es ON DELETE CASCADE y destruiría el historial).
- * Body: { confirm: true, confirm_loss?: true }
+ * Body: { confirm: true, confirm_loss?: true, lang?: "es"|"en" }
  */
 export async function POST(request) {
   try {
@@ -48,6 +103,12 @@ export async function POST(request) {
     } catch {
       body = {};
     }
+
+    const lang = String(body?.lang || "es")
+      .toLowerCase()
+      .startsWith("en")
+      ? "en"
+      : "es";
 
     if (body?.confirm !== true) {
       return Response.json(
@@ -91,14 +152,13 @@ export async function POST(request) {
     }
 
     if (blockReason) {
-      return Response.json(
-        {
-          code: "account_blocked",
-          reason: blockReason,
-          error: messageForAccountDeleteBlock(blockReason, "es"),
-        },
-        { status: 409 },
-      );
+      return blockedDeletionResponse(supabaseAdmin, {
+        userId: user.id,
+        email: user.email || null,
+        code: "account_blocked",
+        reason: blockReason,
+        lang,
+      });
     }
 
     let activeCount = 0;
@@ -122,14 +182,13 @@ export async function POST(request) {
     }
 
     if (activeCount > 0) {
-      return Response.json(
-        {
-          error:
-            "Tienes reservas activas. Complétalas o cancélalas antes de eliminar tu cuenta.",
-          code: "active_bookings",
-        },
-        { status: 409 },
-      );
+      return blockedDeletionResponse(supabaseAdmin, {
+        userId: user.id,
+        email: user.email || null,
+        code: "active_bookings",
+        reason: "active_bookings",
+        lang,
+      });
     }
 
     let loss = { credito: 0, cupos: 0, reservas_sin_comision: 0 };
@@ -176,25 +235,22 @@ export async function POST(request) {
 
     if (!result.ok) {
       if (result.code === "active_bookings") {
-        return Response.json(
-          {
-            error:
-              result.error ||
-              "Tienes reservas activas. Complétalas o cancélalas antes de eliminar tu cuenta.",
-            code: "active_bookings",
-          },
-          { status: 409 },
-        );
+        return blockedDeletionResponse(supabaseAdmin, {
+          userId: user.id,
+          email: user.email || null,
+          code: "active_bookings",
+          reason: "active_bookings",
+          lang,
+        });
       }
       if (result.code === "account_blocked") {
-        return Response.json(
-          {
-            code: "account_blocked",
-            reason: result.reason,
-            error: result.error,
-          },
-          { status: 409 },
-        );
+        return blockedDeletionResponse(supabaseAdmin, {
+          userId: user.id,
+          email: user.email || null,
+          code: "account_blocked",
+          reason: result.reason || "unknown",
+          lang,
+        });
       }
       if (result.code === "auth_ban_failed") {
         return Response.json(

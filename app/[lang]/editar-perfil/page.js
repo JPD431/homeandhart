@@ -2929,6 +2929,7 @@ function EditarPerfilContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           confirm: true,
+          lang,
           ...(confirmLoss ? { confirm_loss: true } : {}),
         }),
       });
@@ -2959,8 +2960,7 @@ function EditarPerfilContent() {
         setDeleteLossConfirm(null);
         setErrorMessage(
           data.error ||
-            t.editarPerfil.eliminarErr ||
-            "No se puede eliminar la cuenta en este momento.",
+            `${t.editarPerfil.eliminarErr || "No se puede eliminar la cuenta en este momento."} ${t.editarPerfil.eliminarSolicitudRegistrada || ""}`.trim(),
         );
         setDeleteAccountBlockReason(data.reason || "");
         return;
@@ -2968,7 +2968,10 @@ function EditarPerfilContent() {
 
       if (res.status === 409 || data.code === "active_bookings") {
         setDeleteLossConfirm(null);
-        setErrorMessage(data.error || t.editarPerfil.eliminarActivasMsg);
+        setErrorMessage(
+          data.error ||
+            `${t.editarPerfil.eliminarActivasMsg} ${t.editarPerfil.eliminarSolicitudRegistrada || ""}`.trim(),
+        );
         setDeleteAccountBlockReason("");
         return;
       }
