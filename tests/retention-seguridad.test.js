@@ -23,22 +23,29 @@ import { isExcludedFromUserEmailSequences } from "@/app/lib/email-sequence-recip
 import { executeAccountAnonymizationAndBan } from "@/app/lib/delete-account-execute";
 import {
   assertRetentionSafe,
+  CONSERVACION_PURGA_ACTIVA,
   effectiveEmailLogsDays,
   EMAIL_LOGS_MIN_DAYS,
+  INACTIVE_WARNING_GRACE_DAYS,
   RETENTION,
   RETENTION_PROPOSED,
   RETENTION_UNTOUCHABLE_TABLES,
 } from "@/app/lib/retention-policy";
 import {
   bookingProtectsMessages,
+  bookingRetentionEndIso,
+  conversationMessageRetentionDecision,
   getInactiveAnonymizeBlockReason,
   hasCompletedInactiveGrace,
+  isBookingIncidenciaTextEligibleForScrub,
   isClosedReportEligibleForScrub,
   isInactiveWarningStillValid,
+  maxJointBookingEndIso,
   nextMessageCursor,
   shouldMarkInactiveWarning,
 } from "@/app/lib/retention-guards";
 import {
+  jobBookingIncidenciaTexts,
   jobInactiveAccounts,
   jobMessages,
 } from "@/app/lib/cron/retention-jobs";
@@ -49,25 +56,38 @@ describe("retention-policy: plazos off + proposed + email_logs floor", () => {
     expect(RETENTION.NOTIFICATIONS_READ_DAYS).toBeNull();
     expect(RETENTION.NOTIFICATIONS_UNREAD_DAYS).toBeNull();
     expect(RETENTION.REPORTS_RESOLVED_DAYS).toBeNull();
+    expect(RETENTION.BOOKING_INCIDENCIA_TEXT_DAYS).toBeNull();
     expect(RETENTION.INACTIVE_ACCOUNT_DAYS).toBeNull();
     expect(RETENTION.EMAIL_LOGS_DAYS).toBeNull();
+    expect(CONSERVACION_PURGA_ACTIVA).toBe(false);
   });
 
-  it("RETENTION_PROPOSED documenta los plazos (mensajes 365, notif 180, incidencias/reports 365, inactivas 730)", () => {
+  it("RETENTION_PROPOSED alineado con privacidad 2026-12 §6", () => {
     expect(RETENTION_PROPOSED.MESSAGES_DAYS).toBe(365);
     expect(RETENTION_PROPOSED.NOTIFICATIONS_READ_DAYS).toBe(180);
-    expect(RETENTION_PROPOSED.NOTIFICATIONS_UNREAD_DAYS).toBe(365);
+    expect(RETENTION_PROPOSED.NOTIFICATIONS_UNREAD_DAYS).toBe(180);
+    expect(RETENTION_PROPOSED.NOTIFICATIONS_READ_DAYS).toBe(
+      RETENTION_PROPOSED.NOTIFICATIONS_UNREAD_DAYS,
+    );
     expect(RETENTION_PROPOSED.REPORTS_RESOLVED_DAYS).toBe(365);
+    expect(RETENTION_PROPOSED.BOOKING_INCIDENCIA_TEXT_DAYS).toBe(365);
     expect(RETENTION_PROPOSED.INACTIVE_ACCOUNT_DAYS).toBe(730);
-    expect(RETENTION_PROPOSED.EMAIL_LOGS_DAYS).toBeGreaterThanOrEqual(30);
+    expect(RETENTION_PROPOSED.EMAIL_LOGS_DAYS).toBe(180);
+    expect(RETENTION_PROPOSED.EMAIL_LOGS_DAYS).toBeGreaterThan(
+      INACTIVE_WARNING_GRACE_DAYS,
+    );
+    expect(RETENTION_PROPOSED.EMAIL_LOGS_DAYS).toBeGreaterThanOrEqual(
+      EMAIL_LOGS_MIN_DAYS,
+    );
   });
 
-  it("EMAIL_LOGS efectivo nunca baja de 30 días", () => {
+  it("EMAIL_LOGS efectivo nunca baja de 30 días; 180 se respeta", () => {
     expect(effectiveEmailLogsDays(null)).toBeNull();
     expect(effectiveEmailLogsDays(7)).toBe(EMAIL_LOGS_MIN_DAYS);
     expect(effectiveEmailLogsDays(14)).toBe(EMAIL_LOGS_MIN_DAYS);
     expect(effectiveEmailLogsDays(30)).toBe(30);
     expect(effectiveEmailLogsDays(90)).toBe(90);
+    expect(effectiveEmailLogsDays(180)).toBe(180);
   });
 
   it("assertRetentionSafe falla si un job intenta tocar tablas intocables", () => {
@@ -201,6 +221,110 @@ describe("retention-guards: aviso, gracia, bloqueos, messages, reports", () => {
       ]),
     ).toEqual({ id: "b", created_at: "2020-01-02T00:00:00.000Z" });
   });
+
+  it("bookingRetentionEndIso usa completada_at o fecha_fin", () => {
+    expect(
+      bookingRetentionEndIso({
+        completada_at: "2024-06-01T10:00:00.000Z",
+        fecha_fin: "2024-05-01",
+      }),
+    ).toBe("2024-06-01T10:00:00.000Z");
+    expect(bookingRetentionEndIso({ fecha_fin: "2024-05-01" })).toBe(
+      "2024-05-01T23:59:59.999Z",
+    );
+    expect(bookingRetentionEndIso({ fecha_inicio: "2024-04-10" })).toBe(
+      "2024-04-10T23:59:59.999Z",
+    );
+  });
+
+  it("mensajes: con reserva → fin de reserva + sin actividad reciente; sin reserva → fallback", () => {
+    const cutoff = "2025-01-01T00:00:00.000Z";
+    expect(
+      conversationMessageRetentionDecision({
+        hasActiveBooking: true,
+        cutoffIso: cutoff,
+      }).mode,
+    ).toBe("protected");
+
+    const byBooking = conversationMessageRetentionDecision({
+      jointBookings: [
+        {
+          estado: "completada",
+          fecha_fin: "2023-01-01",
+          completada_at: "2023-01-02T12:00:00.000Z",
+        },
+      ],
+      lastMessageAt: "2024-12-01T00:00:00.000Z",
+      cutoffIso: cutoff,
+    });
+    expect(byBooking.eligible).toBe(true);
+    expect(byBooking.mode).toBe("booking_end");
+
+    const bookingOldButChatRecent = conversationMessageRetentionDecision({
+      jointBookings: [
+        {
+          estado: "completada",
+          fecha_fin: "2023-01-01",
+          completada_at: "2023-01-02T12:00:00.000Z",
+        },
+      ],
+      lastMessageAt: "2025-06-01T00:00:00.000Z",
+      cutoffIso: cutoff,
+    });
+    expect(bookingOldButChatRecent.eligible).toBe(false);
+    expect(bookingOldButChatRecent.reason).toBe("recent_activity");
+
+    const tooRecentBooking = conversationMessageRetentionDecision({
+      jointBookings: [{ estado: "completada", fecha_fin: "2025-06-01" }],
+      lastMessageAt: "2024-01-01T00:00:00.000Z",
+      cutoffIso: cutoff,
+    });
+    expect(tooRecentBooking.eligible).toBe(false);
+    expect(tooRecentBooking.mode).toBe("booking_end");
+
+    const fallback = conversationMessageRetentionDecision({
+      jointBookings: [],
+      lastMessageAt: "2023-01-01T00:00:00.000Z",
+      cutoffIso: cutoff,
+    });
+    expect(fallback.eligible).toBe(true);
+    expect(fallback.mode).toBe("message_age_fallback");
+
+    expect(
+      maxJointBookingEndIso([
+        { estado: "completada", fecha_fin: "2023-01-01" },
+        { estado: "confirmada", fecha_fin: "2025-01-01" },
+      ]),
+    ).toBe("2023-01-01T23:59:59.999Z");
+  });
+
+  it("scrub textos incidencia_resuelta desde resolucion_at", () => {
+    const cutoff = "2025-01-01T00:00:00.000Z";
+    expect(
+      isBookingIncidenciaTextEligibleForScrub(
+        {
+          estado: "incidencia_resuelta",
+          resolucion_at: "2024-01-01T00:00:00.000Z",
+        },
+        cutoff,
+      ),
+    ).toBe(true);
+    expect(
+      isBookingIncidenciaTextEligibleForScrub(
+        {
+          estado: "incidencia_resuelta",
+          resolucion_at: "2025-06-01T00:00:00.000Z",
+        },
+        cutoff,
+      ),
+    ).toBe(false);
+    expect(
+      isBookingIncidenciaTextEligibleForScrub(
+        { estado: "incidencia", resolucion_at: "2020-01-01T00:00:00.000Z" },
+        cutoff,
+      ),
+    ).toBe(false);
+  });
 });
 
 function makeChain(result) {
@@ -213,8 +337,10 @@ function makeChain(result) {
     "lt",
     "gt",
     "or",
+    "not",
     "order",
     "limit",
+    "range",
     "update",
     "delete",
     "insert",
@@ -497,7 +623,7 @@ describe("jobInactiveAccounts: email fail, reaviso, bloqueos", () => {
   });
 });
 
-describe("jobMessages: incidencia + cursor no atasca", () => {
+describe("jobMessages: incidencia + fin de reserva + cursor", () => {
   it("no anonimiza si hay incidencia entre participantes y avanza cursor", async () => {
     const prev = RETENTION.MESSAGES_DAYS;
     RETENTION.MESSAGES_DAYS = 365;
@@ -520,7 +646,6 @@ describe("jobMessages: incidencia + cursor no atasca", () => {
         from: vi.fn((table) => {
           if (table === "messages") {
             messagesCalls += 1;
-            // Odd calls in loop: candidate pages; even: recentCheck. After page1 empty pages.
             if (messagesCalls === 1) {
               return makeChain({ data: msgsPage1, error: null });
             }
@@ -573,6 +698,192 @@ describe("jobMessages: incidencia + cursor no atasca", () => {
       expect(result.details.pages).toBeGreaterThanOrEqual(1);
     } finally {
       RETENTION.MESSAGES_DAYS = prev;
+    }
+  });
+
+  function buildMessagesAdmin({
+    msgCreatedAt,
+    lastMessageAt,
+    bookingFechaFin,
+    bookingCompletadaAt,
+  }) {
+    const msgsPage1 = [
+      {
+        id: "m1",
+        conversation_id: "c1",
+        content: "hola",
+        created_at: msgCreatedAt,
+      },
+    ];
+    let messagesCalls = 0;
+    let bookingsCalls = 0;
+    const updateChain = makeChain({ data: null, error: null });
+    const admin = {
+      from: vi.fn((table) => {
+        if (table === "messages") {
+          messagesCalls += 1;
+          if (messagesCalls === 1) {
+            // Query con .lt(created_at, cutoff): si el mensaje es reciente,
+            // el mock aún puede devolverlo; el job/decision deben filtrar.
+            const cutoffMs = Date.now() - 365 * 24 * 60 * 60 * 1000;
+            const inQueryWindow = new Date(msgCreatedAt).getTime() < cutoffMs;
+            return makeChain({
+              data: inQueryWindow ? msgsPage1 : [],
+              error: null,
+            });
+          }
+          if (messagesCalls === 2) {
+            return makeChain({
+              data: [
+                {
+                  conversation_id: "c1",
+                  created_at: lastMessageAt,
+                },
+              ],
+              error: null,
+            });
+          }
+          if (messagesCalls === 3) {
+            return updateChain;
+          }
+          return makeChain({ data: [], error: null });
+        }
+        if (table === "conversations") {
+          return makeChain({
+            data: [
+              {
+                id: "c1",
+                participant_a_id: "a",
+                participant_b_id: "b",
+              },
+            ],
+            error: null,
+          });
+        }
+        if (table === "bookings") {
+          bookingsCalls += 1;
+          // 1-2 active empty; 3-4 incidencia empty; 5 joint asCliente
+          if (bookingsCalls === 5) {
+            return makeChain({
+              data: [
+                {
+                  id: "bk1",
+                  estado: "completada",
+                  fecha_fin: bookingFechaFin,
+                  completada_at: bookingCompletadaAt,
+                  services: { proveedor_id: "b" },
+                },
+              ],
+              error: null,
+            });
+          }
+          return makeChain({ data: [], error: null });
+        }
+        return makeChain({ data: [], error: null });
+      }),
+      _updateChain: updateChain,
+    };
+    return admin;
+  }
+
+  it("(a) reserva hace 13 meses + mensaje de ayer → NO anonimiza", async () => {
+    const prev = RETENTION.MESSAGES_DAYS;
+    RETENTION.MESSAGES_DAYS = 365;
+    try {
+      const yesterday = new Date();
+      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+      const end13m = new Date();
+      end13m.setUTCMonth(end13m.getUTCMonth() - 13);
+      const admin = buildMessagesAdmin({
+        msgCreatedAt: yesterday.toISOString(),
+        lastMessageAt: yesterday.toISOString(),
+        bookingFechaFin: end13m.toISOString().slice(0, 10),
+        bookingCompletadaAt: end13m.toISOString(),
+      });
+      const result = await jobMessages(admin, false);
+      expect(result.affected).toBe(0);
+      expect(admin._updateChain.update).not.toHaveBeenCalled();
+    } finally {
+      RETENTION.MESSAGES_DAYS = prev;
+    }
+  });
+
+  it("(b) reserva hace 13 meses + último mensaje hace 13 meses → sí anonimiza", async () => {
+    const prev = RETENTION.MESSAGES_DAYS;
+    RETENTION.MESSAGES_DAYS = 365;
+    try {
+      const end13m = new Date();
+      end13m.setUTCMonth(end13m.getUTCMonth() - 13);
+      const admin = buildMessagesAdmin({
+        msgCreatedAt: end13m.toISOString(),
+        lastMessageAt: end13m.toISOString(),
+        bookingFechaFin: end13m.toISOString().slice(0, 10),
+        bookingCompletadaAt: end13m.toISOString(),
+      });
+      const result = await jobMessages(admin, false);
+      expect(result.affected).toBe(1);
+      expect(result.details.by_booking_end).toBe(1);
+      expect(admin._updateChain.update).toHaveBeenCalled();
+    } finally {
+      RETENTION.MESSAGES_DAYS = prev;
+    }
+  });
+
+  it("(c) reserva terminada hace 6 meses → no anonimiza", async () => {
+    const prev = RETENTION.MESSAGES_DAYS;
+    RETENTION.MESSAGES_DAYS = 365;
+    try {
+      const end6m = new Date();
+      end6m.setUTCMonth(end6m.getUTCMonth() - 6);
+      const msgOld = new Date();
+      msgOld.setUTCMonth(msgOld.getUTCMonth() - 13);
+      const admin = buildMessagesAdmin({
+        msgCreatedAt: msgOld.toISOString(),
+        lastMessageAt: msgOld.toISOString(),
+        bookingFechaFin: end6m.toISOString().slice(0, 10),
+        bookingCompletadaAt: end6m.toISOString(),
+      });
+      const result = await jobMessages(admin, false);
+      expect(result.affected).toBe(0);
+      expect(admin._updateChain.update).not.toHaveBeenCalled();
+    } finally {
+      RETENTION.MESSAGES_DAYS = prev;
+    }
+  });
+});
+
+describe("jobBookingIncidenciaTexts", () => {
+  it("en dry_run cuenta filas a scrubear sin update", async () => {
+    const prev = RETENTION.BOOKING_INCIDENCIA_TEXT_DAYS;
+    RETENTION.BOOKING_INCIDENCIA_TEXT_DAYS = 365;
+    try {
+      const old = new Date();
+      old.setUTCFullYear(old.getUTCFullYear() - 2);
+      const admin = {
+        from: vi.fn(() =>
+          makeChain({
+            data: [
+              {
+                id: "b1",
+                estado: "incidencia_resuelta",
+                resolucion_at: old.toISOString(),
+                comentario_problema: "roto",
+                resolucion_nota: "reembolsado",
+              },
+            ],
+            error: null,
+          }),
+        ),
+      };
+      const result = await jobBookingIncidenciaTexts(admin, true);
+      expect(result.affected).toBe(1);
+      expect(result.details.action).toBe("would_scrub_texts");
+      expect(result.details.columns).toEqual([
+        "comentario_problema",
+        "resolucion_nota",
+      ]);
+    } finally {
+      RETENTION.BOOKING_INCIDENCIA_TEXT_DAYS = prev;
     }
   });
 });
