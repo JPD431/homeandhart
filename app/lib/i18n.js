@@ -45,14 +45,14 @@ export const translations = {
     cookieBanner: {
       titulo: "Tu privacidad, tu elección",
       texto:
-        "Usamos cookies necesarias para que la web funcione. Con tu permiso, también usamos cookies de analítica y publicidad para mejorar Home&Heart y medir campañas. Puedes aceptar, rechazar o configurar tu elección en cualquier momento.",
+        "Usamos cookies técnicas necesarias para que la web funcione y, si nos lo permites, cookies de analítica y publicidad para saber cómo se usa la web y mostrarte anuncios de Home & Heart en otras webs y redes sociales. Puedes aceptarlas, rechazarlas o elegir cuáles. Más información en nuestra ",
       politica: "Política de cookies",
-      aceptarTodo: "Aceptar todo",
-      rechazarTodo: "Rechazar todo",
+      aceptarTodo: "Aceptar todas",
+      rechazarTodo: "Rechazar todas",
       configurar: "Configurar",
       guardar: "Guardar mi elección",
       cancelar: "Cancelar",
-      catNecesarias: "Necesarias",
+      catNecesarias: "Técnicas",
       catNecesariasDesc:
         "Imprescindibles para iniciar sesión, seguridad y preferencias básicas. Siempre activas.",
       catAnalitica: "Analítica",
@@ -354,9 +354,11 @@ export const translations = {
       garantia: "Garantía Home&Heart",
       contacto: "Ayuda y contacto",
       legal: "Legal",
-      terminos: "Términos de uso",
+      terminos: "Condiciones",
       privacidad: "Privacidad",
+      cancelaciones: "Cancelaciones",
       cookies: "Cookies",
+      aviso: "Aviso legal",
       configurarCookies: "Configurar cookies",
       derechos: "Todos los derechos reservados",
     },
@@ -594,6 +596,13 @@ export const translations = {
       consentCondicionesLinkCancelaciones:
         "Política de cancelaciones, reembolsos e incidencias",
       consentCondicionesC: ".",
+      consentNuevaVersionA: "He leído y acepto la nueva versión de las ",
+      consentNuevaVersionLinkTerminos: "Condiciones generales de uso",
+      consentNuevaVersionC: ".",
+      consentNuevaVersionCancelA: " He leído y acepto la ",
+      consentNuevaVersionCancelLink:
+        "Política de cancelaciones, reembolsos e incidencias",
+      consentNuevaVersionCancelC: ".",
       consentPrivacidadA: "He leído la ",
       consentPrivacidadLink: "Política de privacidad",
       consentPrivacidadB: " y entiendo cómo se tratarán mis datos.",
@@ -1734,6 +1743,11 @@ export const translations = {
       proveedorProfesional: "Profesional",
       casillaRevisionPrecioPago:
         "He revisado el precio total, la comisión de servicio, la forma de pago y la modalidad de cancelación de esta reserva y las acepto.",
+      casillaIntermediacionInmediataA:
+        "Solicito que Home & Heart preste de inmediato su servicio de intermediación y entiendo que, una vez confirmada la reserva, no podré desistir respecto de la comisión de servicio, sin perjuicio de la ",
+      casillaIntermediacionInmediataLink:
+        "Política de cancelaciones",
+      casillaIntermediacionInmediataB: ".",
       casillaIntermediacionInmediata:
         "Solicito que Home & Heart preste de inmediato su servicio de intermediación y entiendo que, una vez confirmada la reserva, no podré desistir respecto de la comisión de servicio, sin perjuicio de la Política de cancelaciones.",
       casillaDesistimientoInicioAnticipado:
@@ -1973,14 +1987,14 @@ export const translations = {
     cookieBanner: {
       titulo: "Your privacy, your choice",
       texto:
-        "We use necessary cookies to make the site work. With your permission, we also use analytics and advertising cookies to improve Home&Heart and measure campaigns. You can accept, reject or customise your choice at any time.",
+        "We use essential technical cookies to make the site work and, if you allow us, analytics and advertising cookies to understand how the site is used and show you Home & Heart ads on other websites and social networks. You can accept them, reject them or choose which ones. More information in our ",
       politica: "Cookie policy",
       aceptarTodo: "Accept all",
       rechazarTodo: "Reject all",
       configurar: "Customise",
       guardar: "Save my choices",
       cancelar: "Cancel",
-      catNecesarias: "Necessary",
+      catNecesarias: "Technical",
       catNecesariasDesc:
         "Required for sign-in, security and basic preferences. Always on.",
       catAnalitica: "Analytics",
@@ -2280,9 +2294,11 @@ export const translations = {
       garantia: "Home&Heart Guarantee",
       contacto: "Help & contact",
       legal: "Legal",
-      terminos: "Terms of use",
+      terminos: "Terms",
       privacidad: "Privacy",
+      cancelaciones: "Cancellations",
       cookies: "Cookies",
+      aviso: "Legal notice",
       configurarCookies: "Cookie settings",
       derechos: "All rights reserved",
     },
@@ -2520,6 +2536,13 @@ export const translations = {
       consentCondicionesLinkCancelaciones:
         "Cancellation, refunds and incidents Policy",
       consentCondicionesC: ".",
+      consentNuevaVersionA: "He leído y acepto la nueva versión de las ",
+      consentNuevaVersionLinkTerminos: "Condiciones generales de uso",
+      consentNuevaVersionC: ".",
+      consentNuevaVersionCancelA: " He leído y acepto la ",
+      consentNuevaVersionCancelLink:
+        "Política de cancelaciones, reembolsos e incidencias",
+      consentNuevaVersionCancelC: ".",
       consentPrivacidadA: "I have read the ",
       consentPrivacidadLink: "Privacy Policy",
       consentPrivacidadB: " and understand how my data will be processed.",
@@ -3660,6 +3683,10 @@ export const translations = {
       proveedorProfesional: "Professional",
       casillaRevisionPrecioPago:
         "I have reviewed the total price, the service fee, the payment method and the cancellation terms of this booking and I accept them.",
+      casillaIntermediacionInmediataA:
+        "I request that Home & Heart provide its intermediation service immediately and I understand that, once the booking is confirmed, I will not be able to withdraw with respect to the service fee, without prejudice to the ",
+      casillaIntermediacionInmediataLink: "Cancellation Policy",
+      casillaIntermediacionInmediataB: ".",
       casillaIntermediacionInmediata:
         "I request that Home & Heart provide its intermediation service immediately and I understand that, once the booking is confirmed, I will not be able to withdraw with respect to the service fee, without prejudice to the Cancellation Policy.",
       casillaDesistimientoInicioAnticipado:

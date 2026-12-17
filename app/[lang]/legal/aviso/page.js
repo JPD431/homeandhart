@@ -1,20 +1,22 @@
 import LegalPageLayout from "@/app/components/LegalPageLayout";
+import { getLegalPageContent } from "@/app/lib/legal-markdown";
 import { resolveLang, staticPageMetadata } from "@/app/lib/seo";
 
-const PLACEHOLDER =
-  "Este apartado se completará con el texto legal definitivo. El contenido actual es un marcador de posición con fines informativos.";
-
-const sections = [
-  { title: "Datos identificativos", body: PLACEHOLDER },
-  { title: "Actividad", body: PLACEHOLDER },
-  { title: "Propiedad intelectual", body: PLACEHOLDER },
-  { title: "Legislación aplicable", body: PLACEHOLDER },
-];
-
 export async function generateMetadata({ params }) {
-  return staticPageMetadata("aviso", "/legal/aviso", await resolveLang(params));
+  return staticPageMetadata("aviso", "/legal/aviso", await resolveLang(params), {
+    translated: false,
+  });
 }
 
-export default function AvisoLegalPage() {
-  return <LegalPageLayout title="Aviso legal" sections={sections} />;
+export default async function AvisoPage({ params }) {
+  const lang = await resolveLang(params);
+  const content = getLegalPageContent("aviso");
+  return (
+    <LegalPageLayout
+      title={content.title || "Aviso legal"}
+      updatedAt={content.updatedLabel}
+      html={content.html}
+      spanishOnlyNote={lang !== "es"}
+    />
+  );
 }

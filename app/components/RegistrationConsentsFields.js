@@ -7,11 +7,12 @@ import { BRAND } from "@/app/components/brand";
 const PRIMARY = BRAND.primary;
 
 /**
- * Cuatro casillas obligatorias separadas + marketing opcional
- * (registro + reaceptación legal). Sin marcar por defecto (estado del padre).
+ * Casillas de consentimiento (registro + reaceptación legal).
+ * mode="reaceptacion": solo Condiciones/cancelaciones (aceptar) y Privacidad (he leído).
  *
  * @param {{
  *   t: Record<string, string>,
+ *   mode?: "registro" | "reaceptacion",
  *   mayorEdad: boolean,
  *   onMayorEdad: (v: boolean) => void,
  *   condiciones: boolean,
@@ -28,6 +29,7 @@ const PRIMARY = BRAND.primary;
  */
 export default function RegistrationConsentsFields({
   t,
+  mode = "registro",
   mayorEdad,
   onMayorEdad,
   condiciones,
@@ -41,18 +43,22 @@ export default function RegistrationConsentsFields({
   errorField = "",
   idPrefix = "reg",
 }) {
+  const isReaceptacion = mode === "reaceptacion";
+
   return (
     <div className="flex flex-col gap-3">
-      <ConsentCheckbox
-        id={`${idPrefix}-mayor-edad`}
-        checked={mayorEdad}
-        onChange={onMayorEdad}
-        required
-        errorField={errorField}
-        fieldKey="mayor_edad"
-      >
-        {t.consentMayorEdad}
-      </ConsentCheckbox>
+      {!isReaceptacion && (
+        <ConsentCheckbox
+          id={`${idPrefix}-mayor-edad`}
+          checked={mayorEdad}
+          onChange={onMayorEdad}
+          required
+          errorField={errorField}
+          fieldKey="mayor_edad"
+        >
+          {t.consentMayorEdad}
+        </ConsentCheckbox>
+      )}
 
       <ConsentCheckbox
         id={`${idPrefix}-condiciones`}
@@ -62,23 +68,48 @@ export default function RegistrationConsentsFields({
         errorField={errorField}
         fieldKey="terminos_cancelaciones"
       >
-        {t.consentCondicionesA}
-        <Link
-          href={LEGAL_DOC_PATHS.terminos}
-          target="_blank"
-          style={{ color: PRIMARY, textDecoration: "underline" }}
-        >
-          {t.consentCondicionesLinkTerminos}
-        </Link>
-        {t.consentCondicionesB}
-        <Link
-          href={LEGAL_DOC_PATHS.cancelaciones}
-          target="_blank"
-          style={{ color: PRIMARY, textDecoration: "underline" }}
-        >
-          {t.consentCondicionesLinkCancelaciones}
-        </Link>
-        {t.consentCondicionesC}
+        {isReaceptacion ? (
+          <>
+            {t.consentNuevaVersionA}
+            <Link
+              href={LEGAL_DOC_PATHS.terminos}
+              target="_blank"
+              style={{ color: PRIMARY, textDecoration: "underline" }}
+            >
+              {t.consentNuevaVersionLinkTerminos}
+            </Link>
+            {t.consentNuevaVersionC}
+            {t.consentNuevaVersionCancelA}
+            <Link
+              href={LEGAL_DOC_PATHS.cancelaciones}
+              target="_blank"
+              style={{ color: PRIMARY, textDecoration: "underline" }}
+            >
+              {t.consentNuevaVersionCancelLink}
+            </Link>
+            {t.consentNuevaVersionCancelC}
+          </>
+        ) : (
+          <>
+            {t.consentCondicionesA}
+            <Link
+              href={LEGAL_DOC_PATHS.terminos}
+              target="_blank"
+              style={{ color: PRIMARY, textDecoration: "underline" }}
+            >
+              {t.consentCondicionesLinkTerminos}
+            </Link>
+            {t.consentCondicionesB}
+            <Link
+              href={LEGAL_DOC_PATHS.cancelaciones}
+              target="_blank"
+              style={{ color: PRIMARY, textDecoration: "underline" }}
+            >
+              {t.consentCondicionesLinkCancelaciones}
+            </Link>
+            {t.consentCondicionesC}
+          </>
+        )}
       </ConsentCheckbox>
 
       <ConsentCheckbox
@@ -97,27 +128,31 @@ export default function RegistrationConsentsFields({
         >
           {t.consentPrivacidadLink}
         </Link>
-        {t.consentPrivacidadB}
+        {isReaceptacion ? "." : t.consentPrivacidadB}
       </ConsentCheckbox>
 
-      <ConsentCheckbox
-        id={`${idPrefix}-intermediacion`}
-        checked={intermediacion}
-        onChange={onIntermediacion}
-        required
-        errorField={errorField}
-        fieldKey="intermediacion"
-      >
-        {t.consentIntermediacion}
-      </ConsentCheckbox>
+      {!isReaceptacion && (
+        <>
+          <ConsentCheckbox
+            id={`${idPrefix}-intermediacion`}
+            checked={intermediacion}
+            onChange={onIntermediacion}
+            required
+            errorField={errorField}
+            fieldKey="intermediacion"
+          >
+            {t.consentIntermediacion}
+          </ConsentCheckbox>
 
-      <ConsentCheckbox
-        id={`${idPrefix}-marketing-email`}
-        checked={marketingEmail}
-        onChange={onMarketingEmail}
-      >
-        {t.consentMarketingEmail}
-      </ConsentCheckbox>
+          <ConsentCheckbox
+            id={`${idPrefix}-marketing-email`}
+            checked={marketingEmail}
+            onChange={onMarketingEmail}
+          >
+            {t.consentMarketingEmail}
+          </ConsentCheckbox>
+        </>
+      )}
     </div>
   );
 }

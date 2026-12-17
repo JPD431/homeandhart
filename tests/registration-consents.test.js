@@ -218,14 +218,15 @@ describe("UI wiring 4 casillas", () => {
     expect(src).not.toMatch(/consentAutorizacionPublicidad/);
   });
 
-  it("LegalConsentGate usa las mismas 4 casillas separadas", () => {
+  it("LegalConsentGate reacepta Condiciones/cancelaciones y Privacidad", () => {
     const src = readFileSync(
       join(process.cwd(), "app/components/LegalConsentGate.js"),
       "utf8",
     );
     expect(src).toMatch(/RegistrationConsentsFields/);
-    expect(src).toMatch(/mayorEdad/);
-    expect(src).toMatch(/intermediacion/);
+    expect(src).toMatch(/mode="reaceptacion"/);
+    expect(src).toMatch(/mayorEdad:\s*true/);
+    expect(src).toMatch(/intermediacion:\s*true/);
     expect(src).toMatch(/reaceptacion/);
     expect(src).not.toMatch(/condicionesUso/);
   });

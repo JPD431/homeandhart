@@ -44,9 +44,11 @@ export function brandHeaderHtml(variant = "transactional") {
 export function marketingFooter() {
   return `<div style="margin-top:32px;padding-top:20px;border-top:1px solid ${BRAND_BORDER};text-align:center;">
     <p style="margin:0;font-size:11px;color:#999;line-height:1.6;">
+      <a href="${BASE_URL}/legal/terminos" style="color:#999;text-decoration:none;">Condiciones</a> ·
       <a href="${BASE_URL}/legal/privacidad" style="color:#999;text-decoration:none;">Privacidad</a> ·
-      <a href="${BASE_URL}/legal/terminos" style="color:#999;text-decoration:none;">Términos</a> ·
-      <a href="${BASE_URL}/legal/cookies" style="color:#999;text-decoration:none;">Cookies</a>
+      <a href="${BASE_URL}/legal/cancelaciones" style="color:#999;text-decoration:none;">Cancelaciones</a> ·
+      <a href="${BASE_URL}/legal/cookies" style="color:#999;text-decoration:none;">Cookies</a> ·
+      <a href="${BASE_URL}/legal/aviso" style="color:#999;text-decoration:none;">Aviso legal</a>
     </p>
     <p style="margin:8px 0 0;font-size:11px;color:#bbb;">
       <a href="${BASE_URL}/editar-perfil" style="color:#bbb;text-decoration:none;">Darse de baja</a>

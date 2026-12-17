@@ -5464,8 +5464,18 @@ export default function ReservarPage() {
                       }}
                     />
                     <span className="text-[11px] leading-relaxed text-[#444]">
-                      {t?.reservar?.casillaIntermediacionInmediata ??
-                        "Solicito que Home & Heart preste de inmediato su servicio de intermediación y entiendo que, una vez confirmada la reserva, no podré desistir respecto de la comisión de servicio, sin perjuicio de la Política de cancelaciones."}
+                      {t?.reservar?.casillaIntermediacionInmediataA ??
+                        "Solicito que Home & Heart preste de inmediato su servicio de intermediación y entiendo que, una vez confirmada la reserva, no podré desistir respecto de la comisión de servicio, sin perjuicio de la "}
+                      <Link
+                        href="/legal/cancelaciones"
+                        target="_blank"
+                        className="underline underline-offset-2"
+                        style={{ color: "#1d4f91" }}
+                      >
+                        {t?.reservar?.casillaIntermediacionInmediataLink ??
+                          "Política de cancelaciones"}
+                      </Link>
+                      {t?.reservar?.casillaIntermediacionInmediataB ?? "."}
                     </span>
                   </label>
                   {requireWithdrawalConsent && (
