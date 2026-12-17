@@ -1,8 +1,13 @@
 /**
  * Política de retención RGPD — plazos parametrizables.
  *
+ * Plazos de RETENTION_PROPOSED alineados con la Política de privacidad
+ * 2026-12 (§6, content/legal/2026-12/privacidad.es.md). No cambies la
+ * política desde aquí: si hay discrepancia, ajusta el código.
+ *
  * null = desactivado. Nunca aplicar a datos contables/consents/ledgers
- * (ver RETENTION_UNTOUCHABLE / assertRetentionSafe).
+ * (ver RETENTION_UNTOUCHABLE / assertRetentionSafe), salvo el scrub
+ * documentado de textos de incidencia en bookings (solo columnas de texto).
  *
  * === CÓMO ACTIVAR (una sola fuente de verdad) ===
  * 1. Copiar valores de RETENTION_PROPOSED → RETENTION (o asignar
@@ -14,25 +19,35 @@
  * 5. Opcional: schedule en vercel.json (NO en diario.js):
  *    { "path": "/api/cron/retention", "schedule": "0 4 * * 0" }
  *
- * NO activar hasta validar con la abogada. Hoy todo permanece en null.
+ * NO activar hasta validar. Hoy todo permanece en null /
+ * CONSERVACION_PURGA_ACTIVA = false.
  */
 
 /** Tamaño de lote por job y ejecución. */
 export const RETENTION_BATCH_SIZE = 500;
 
 /**
- * Plazos propuestos (días). Documentación — NO se usan mientras
- * RETENTION.* sea null.
+ * Plazos propuestos (días), alineados con privacidad 2026-12 §6.
+ * Documentación — NO se usan mientras RETENTION.* sea null.
  * @type {Readonly<Record<string, number>>}
  */
 export const RETENTION_PROPOSED = Object.freeze({
+  /** Mensajes: 12 meses desde la finalización de la Reserva (o fallback sin reserva). */
   MESSAGES_DAYS: 365,
+  /** Notificaciones (leídas y no leídas): 6 meses. */
   NOTIFICATIONS_READ_DAYS: 180,
-  NOTIFICATIONS_UNREAD_DAYS: 365,
+  NOTIFICATIONS_UNREAD_DAYS: 180,
+  /** Denuncias/reports e incidencias de reserva (textos): 12 meses desde resolución. */
   REPORTS_RESOLVED_DAYS: 365,
+  BOOKING_INCIDENCIA_TEXT_DAYS: 365,
+  /** Cuentas inactivas: 24 meses sin actividad (+ gracia 14 días). */
   INACTIVE_ACCOUNT_DAYS: 730,
-  /** Mínimo operativo: debe superar la gracia del aviso de inactividad. */
-  EMAIL_LOGS_DAYS: 30,
+  /**
+   * Correos enviados por la plataforma (email_logs): 6 meses.
+   * Debe superar la gracia del aviso de inactividad (14 días);
+   * el suelo operativo EMAIL_LOGS_MIN_DAYS es 30.
+   */
+  EMAIL_LOGS_DAYS: 180,
   STRIPE_ALERTS_DAYS: 365,
   FAVORITOS_DAYS: 730,
   REFERENCIAS_PENDING_DAYS: 180,
@@ -56,6 +71,7 @@ export const RETENTION = {
   EMAIL_LOGS_DAYS: null,
   STRIPE_ALERTS_DAYS: null,
   REPORTS_RESOLVED_DAYS: null,
+  BOOKING_INCIDENCIA_TEXT_DAYS: null,
   FAVORITOS_DAYS: null,
   REFERENCIAS_PENDING_DAYS: null,
   SERVICE_PHOTOS_ORPHAN_DAYS: null,
@@ -65,7 +81,7 @@ export const RETENTION = {
 
 /**
  * Kill-switch de las purgas de conservación (user_consents caducados +
- * huellas antifraude). false = dry run (solo cuentan); true = borran.
+ * huellas antifraude + cookies). false = dry run (solo cuentan); true = borran.
  * Activar solo tras revisar cifras en el resumen del cron diario.
  */
 export const CONSERVACION_PURGA_ACTIVA = false;
@@ -77,6 +93,10 @@ export const CONSERVACION_PURGA_ACTIVA = false;
  * EXCEPCIÓN documentada: app/lib/cron/conservacion-purga.js puede DELETE
  * filas de user_consents con conservar_hasta &lt; hoy. El job genérico de
  * retención (retention.js / assertRetentionSafe) sigue prohibiendo tocarlas.
+ *
+ * EXCEPCIÓN documentada: jobBookingIncidenciaTexts hace UPDATE solo de
+ * comentario_problema y resolucion_nota (textos), sin borrar la reserva
+ * ni importes.
  */
 export const RETENTION_UNTOUCHABLE = Object.freeze([
   "bookings",
@@ -115,6 +135,7 @@ export const INACTIVE_WARNING_GRACE_DAYS = 14;
 /**
  * Suelo mínimo para EMAIL_LOGS_DAYS: no puede borrar la marca de aviso
  * de inactividad antes de completar la gracia (14d) → mínimo 30.
+ * El plazo alineado con la política es 180 (6 meses).
  */
 export const EMAIL_LOGS_MIN_DAYS = 30;
 

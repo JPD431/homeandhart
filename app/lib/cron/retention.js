@@ -1,6 +1,7 @@
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import {
   jobArchivoFiscal,
+  jobBookingIncidenciaTexts,
   jobEmailLogs,
   jobFavoritos,
   jobInactiveAccounts,
@@ -38,6 +39,7 @@ const JOBS = [
   { id: "email_logs", run: jobEmailLogs },
   { id: "stripe_alerts", run: jobStripeAlerts },
   { id: "reports_resolved", run: jobReportsResolved },
+  { id: "booking_incidencia_texts", run: jobBookingIncidenciaTexts },
   { id: "messages", run: jobMessages },
   { id: "favoritos", run: jobFavoritos },
   { id: "referencias_pending", run: jobReferenciasPending },

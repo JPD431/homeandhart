@@ -17,16 +17,19 @@ import {
 } from "@/app/lib/retention-policy";
 import {
   INACTIVE_WARNING_TIPO,
+  MESSAGE_ACTIVE_BOOKING_STATES,
   bookingProtectsMessages,
+  conversationMessageRetentionDecision,
   getInactiveAnonymizeBlockReason,
   hasCompletedInactiveGrace,
+  isBookingIncidenciaTextEligibleForScrub,
   isClosedReportEligibleForScrub,
   isInactiveWarningStillValid,
   nextMessageCursor,
   shouldMarkInactiveWarning,
 } from "@/app/lib/retention-guards";
 
-const ACTIVE_BOOKING_STATES = ["pendiente", "confirmada", "en_curso"];
+const ACTIVE_BOOKING_STATES = [...MESSAGE_ACTIVE_BOOKING_STATES];
 const MSG_PLACEHOLDER = "[mensaje eliminado por antigüedad]";
 /** Páginas máximas de Auth por ejecución (100 users/página). */
 const INACTIVE_AUTH_MAX_PAGES = 500;
@@ -127,9 +130,10 @@ export async function jobNotificationsUnread(admin, dryRun) {
 }
 
 /**
- * email_logs antiguos → DELETE
+ * email_logs antiguos → DELETE (política: 6 meses / 180 días).
  * Plazo efectivo con suelo mínimo EMAIL_LOGS_MIN_DAYS (30) para no borrar
- * la marca de aviso de inactividad antes de la gracia.
+ * la marca de aviso de inactividad antes de la gracia (14 días).
+ * Con 180 días el aviso de inactividad sigue disponible durante toda la gracia.
  */
 export async function jobEmailLogs(admin, dryRun) {
   assertRetentionSafe(["email_logs"]);
@@ -217,8 +221,9 @@ export async function jobStripeAlerts(admin, dryRun) {
 }
 
 /**
- * Reports resueltos O desestimados → scrub descripcion/motivo.
- * Plazo desde resolved_at si existe; si no, created_at.
+ * Denuncias (reports) resueltas O desestimadas → scrub descripcion/motivo.
+ * 12 meses desde resolved_at si existe; si no, created_at.
+ * (Textos de incidencia de reserva en bookings: jobBookingIncidenciaTexts.)
  */
 export async function jobReportsResolved(admin, dryRun) {
   assertRetentionSafe(["reports"]);
@@ -316,10 +321,38 @@ async function conversationProtectedByIncidencia(admin, a, b) {
   return (asProv || []).some((bk) => bookingProtectsMessages(bk));
 }
 
+const JOINT_BOOKING_COLS =
+  "id, estado, fecha_inicio, fecha_fin, completada_at, resolucion_at, services!inner(proveedor_id)";
+
 /**
- * Mensajes: anonimizar content si conversación sin reserva activa,
- * sin incidencia protegida, y último mensaje anterior al cutoff.
- * Paginación con cursor para no atascarse si el lote más antiguo no es elegible.
+ * Reservas entre el par de participantes (cliente ↔ proveedor).
+ * Las conversaciones no tienen booking_id; el vínculo es solo el par de usuarios.
+ */
+async function loadJointBookings(admin, a, b) {
+  const { data: asCliente, error: errA } = await admin
+    .from("bookings")
+    .select(JOINT_BOOKING_COLS)
+    .eq("cliente_id", a)
+    .eq("services.proveedor_id", b)
+    .limit(50);
+  if (errA) throw errA;
+
+  const { data: asProv, error: errB } = await admin
+    .from("bookings")
+    .select(JOINT_BOOKING_COLS)
+    .eq("cliente_id", b)
+    .eq("services.proveedor_id", a)
+    .limit(50);
+  if (errB) throw errB;
+
+  return [...(asCliente || []), ...(asProv || [])];
+}
+
+/**
+ * Mensajes: 12 meses desde la FINALIZACIÓN de la Reserva ligada al par
+ * cliente/proveedor. Sin reserva conjunta → fallback por antigüedad del
+ * último mensaje. Conserva protecciones (reserva activa / incidencia).
+ * Paginación con cursor para no atascarse en inelegibles.
  */
 export async function jobMessages(admin, dryRun) {
   assertRetentionSafe(["messages", "conversations"]);
@@ -331,7 +364,9 @@ export async function jobMessages(admin, dryRun) {
   const toAnonymize = [];
   let scanned = 0;
   let skippedProtected = 0;
-  let skippedActiveOrRecent = 0;
+  let skippedNotEligible = 0;
+  let bookingEndMode = 0;
+  let fallbackMode = 0;
   /** @type {{ created_at: string, id: string }|null} */
   let cursor = null;
   let pages = 0;
@@ -341,17 +376,17 @@ export async function jobMessages(admin, dryRun) {
     pages < MESSAGES_MAX_PAGES
   ) {
     pages += 1;
+    // Candidatos: mensajes aún no anonimizados. La elegibilidad real
+    // (fin de reserva vs antigüedad) se decide por conversación.
     let q = admin
       .from("messages")
       .select("id, conversation_id, content, created_at")
-      .lt("created_at", cutoff)
       .neq("content", MSG_PLACEHOLDER)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
       .limit(RETENTION_BATCH_SIZE);
 
     if (cursor) {
-      // Avanzar tras el último visto (cursor lexicográfico created_at,id)
       q = q.or(
         `created_at.gt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.gt.${cursor.id})`,
       );
@@ -375,20 +410,8 @@ export async function jobMessages(admin, dryRun) {
     if (convErr) throw convErr;
 
     const convMap = Object.fromEntries((convs || []).map((c) => [c.id, c]));
-    /** @type {Record<string, boolean>} */
-    const blocked = {};
-
-    for (const c of convs || []) {
-      const a = c.participant_a_id;
-      const b = c.participant_b_id;
-      if (await conversationHasActiveBooking(admin, a, b)) {
-        blocked[c.id] = true;
-        continue;
-      }
-      if (await conversationProtectedByIncidencia(admin, a, b)) {
-        blocked[c.id] = true;
-      }
-    }
+    /** @type {Record<string, ReturnType<typeof conversationMessageRetentionDecision>>} */
+    const decisionByConv = {};
 
     const lastByConv = {};
     const { data: recentCheck } = await admin
@@ -402,25 +425,55 @@ export async function jobMessages(admin, dryRun) {
       }
     }
 
+    for (const c of convs || []) {
+      const a = c.participant_a_id;
+      const b = c.participant_b_id;
+      const hasActive = await conversationHasActiveBooking(admin, a, b);
+      const incidenciaProtects = hasActive
+        ? false
+        : await conversationProtectedByIncidencia(admin, a, b);
+      const jointBookings =
+        hasActive || incidenciaProtects
+          ? []
+          : await loadJointBookings(admin, a, b);
+      decisionByConv[c.id] = conversationMessageRetentionDecision({
+        hasActiveBooking: hasActive,
+        incidenciaProtects,
+        jointBookings,
+        lastMessageAt: lastByConv[c.id] || null,
+        cutoffIso: cutoff,
+      });
+    }
+
     for (const m of candidates) {
       if (toAnonymize.length >= RETENTION_BATCH_SIZE) break;
       if (!convMap[m.conversation_id]) {
-        skippedActiveOrRecent += 1;
+        skippedNotEligible += 1;
         continue;
       }
-      if (blocked[m.conversation_id]) {
-        skippedProtected += 1;
+      const decision = decisionByConv[m.conversation_id];
+      if (!decision) {
+        skippedNotEligible += 1;
         continue;
       }
-      const last = lastByConv[m.conversation_id];
-      if (last && new Date(last) >= new Date(cutoff)) {
-        skippedActiveOrRecent += 1;
+      if (decision.mode === "protected" || !decision.eligible) {
+        if (decision.mode === "protected") skippedProtected += 1;
+        else skippedNotEligible += 1;
         continue;
       }
+      // Fallback sin reserva: solo mensajes anteriores al cutoff.
+      if (
+        decision.mode === "message_age_fallback" &&
+        new Date(m.created_at) >= new Date(cutoff)
+      ) {
+        skippedNotEligible += 1;
+        continue;
+      }
+      if (decision.mode === "booking_end") bookingEndMode += 1;
+      else fallbackMode += 1;
       toAnonymize.push(m.id);
     }
 
-    // Si el lote vino completo, hay más páginas; si no, fin.
     if (candidates.length < RETENTION_BATCH_SIZE) break;
   }
 
@@ -430,7 +483,7 @@ export async function jobMessages(admin, dryRun) {
     return {
       dryRun,
       affected: ids.length,
-      skipped: skippedProtected + skippedActiveOrRecent,
+      skipped: skippedProtected + skippedNotEligible,
       status: "ok",
       details: {
         cutoff,
@@ -438,9 +491,13 @@ export async function jobMessages(admin, dryRun) {
         scanned,
         pages,
         skipped_incidencia_or_active: skippedProtected,
-        skipped_active_or_recent: skippedActiveOrRecent,
+        skipped_not_eligible: skippedNotEligible,
+        by_booking_end: bookingEndMode,
+        by_message_age_fallback: fallbackMode,
         protect_months: MESSAGE_INCIDENCIA_PROTECT_MONTHS,
         cursor_advanced: Boolean(cursor),
+        note:
+          "Conversaciones sin booking_id: vínculo por par cliente/proveedor. Sin reserva conjunta → fallback por antigüedad del último mensaje.",
       },
     };
   }
@@ -460,6 +517,74 @@ export async function jobMessages(admin, dryRun) {
       scanned,
       pages,
       skipped_incidencia_or_active: skippedProtected,
+      by_booking_end: bookingEndMode,
+      by_message_age_fallback: fallbackMode,
+    },
+  };
+}
+
+/**
+ * Textos de incidencias de reserva (bookings): limpia comentario_problema
+ * y resolucion_nota 12 meses después de resolucion_at.
+ * NO borra la reserva ni importes. Excepción documentada a
+ * RETENTION_UNTOUCHABLE_TABLES (solo UPDATE de columnas de texto).
+ */
+export async function jobBookingIncidenciaTexts(admin, dryRun) {
+  // No llamar assertRetentionSafe(["bookings"]): solo scrub de textos.
+  const { days, result } = daysOrSkip("BOOKING_INCIDENCIA_TEXT_DAYS");
+  if (result) return result;
+
+  const cutoff = cutoffIsoFromDays(days);
+  const { data, error } = await admin
+    .from("bookings")
+    .select(
+      "id, estado, resolucion_at, comentario_problema, resolucion_nota",
+    )
+    .eq("estado", "incidencia_resuelta")
+    .not("resolucion_at", "is", null)
+    .lt("resolucion_at", cutoff)
+    .or("comentario_problema.not.is.null,resolucion_nota.not.is.null")
+    .order("resolucion_at", { ascending: true })
+    .limit(RETENTION_BATCH_SIZE);
+  if (error) throw error;
+
+  const rows = (data || []).filter((b) =>
+    isBookingIncidenciaTextEligibleForScrub(b, cutoff),
+  );
+  const ids = rows.map((r) => r.id).filter(Boolean);
+
+  if (dryRun || ids.length === 0) {
+    return {
+      dryRun,
+      affected: ids.length,
+      status: "ok",
+      details: {
+        cutoff,
+        action: dryRun ? "would_scrub_texts" : "none",
+        columns: ["comentario_problema", "resolucion_nota"],
+        sample_ids: ids.slice(0, 10),
+      },
+    };
+  }
+
+  const { error: updErr } = await admin
+    .from("bookings")
+    .update({
+      comentario_problema: null,
+      resolucion_nota: null,
+    })
+    .in("id", ids)
+    .eq("estado", "incidencia_resuelta");
+  if (updErr) throw updErr;
+
+  return {
+    dryRun: false,
+    affected: ids.length,
+    status: "ok",
+    details: {
+      cutoff,
+      action: "scrubbed_texts",
+      columns: ["comentario_problema", "resolucion_nota"],
     },
   };
 }
