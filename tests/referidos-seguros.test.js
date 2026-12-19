@@ -297,6 +297,12 @@ function makeSupabase({
                       },
                     };
                   },
+                  // resolvePremioTipoParaReferidorCliente: .eq().in().limit()
+                  in() {
+                    return {
+                      limit: async () => ({ data: [], error: null }),
+                    };
+                  },
                   maybeSingle: async () => ({ data: null, error: null }),
                 };
               },
