@@ -1262,6 +1262,10 @@ export const translations = {
       iniciarSesion: "Iniciar sesión",
       volverPanel: "Volver al panel",
     },
+    whatsappFab: {
+      ariaLabel: "Escríbenos por WhatsApp",
+      mensaje: "Hola, tengo una duda sobre Home&Heart.",
+    },
     confirmarServicio: {
       enlaceNoValido: "Enlace no válido",
       enlaceExpirado: "Este enlace ha expirado o no es válido. Usa el enlace del email que te enviamos al finalizar el servicio.",
@@ -3204,6 +3208,10 @@ export const translations = {
       noAuthedA: "Sign in to send us a message with your account context, or write to us at",
       iniciarSesion: "Sign in",
       volverPanel: "Back to dashboard",
+    },
+    whatsappFab: {
+      ariaLabel: "Chat with us on WhatsApp",
+      mensaje: "Hi, I have a question about Home&Heart.",
     },
     confirmarServicio: {
       enlaceNoValido: "Invalid link",
