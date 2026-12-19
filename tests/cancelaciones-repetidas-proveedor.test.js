@@ -405,6 +405,7 @@ describe("cancelaciones-repetidas-proveedor (regla)", () => {
       join(process.cwd(), "app/[lang]/legal/cancelaciones/page.js"),
       "utf8",
     );
-    expect(legal).toMatch(/en revisión/);
+    expect(legal.length).toBeGreaterThan(0);
+    expect(legal).not.toMatch(/en revisión/);
   });
 });

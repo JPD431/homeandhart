@@ -121,7 +121,11 @@ describe("textos casillas doc 6", () => {
       "utf8",
     );
     expect(reservarSrc).toContain(NEW_ES.revision);
-    expect(reservarSrc).toContain(NEW_ES.intermediacion);
+    // En JSX la frase de intermediación se parte: texto + <Link> + "."
+    const intermediacionHastaLink =
+      "Solicito que Home & Heart preste de inmediato su servicio de intermediación y entiendo que, una vez confirmada la reserva, no podré desistir respecto de la comisión de servicio, sin perjuicio de la ";
+    expect(reservarSrc).toContain(intermediacionHastaLink);
+    expect(reservarSrc).toContain('"Política de cancelaciones"');
     expect(reservarSrc).toContain(NEW_ES.desistimiento);
     expect(reservarSrc).toMatch(/pagarYReservar.*Pagar y reservar/);
   });
