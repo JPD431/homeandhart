@@ -1,7 +1,7 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   COOKIE_CONSENT_CHANGED_EVENT,
   hasValidConsentDecision,
@@ -15,6 +15,35 @@ import {
   trackPageView,
 } from "@/app/lib/analytics";
 import { useCleanPathname } from "@/app/lib/use-clean-pathname";
+
+/** @param {unknown} id */
+export function isNumericMetaPixelId(id) {
+  return typeof id === "string" && /^\d+$/.test(id);
+}
+
+/** @param {{ advertising?: boolean, metaPixelId?: unknown }} opts */
+export function shouldLoadMetaPixel({ advertising, metaPixelId } = {}) {
+  return advertising === true && isNumericMetaPixelId(metaPixelId);
+}
+
+/**
+ * Snippet base de Meta + init (+ PageView opcional) dentro del mismo inline script.
+ * @param {string} metaPixelId
+ * @param {{ sendPageView?: boolean }} [opts]
+ */
+export function buildMetaPixelBootstrapHtml(metaPixelId, opts = {}) {
+  const idJson = JSON.stringify(metaPixelId);
+  const sendPageView = opts.sendPageView === true;
+  return `
+                !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+                n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+                n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+                t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script',
+                'https://connect.facebook.net/en_US/fbevents.js');
+                fbq('init', ${idJson});
+                ${sendPageView ? "fbq('track','PageView');" : ""}
+              `;
+}
 
 /**
  * Carga GA4 / Google Ads / Meta Pixel solo con consentimiento.
@@ -31,6 +60,8 @@ export default function ConsentScripts() {
     (analytics && gaId) || (advertising && (gaId || gadsId)),
   );
   const googleIdForSrc = gaId || gadsId;
+  const loadMetaPixel = shouldLoadMetaPixel({ advertising, metaPixelId });
+  const skipInitialMetaPageViewRef = useRef(true);
 
   useEffect(() => {
     function syncFromStorage() {
@@ -60,6 +91,17 @@ export default function ConsentScripts() {
     trackPageView(pathname || "/");
   }, [pathname, analytics]);
 
+  useEffect(() => {
+    if (!loadMetaPixel) return;
+    if (skipInitialMetaPageViewRef.current) {
+      skipInitialMetaPageViewRef.current = false;
+      return;
+    }
+    if (typeof window.fbq !== "function") return;
+    if (isAnalyticsPathExcluded(pathname || "/")) return;
+    window.fbq("track", "PageView");
+  }, [pathname, loadMetaPixel]);
+
   function initGoogleTags() {
     ensureGtagStub();
     const consent = readCookieConsent();
@@ -76,15 +118,7 @@ export default function ConsentScripts() {
     }
   }
 
-  function initMetaPixel() {
-    if (!metaPixelId || typeof window === "undefined") return;
-    // Sin Advanced Matching: no email/teléfono/nombre.
-    if (typeof window.fbq !== "function") return;
-    window.fbq("init", metaPixelId);
-    if (!isAnalyticsPathExcluded(pathname || "/")) {
-      window.fbq("track", "PageView");
-    }
-  }
+  const sendInitialMetaPageView = !isAnalyticsPathExcluded(pathname || "/");
 
   return (
     <>
@@ -97,23 +131,16 @@ export default function ConsentScripts() {
         />
       ) : null}
 
-      {advertising && metaPixelId ? (
-        <>
-          <Script
-            id="meta-pixel"
-            strategy="afterInteractive"
-            dangerouslySetInnerHTML={{
-              __html: `
-                !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-                n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-                n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-                t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script',
-                'https://connect.facebook.net/en_US/fbevents.js');
-              `,
-            }}
-            onReady={initMetaPixel}
-          />
-        </>
+      {loadMetaPixel ? (
+        <Script
+          id="meta-pixel"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{
+            __html: buildMetaPixelBootstrapHtml(metaPixelId, {
+              sendPageView: sendInitialMetaPageView,
+            }),
+          }}
+        />
       ) : null}
     </>
   );
