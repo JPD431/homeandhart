@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Home&amp;Heart</string>
+    <string name="title_activity_main">Home&amp;Heart</string>
+    <string name="package_name">es.homeandheart.app</string>
+    <string name="custom_url_scheme">es.homeandheart.app</string>
+</resources>

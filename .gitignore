@@ -40,3 +40,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Capacitor / Android / iOS (versionar android/ e ios/; ignorar builds locales)
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+android/captures
+.idea
+ios/App/Pods
+ios/App/build
+ios/DerivedData
