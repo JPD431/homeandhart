@@ -5,6 +5,7 @@ import AppProviders from "@/app/components/AppProviders";
 import ConsentScripts from "@/app/components/ConsentScripts";
 import CookieBanner from "@/app/components/CookieBanner";
 import InstallPWA from "@/app/components/InstallPWA";
+import WhatsAppButton from "@/app/components/WhatsAppButton";
 import LegalConsentGate from "@/app/components/LegalConsentGate";
 import { LOCALES, isLocale } from "@/app/lib/locale";
 import {
@@ -138,6 +139,7 @@ export default async function RootLayout({ children, params }) {
           <ConsentScripts />
           <CookieBanner />
           <InstallPWA />
+          <WhatsAppButton />
         </AppProviders>
       </body>
     </html>
