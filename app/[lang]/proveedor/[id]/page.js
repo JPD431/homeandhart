@@ -6,6 +6,7 @@ import ReportarPerfilButton from "@/app/components/ReportarPerfilButton";
 import ServiceAnuncioContentTranslated from "@/app/components/ServiceAnuncioContentTranslated";
 import ProveedorPreguntarButton from "@/app/components/ProveedorPreguntarButton";
 import ProveedorTipoBadge from "@/app/components/ProveedorTipoBadge";
+import NativeShareButton from "@/app/components/NativeShareButton";
 import { SERIF } from "@/app/components/brand";
 import ProfileAvatar from "@/app/components/ProfileAvatar";
 import {
@@ -586,6 +587,14 @@ export default async function ProveedorPage({ params }) {
               >
                 {tp.preguntar}
               </ProveedorPreguntarButton>
+              <NativeShareButton
+                title={fullName || tp.proveedorFallback}
+                text={tp.compartirTexto?.(fullName) || fullName}
+                url={`/proveedor/${id}`}
+                label={tp.compartir}
+                className="w-full min-w-[140px] rounded border px-5 py-2.5 text-[12px] font-semibold transition-colors hover:bg-[#e8f0fb] lg:w-auto"
+                style={{ borderColor: "#1d4f91", color: "#1d4f91", borderRadius: 4 }}
+              />
               <div className="proveedor-reportar-wrap">
                 <ReportarPerfilButton
                   proveedorId={id}

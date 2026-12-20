@@ -18,6 +18,7 @@ import TagPill from "@/app/components/provider/TagPill";
 import ProviderDocumentsSection from "@/app/components/provider/ProviderDocumentsSection";
 import { BRAND, SERIF } from "@/app/components/brand";
 import ProfileAvatar from "@/app/components/ProfileAvatar";
+import NativePhotoPickButton from "@/app/components/NativePhotoPickButton";
 import { hasDniUploaded, DNI_SUBIR_RUTA } from "@/app/lib/dni";
 import {
   emailContactoForStorage,
@@ -2230,12 +2231,15 @@ function EditarPerfilContent() {
     );
   }
 
-  function handleProfilePhotoChange(e) {
-    const file = e.target.files?.[0];
+  function applyProfilePhotoFile(file) {
     if (!file) return;
     markDirty();
     setProfilePhotoFile(file);
     setFotoPreview(URL.createObjectURL(file));
+  }
+
+  function handleProfilePhotoChange(e) {
+    applyProfilePhotoFile(e.target.files?.[0]);
   }
 
   function openDocumentUpload(docId, meta) {
@@ -3218,6 +3222,12 @@ function EditarPerfilContent() {
                 <button type="button" onClick={() => profilePhotoRef.current?.click()} className="mt-2 text-xs font-semibold" style={{ color: PRIMARY }}>
                   {PROFILE_LABELS.cambiarFoto}
                 </button>
+                <NativePhotoPickButton
+                  label={t.editarPerfil.usarCamaraGaleria}
+                  onFile={applyProfilePhotoFile}
+                  className="mt-1 block text-xs font-semibold"
+                  style={{ color: PRIMARY }}
+                />
               </div>
             </div>
           </Card>

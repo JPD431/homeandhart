@@ -15,6 +15,7 @@ import ToggleRow from "@/app/components/provider/ToggleRow";
 import ServiceOperationalFields from "@/app/components/ServiceOperationalFields";
 import { BRAND, SERIF } from "@/app/components/brand";
 import ProfileAvatar, { getProfileInitials } from "@/app/components/ProfileAvatar";
+import NativePhotoPickButton from "@/app/components/NativePhotoPickButton";
 import { validateHuespedesPrecio } from "@/app/lib/huespedes-precio";
 import { validateNruLax } from "@/app/lib/nru";
 import {
@@ -814,11 +815,14 @@ export default function SerProveedorPage() {
     }
   }
 
-  function handleProfilePhoto(e) {
-    const file = e.target.files?.[0];
+  function applyProfilePhoto(file) {
     if (!file) return;
     setProfilePhoto(file);
     setProfilePhotoPreview(URL.createObjectURL(file));
+  }
+
+  function handleProfilePhoto(e) {
+    applyProfilePhoto(e.target.files?.[0]);
   }
 
   function openDocumentUpload(docId, meta) {
@@ -1333,6 +1337,12 @@ export default function SerProveedorPage() {
               {PROFILE_LABELS.foto}
             </span>
           </button>
+          <NativePhotoPickButton
+            label={t.serProveedor.usarCamaraGaleria}
+            onFile={applyProfilePhoto}
+            className="mt-2 text-xs font-semibold"
+            style={{ color: PRIMARY }}
+          />
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#444]">{PROFILE_LABELS.nombre}</label>

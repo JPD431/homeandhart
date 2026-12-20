@@ -44,6 +44,7 @@ import { friendlyLoadError, withLoadTimeout } from '@/app/lib/with-load-timeout'
 import { useLang } from '@/app/lib/LangContext';
 import { generateCodigoReferido } from '@/app/lib/referidos-core';
 import { useTranslation } from '@/app/lib/i18n';
+import NativeShareButton from '@/app/components/NativeShareButton';
 import {
   getReservasSinComisionCliente,
   getReservasSinComisionProveedor,
@@ -696,7 +697,16 @@ function TabCliente({ perfil, reservas, favoritos, viajes, router, BRAND, copiar
         <div style={{padding: '13px 16px'}}>
           <div style={{background: '#f7f5f2', border: `0.5px solid ${BRAND.border}`, borderRadius: 6, padding: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8}}>
             <div><div style={{fontSize: 9, color: '#bbb', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 2}}>{t.dashboard.tuCodigo}</div><div style={{fontSize: 13, fontWeight: 500, color: BRAND.blue}}>{perfil?.codigo_referido || '—'}</div></div>
-            <button onClick={() => copiarLink(perfil?.codigo_referido)} style={{ minHeight: 44, fontSize: 10, color: BRAND.blue, border: `0.5px solid ${BRAND.blue}`, padding: '8px 12px', borderRadius: 4, background: '#fff', cursor: 'pointer', whiteSpace: 'nowrap' }}>{t.dashboard.copiarLink}</button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <button onClick={() => copiarLink(perfil?.codigo_referido)} style={{ minHeight: 44, fontSize: 10, color: BRAND.blue, border: `0.5px solid ${BRAND.blue}`, padding: '8px 12px', borderRadius: 4, background: '#fff', cursor: 'pointer', whiteSpace: 'nowrap' }}>{t.dashboard.copiarLink}</button>
+              <NativeShareButton
+                title="Home&Heart"
+                text={t.dashboard.compartirReferidoTexto}
+                url={`/registro?ref=${perfil?.codigo_referido || ''}`}
+                label={t.dashboard.compartir}
+                style={{ minHeight: 44, fontSize: 10, color: BRAND.blue, border: `0.5px solid ${BRAND.blue}`, padding: '8px 12px', borderRadius: 4, background: '#fff', cursor: 'pointer', whiteSpace: 'nowrap' }}
+              />
+            </div>
           </div>
           <p style={{fontSize: 10, color: '#888', lineHeight: 1.5}}>{t.dashboard.referidosInfoCorta}</p>
           {shouldShowClienteSinComisionCounter(getReservasSinComisionCliente(perfil)) && (
@@ -1966,6 +1976,13 @@ function TabReferidos({ perfil, BRAND, copiarLink, t }) {
           </div>
         )}
         <button onClick={() => copiarLink(perfil?.codigo_referido)} style={{ width: '100%', minHeight: 44, background: BRAND.blue, color: '#fff', border: 'none', padding: 12, borderRadius: 5, fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>{t.dashboard.copiarLinkInvitacion}</button>
+        <NativeShareButton
+          title="Home&Heart"
+          text={t.dashboard.compartirReferidoTexto}
+          url={`/registro?ref=${perfil?.codigo_referido || ''}`}
+          label={t.dashboard.compartir}
+          style={{ width: '100%', minHeight: 44, marginTop: 10, background: '#fff', color: BRAND.blue, border: `0.5px solid ${BRAND.blue}`, padding: 12, borderRadius: 5, fontSize: 12, cursor: 'pointer', fontWeight: 500 }}
+        />
       </div>
     </div>
   );
