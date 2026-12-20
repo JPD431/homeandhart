@@ -74,6 +74,23 @@ describe("NativeSplash componente", () => {
     expect(src).toMatch(/1500|animMs/);
   });
 
+  it("oculta la splash nativa tras setPhase(show), no al montar el overlay", () => {
+    const src = readFileSync(
+      join(process.cwd(), "app/components/NativeSplash.js"),
+      "utf8",
+    );
+    expect(src).toMatch(/setPhase\(["']show["']\)/);
+    expect(src).toMatch(/hideNativeAfterOverlayPaint/);
+    const showIdx = src.indexOf('setPhase("show")');
+    const afterShowHideIdx = src.indexOf("hideNativeAfterOverlayPaint", showIdx);
+    expect(showIdx).toBeGreaterThan(-1);
+    expect(afterShowHideIdx).toBeGreaterThan(showIdx);
+    // Tras marcar la sesión, el hide del camino overlay va vía hideNativeAfterOverlayPaint.
+    const markIdx = src.indexOf("markNativeSplashShown(sessionStorage)");
+    const betweenMarkAndShow = src.slice(markIdx, showIdx);
+    expect(betweenMarkAndShow).not.toMatch(/hideNativeSplashScreen\(\)/);
+  });
+
   it("está montado en el layout junto a NativeAppClass", () => {
     const src = readFileSync(
       join(process.cwd(), "app/[lang]/layout.js"),

@@ -37,6 +37,23 @@ function preloadSplashImage(src, timeoutMs) {
   });
 }
 
+/** Tras pintar el overlay blanco, quitar la splash nativa fija. */
+function hideNativeAfterOverlayPaint() {
+  return new Promise((resolve) => {
+    const run = () => {
+      hideNativeSplashScreen();
+      resolve();
+    };
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => {
+        setTimeout(run, 50);
+      });
+    } else {
+      setTimeout(run, 50);
+    }
+  });
+}
+
 /**
  * Splash animado (WebP) solo en app Capacitor, arranque en frío.
  * No se monta en la web normal ni con prefers-reduced-motion.
@@ -50,9 +67,8 @@ export default function NativeSplash() {
       return undefined;
     }
 
-    hideNativeSplashScreen();
-
     if (prefersReducedMotion()) {
+      hideNativeSplashScreen();
       setPhase("done");
       return undefined;
     }
@@ -63,6 +79,7 @@ export default function NativeSplash() {
         storage: sessionStorage,
       })
     ) {
+      hideNativeSplashScreen();
       setPhase("done");
       return undefined;
     }
@@ -80,6 +97,7 @@ export default function NativeSplash() {
     let animTimer;
     let maxTimer;
     let pollTimer;
+    let paintHideTimer;
     let cancelled = false;
 
     const beginFade = () => {
@@ -120,6 +138,8 @@ export default function NativeSplash() {
       if (cancelled) return;
       shownAt = Date.now();
       setPhase("show");
+      // Overlay blanco ya en pantalla → entonces quitar splash nativa.
+      void hideNativeAfterOverlayPaint();
       const wait = Math.max(0, animMs - (Date.now() - shownAt));
       animTimer = setTimeout(() => {
         animDone = true;
@@ -132,6 +152,7 @@ export default function NativeSplash() {
       clearTimeout(animTimer);
       clearTimeout(fadeTimer);
       clearTimeout(maxTimer);
+      clearTimeout(paintHideTimer);
       clearInterval(pollTimer);
       if (typeof window !== "undefined") {
         window.removeEventListener("load", onReady);
