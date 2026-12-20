@@ -29,56 +29,28 @@ function isAdminPath(pathname) {
   return path === "/admin" || path.startsWith("/admin/");
 }
 
+/** ¿Hay banner de cookies (sin decisión válida)? */
+export function isCookieBannerLikelyVisible() {
+  if (typeof window === "undefined") return false;
+  try {
+    return !hasValidConsentDecision(readCookieConsent());
+  } catch {
+    return true;
+  }
+}
+
 /**
- * Botón flotante de WhatsApp (solo enlace; sin scripts de terceros).
- * @param {{ phoneDigits?: string }} [props]
+ * Enlace flotante wa.me (sin gate de cookies). Exportado para tests.
+ * @param {{
+ *   phoneDigits: string,
+ *   message: string,
+ *   ariaLabel: string,
+ * }} props
  */
-export default function WhatsAppButton({
-  phoneDigits = WHATSAPP_ATENCION_DIGITS,
-} = {}) {
-  const { lang } = useLang();
-  const t = useTranslation(lang);
-  const pathname = useCleanPathname();
-  const [cookieBannerUp, setCookieBannerUp] = useState(false);
-
-  useEffect(() => {
-    function sync() {
-      try {
-        setCookieBannerUp(!hasValidConsentDecision(readCookieConsent()));
-      } catch {
-        setCookieBannerUp(true);
-      }
-    }
-    sync();
-    window.addEventListener(COOKIE_CONSENT_CHANGED_EVENT, sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener(COOKIE_CONSENT_CHANGED_EVENT, sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
-
+export function WhatsAppFabLink({ phoneDigits, message, ariaLabel }) {
   const digits = String(phoneDigits || "").replace(/\D/g, "");
   if (!digits) return null;
-  if (isAdminPath(pathname)) return null;
-
-  const message =
-    t?.whatsappFab?.mensaje ||
-    (lang === "en"
-      ? "Hi, I have a question about Home&Heart."
-      : "Hola, tengo una duda sobre Home&Heart.");
-  const ariaLabel =
-    t?.whatsappFab?.ariaLabel ||
-    (lang === "en"
-      ? "Chat with us on WhatsApp"
-      : "Escríbenos por WhatsApp");
   const href = buildWhatsAppHref(digits, message);
-
-  // Sube mientras el banner de cookies ocupa la franja inferior (z-50 encima).
-  // InstallPWA (z 9999) cubre el botón si está visible; no lo tapamos.
-  const bottom = cookieBannerUp
-    ? "max(11.5rem, calc(11.5rem + env(safe-area-inset-bottom, 0px)))"
-    : "max(1.25rem, calc(1.25rem + env(safe-area-inset-bottom, 0px)))";
 
   return (
     <a
@@ -89,7 +61,8 @@ export default function WhatsAppButton({
       className="fixed flex h-14 w-14 items-center justify-center rounded-full shadow-md transition-opacity hover:opacity-90"
       style={{
         right: "max(1rem, env(safe-area-inset-right, 0px))",
-        bottom,
+        bottom:
+          "max(1.25rem, calc(1.25rem + env(safe-area-inset-bottom, 0px)))",
         backgroundColor: "#25D366",
         zIndex: Z_INDEX,
       }}
@@ -108,5 +81,58 @@ export default function WhatsAppButton({
         />
       </svg>
     </a>
+  );
+}
+
+/**
+ * Botón flotante de WhatsApp (solo enlace; sin scripts de terceros).
+ * @param {{ phoneDigits?: string }} [props]
+ */
+export default function WhatsAppButton({
+  phoneDigits = WHATSAPP_ATENCION_DIGITS,
+} = {}) {
+  const { lang } = useLang();
+  const t = useTranslation(lang);
+  const pathname = useCleanPathname();
+  // Oculto por defecto en SSR y 1.er paint del cliente → sin mismatch de hidratación.
+  // El useEffect sincroniza tras montar según el consentimiento real.
+  const [cookieBannerUp, setCookieBannerUp] = useState(true);
+
+  useEffect(() => {
+    function sync() {
+      setCookieBannerUp(isCookieBannerLikelyVisible());
+    }
+    sync();
+    window.addEventListener(COOKIE_CONSENT_CHANGED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(COOKIE_CONSENT_CHANGED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  const digits = String(phoneDigits || "").replace(/\D/g, "");
+  if (!digits) return null;
+  if (isAdminPath(pathname)) return null;
+  // Mientras el banner de cookies esté visible (o aún no hemos sincronizado), no mostrar.
+  if (cookieBannerUp) return null;
+
+  const message =
+    t?.whatsappFab?.mensaje ||
+    (lang === "en"
+      ? "Hi, I have a question about Home&Heart."
+      : "Hola, tengo una duda sobre Home&Heart.");
+  const ariaLabel =
+    t?.whatsappFab?.ariaLabel ||
+    (lang === "en"
+      ? "Chat with us on WhatsApp"
+      : "Escríbenos por WhatsApp");
+
+  return (
+    <WhatsAppFabLink
+      phoneDigits={digits}
+      message={message}
+      ariaLabel={ariaLabel}
+    />
   );
 }
