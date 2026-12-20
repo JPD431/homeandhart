@@ -14,6 +14,16 @@ const config: CapacitorConfig = {
     // La zona segura la gestiona la web (html.native-app + env(safe-area-inset-*)).
     contentInset: "never",
   },
+  plugins: {
+    SplashScreen: {
+      backgroundColor: "#ffffff",
+      launchAutoHide: false,
+      launchFadeOutDuration: 200,
+      showSpinner: false,
+      splashFullScreen: true,
+      splashImmersive: true,
+    },
+  },
 };
 
 export default config;
