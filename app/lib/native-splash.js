@@ -1,14 +1,17 @@
 /** Flag de sesión: splash animado solo en arranque en frío. */
 export const NATIVE_SPLASH_SESSION_KEY = "hh-native-splash-shown";
 
-/** Duración máxima de la animación de marca (ms). */
-export const NATIVE_SPLASH_ANIM_MS = 1400;
+/** Tiempo que el overlay se mantiene visible desde que se muestra (ms). */
+export const NATIVE_SPLASH_ANIM_MS = 1500;
 
 /** Fundido de salida (ms). */
 export const NATIVE_SPLASH_FADE_MS = 250;
 
-/** Tope absoluto en pantalla (ms), animación + espera de ready. */
-export const NATIVE_SPLASH_MAX_MS = 2000;
+/** Tope absoluto desde el montaje (ms). */
+export const NATIVE_SPLASH_MAX_MS = 3000;
+
+/** Espera máxima a decodificar el WebP antes de mostrar el overlay (ms). */
+export const NATIVE_SPLASH_PRELOAD_MS = 800;
 
 /**
  * ¿Mostrar el overlay animado?
@@ -47,15 +50,22 @@ export function prefersReducedMotion() {
 
 /**
  * Tiempos de animación / fundido según reduced-motion.
- * @returns {{ animMs: number, fadeMs: number, maxMs: number }}
+ * Con reduced-motion el overlay no se muestra (animMs 0).
+ * @returns {{ animMs: number, fadeMs: number, maxMs: number, preloadMs: number }}
  */
 export function getNativeSplashTimings(reduced = false) {
   if (reduced) {
-    return { animMs: 0, fadeMs: 150, maxMs: NATIVE_SPLASH_MAX_MS };
+    return {
+      animMs: 0,
+      fadeMs: 0,
+      maxMs: NATIVE_SPLASH_MAX_MS,
+      preloadMs: 0,
+    };
   }
   return {
     animMs: NATIVE_SPLASH_ANIM_MS,
     fadeMs: NATIVE_SPLASH_FADE_MS,
     maxMs: NATIVE_SPLASH_MAX_MS,
+    preloadMs: NATIVE_SPLASH_PRELOAD_MS,
   };
 }
