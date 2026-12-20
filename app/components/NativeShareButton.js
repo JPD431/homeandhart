@@ -11,9 +11,12 @@ export default function NativeShareButton({
   text = "",
   url = "",
   label = "Compartir",
+  ariaLabel,
   className = "",
   style,
+  children,
   onShared,
+  onClick,
 }) {
   const [visible, setVisible] = useState(false);
 
@@ -28,12 +31,16 @@ export default function NativeShareButton({
       type="button"
       className={className}
       style={style}
-      onClick={async () => {
+      aria-label={ariaLabel || (typeof label === "string" ? label : undefined)}
+      onClick={async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onClick?.(e);
         const result = await shareContent({ title, text, url });
         if (result.ok && !result.cancelled) onShared?.(result);
       }}
     >
-      {label}
+      {children ?? label}
     </button>
   );
 }
