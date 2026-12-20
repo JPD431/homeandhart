@@ -40,48 +40,16 @@ export function isCookieBannerLikelyVisible() {
 }
 
 /**
- * Botón flotante de WhatsApp (solo enlace; sin scripts de terceros).
- * @param {{ phoneDigits?: string }} [props]
+ * Enlace flotante wa.me (sin gate de cookies). Exportado para tests.
+ * @param {{
+ *   phoneDigits: string,
+ *   message: string,
+ *   ariaLabel: string,
+ * }} props
  */
-export default function WhatsAppButton({
-  phoneDigits = WHATSAPP_ATENCION_DIGITS,
-} = {}) {
-  const { lang } = useLang();
-  const t = useTranslation(lang);
-  const pathname = useCleanPathname();
-  const [cookieBannerUp, setCookieBannerUp] = useState(
-    isCookieBannerLikelyVisible,
-  );
-
-  useEffect(() => {
-    function sync() {
-      setCookieBannerUp(isCookieBannerLikelyVisible());
-    }
-    sync();
-    window.addEventListener(COOKIE_CONSENT_CHANGED_EVENT, sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener(COOKIE_CONSENT_CHANGED_EVENT, sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
-
+export function WhatsAppFabLink({ phoneDigits, message, ariaLabel }) {
   const digits = String(phoneDigits || "").replace(/\D/g, "");
   if (!digits) return null;
-  if (isAdminPath(pathname)) return null;
-  // Mientras el banner de cookies esté visible, no mostrar el botón.
-  if (cookieBannerUp) return null;
-
-  const message =
-    t?.whatsappFab?.mensaje ||
-    (lang === "en"
-      ? "Hi, I have a question about Home&Heart."
-      : "Hola, tengo una duda sobre Home&Heart.");
-  const ariaLabel =
-    t?.whatsappFab?.ariaLabel ||
-    (lang === "en"
-      ? "Chat with us on WhatsApp"
-      : "Escríbenos por WhatsApp");
   const href = buildWhatsAppHref(digits, message);
 
   return (
@@ -113,5 +81,58 @@ export default function WhatsAppButton({
         />
       </svg>
     </a>
+  );
+}
+
+/**
+ * Botón flotante de WhatsApp (solo enlace; sin scripts de terceros).
+ * @param {{ phoneDigits?: string }} [props]
+ */
+export default function WhatsAppButton({
+  phoneDigits = WHATSAPP_ATENCION_DIGITS,
+} = {}) {
+  const { lang } = useLang();
+  const t = useTranslation(lang);
+  const pathname = useCleanPathname();
+  // Oculto por defecto en SSR y 1.er paint del cliente → sin mismatch de hidratación.
+  // El useEffect sincroniza tras montar según el consentimiento real.
+  const [cookieBannerUp, setCookieBannerUp] = useState(true);
+
+  useEffect(() => {
+    function sync() {
+      setCookieBannerUp(isCookieBannerLikelyVisible());
+    }
+    sync();
+    window.addEventListener(COOKIE_CONSENT_CHANGED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(COOKIE_CONSENT_CHANGED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  const digits = String(phoneDigits || "").replace(/\D/g, "");
+  if (!digits) return null;
+  if (isAdminPath(pathname)) return null;
+  // Mientras el banner de cookies esté visible (o aún no hemos sincronizado), no mostrar.
+  if (cookieBannerUp) return null;
+
+  const message =
+    t?.whatsappFab?.mensaje ||
+    (lang === "en"
+      ? "Hi, I have a question about Home&Heart."
+      : "Hola, tengo una duda sobre Home&Heart.");
+  const ariaLabel =
+    t?.whatsappFab?.ariaLabel ||
+    (lang === "en"
+      ? "Chat with us on WhatsApp"
+      : "Escríbenos por WhatsApp");
+
+  return (
+    <WhatsAppFabLink
+      phoneDigits={digits}
+      message={message}
+      ariaLabel={ariaLabel}
+    />
   );
 }

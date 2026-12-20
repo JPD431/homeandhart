@@ -23,6 +23,7 @@ import {
   readCookieConsent,
 } from "@/app/lib/cookie-notice";
 import WhatsAppButton, {
+  WhatsAppFabLink,
   buildWhatsAppHref,
   isCookieBannerLikelyVisible,
 } from "@/app/components/WhatsAppButton";
@@ -54,31 +55,50 @@ describe("WhatsAppButton", () => {
     expect(href.startsWith("https://wa.me/34663670742?")).toBe(true);
   });
 
-  it("renderiza enlace wa.me tras decisión de consentimiento", () => {
-    expect(isCookieBannerLikelyVisible()).toBe(false);
+  it("render inicial (sin efectos) es vacío → sin mismatch de hidratación", () => {
     const html = renderToStaticMarkup(createElement(WhatsAppButton));
-    expect(html).toContain("34663670742");
-    expect(html).toContain(
-      encodeURIComponent(translations.es.whatsappFab.mensaje),
+    expect(html).toBe("");
+  });
+
+  it("isCookieBannerLikelyVisible según decisión de consentimiento", () => {
+    vi.mocked(hasValidConsentDecision).mockReturnValue(true);
+    expect(isCookieBannerLikelyVisible()).toBe(false);
+
+    vi.mocked(hasValidConsentDecision).mockReturnValue(false);
+    expect(isCookieBannerLikelyVisible()).toBe(true);
+  });
+
+  it("WhatsAppFabLink renderiza wa.me con target _blank y rel noopener noreferrer", () => {
+    const msg = translations.es.whatsappFab.mensaje;
+    const aria = translations.es.whatsappFab.ariaLabel;
+    const html = renderToStaticMarkup(
+      createElement(WhatsAppFabLink, {
+        phoneDigits: WHATSAPP_ATENCION_DIGITS,
+        message: msg,
+        ariaLabel: aria,
+      }),
     );
+    expect(html).toContain("34663670742");
+    expect(html).toContain(encodeURIComponent(msg));
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).toContain(translations.es.whatsappFab.ariaLabel);
+    expect(html).toContain(aria);
     expect(html).toContain("1.25rem");
     expect(html).not.toContain("11.5rem");
   });
 
-  it("no se renderiza mientras el banner de cookies esté visible", () => {
-    vi.mocked(hasValidConsentDecision).mockReturnValue(false);
-    expect(isCookieBannerLikelyVisible()).toBe(true);
-    const html = renderToStaticMarkup(createElement(WhatsAppButton));
-    expect(html).toBe("");
-  });
-
   it("no se renderiza con número vacío", () => {
-    const html = renderToStaticMarkup(
-      createElement(WhatsAppButton, { phoneDigits: "" }),
-    );
-    expect(html).toBe("");
+    expect(
+      renderToStaticMarkup(createElement(WhatsAppButton, { phoneDigits: "" })),
+    ).toBe("");
+    expect(
+      renderToStaticMarkup(
+        createElement(WhatsAppFabLink, {
+          phoneDigits: "",
+          message: "x",
+          ariaLabel: "y",
+        }),
+      ),
+    ).toBe("");
   });
 });
