@@ -164,6 +164,11 @@ export const translations = {
       verPerfil: "Ver perfil",
       reservar: "Reservar",
       preguntar: "Preguntar",
+      compartirAria: "Compartir perfil del proveedor",
+      compartirTexto: (nombre) =>
+        nombre
+          ? `Mira el perfil de ${nombre} en Home&Heart`
+          : "Mira este perfil en Home&Heart",
     },
     problem: {
       label: "El problema",
@@ -851,7 +856,6 @@ export const translations = {
       errInesperado: "Error inesperado:",
       errCargando: "No se pudo cargar tu progreso. Puedes continuar desde aquí.",
       errVistaPrevia: "No se pudo abrir la vista previa:",
-      usarCamaraGaleria: "Usar cámara o galería",
       errDesconocido: "error desconocido",
       cargandoProgreso: "Cargando tu progreso…",
       tipoAlojamiento: "Tipo de alojamiento",
@@ -926,7 +930,6 @@ export const translations = {
       errGuardarCambios: "Error al guardar los cambios.",
       cambiosSinGuardar: "Cambios sin guardar",
       fotoPerfil: "Foto de perfil",
-      usarCamaraGaleria: "Usar cámara o galería",
       subida: "Subida:",
       informacionPersonal: "Información personal",
       telefonoMovil: "Teléfono móvil",
@@ -1300,7 +1303,6 @@ export const translations = {
       rechazadoBadge: "Documento rechazado — puedes volver a subirlo.",
       labelDocumento: "Documento de identidad",
       archivo: "Archivo:",
-      usarCamaraGaleria: "Usar cámara o galería",
       errSinArchivo: "Selecciona una foto o PDF de tu documento.",
       errConsentimiento: "Debes aceptar el consentimiento para continuar.",
       errGuardar: "No se pudo guardar el documento.",
@@ -2122,6 +2124,11 @@ export const translations = {
       verPerfil: "View profile",
       reservar: "Book",
       preguntar: "Ask",
+      compartirAria: "Share provider profile",
+      compartirTexto: (nombre) =>
+        nombre
+          ? `Check out ${nombre}'s profile on Home&Heart`
+          : "Check out this profile on Home&Heart",
     },
     problem: {
       label: "The problem",
@@ -2808,7 +2815,6 @@ export const translations = {
       errInesperado: "Unexpected error:",
       errCargando: "Could not load your progress. You can continue from here.",
       errVistaPrevia: "Could not open the preview:",
-      usarCamaraGaleria: "Use camera or gallery",
       errDesconocido: "unknown error",
       cargandoProgreso: "Loading your progress…",
       tipoAlojamiento: "Accommodation type",
@@ -2883,7 +2889,6 @@ export const translations = {
       errGuardarCambios: "Error saving changes.",
       cambiosSinGuardar: "Unsaved changes",
       fotoPerfil: "Profile photo",
-      usarCamaraGaleria: "Use camera or gallery",
       subida: "Uploaded:",
       informacionPersonal: "Personal information",
       telefonoMovil: "Mobile phone",
@@ -3257,7 +3262,6 @@ export const translations = {
       rechazadoBadge: "Document rejected — you can re-upload it.",
       labelDocumento: "Identity document",
       archivo: "File:",
-      usarCamaraGaleria: "Use camera or gallery",
       errSinArchivo: "Please select a photo or PDF of your document.",
       errConsentimiento: "You must accept the consent to continue.",
       errGuardar: "Could not save the document.",

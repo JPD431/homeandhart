@@ -44,25 +44,31 @@ html {
 }
 
 /* Capacitor (iOS/Android): zona segura solo con clase native-app en <html>.
-   En navegador normal no aplica. Requiere viewport-fit=cover. */
+   En navegador normal no aplica. Requiere viewport-fit=cover.
+   No padding-top en body: evita franja doble (body + sticky top).
+   Los sticky/fixed top absorben el inset con padding-top (fondo del header
+   detrás de la status bar). */
 html.native-app {
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  background-color: #ffffff;
   scroll-padding-top: calc(5rem + var(--safe-area-top));
 }
 
 html.native-app body {
-  padding-top: var(--safe-area-top);
+  padding-top: 0;
   padding-bottom: var(--safe-area-bottom);
 }
 
-/* Navbar sticky (top-0) y menú móvil fixed: no quedar bajo la barra de estado. */
+/* Navbar sticky y menú fixed: top 0 + padding para zona segura (sin doble margen). */
 html.native-app .sticky.top-0 {
-  top: var(--safe-area-top);
+  top: 0;
+  padding-top: var(--safe-area-top);
 }
 
 html.native-app .fixed.inset-x-0.top-0 {
-  top: var(--safe-area-top);
+  top: 0;
+  padding-top: var(--safe-area-top);
 }
 
 /* Banner de cookies: respetar home indicator / safe-area inferior. */
