@@ -97,3 +97,13 @@ main:focus {
   color: var(--color-muted);
   opacity: 1;
 }
+
+/* iOS Safari/Capacitor: evita zoom automático al enfocar inputs (<16px).
+   Solo móvil; no tocar maximum-scale del viewport (accesibilidad). */
+@media (max-width: 1023px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
