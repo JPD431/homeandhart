@@ -11,7 +11,8 @@ const config: CapacitorConfig = {
     allowNavigation: ["homeandheart.es", "www.homeandheart.es"],
   },
   ios: {
-    contentInset: "always",
+    // La zona segura la gestiona la web (html.native-app + env(safe-area-inset-*)).
+    contentInset: "never",
   },
 };
 

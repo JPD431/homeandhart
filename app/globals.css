@@ -43,6 +43,33 @@ html {
   scroll-padding-top: 5rem;
 }
 
+/* Capacitor (iOS/Android): zona segura solo con clase native-app en <html>.
+   En navegador normal no aplica. Requiere viewport-fit=cover. */
+html.native-app {
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  scroll-padding-top: calc(5rem + var(--safe-area-top));
+}
+
+html.native-app body {
+  padding-top: var(--safe-area-top);
+  padding-bottom: var(--safe-area-bottom);
+}
+
+/* Navbar sticky (top-0) y menú móvil fixed: no quedar bajo la barra de estado. */
+html.native-app .sticky.top-0 {
+  top: var(--safe-area-top);
+}
+
+html.native-app .fixed.inset-x-0.top-0 {
+  top: var(--safe-area-top);
+}
+
+/* Banner de cookies: respetar home indicator / safe-area inferior. */
+html.native-app [role="dialog"][aria-labelledby="cookie-banner-title"] {
+  padding-bottom: max(1.25rem, var(--safe-area-bottom));
+}
+
 :focus-visible {
   /* Anillo azul con halo blanco: >=3:1 sobre fondos claros y sobre tarjetas azules/naranjas. */
   outline: 2px solid var(--focus-ring);

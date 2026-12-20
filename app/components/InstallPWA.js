@@ -1,19 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-/**
- * ¿La página corre dentro de la app Capacitor (iOS/Android)?
- * Capacitor inyecta window.Capacitor; no hace falta importar @capacitor/core.
- */
-export function isCapacitorNativeApp() {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.Capacitor?.isNativePlatform?.() === true;
-  } catch {
-    return false;
-  }
-}
+import { isCapacitorNativeApp } from "@/app/lib/native-app";
 
 export default function InstallPWA() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
