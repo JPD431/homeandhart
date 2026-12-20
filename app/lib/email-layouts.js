@@ -10,34 +10,40 @@ export const BRAND_BORDER = "#e8e4de";
 export const BASE_URL =
   process.env.NEXT_PUBLIC_URL || "https://homeandheart.es";
 
-const EMAIL_LOGO_URL = `${BASE_URL}/email-logo.png`;
-const EMAIL_LOGO_LIGHT_URL = `${BASE_URL}/email-logo-light.png`;
-const EMAIL_LOGO_HEIGHT = 56;
+const EMAIL_LOGO_URL = `${BASE_URL}/email-logo-casa.png`;
+const EMAIL_LOGO_LIGHT_URL = `${BASE_URL}/email-logo-casa-light.png`;
+const EMAIL_LOGO_SIZE = 52;
 
 /**
- * Cabecera de marca: icono + wordmark tipográfico debajo.
+ * Cabecera de marca: casa + wordmark "Home&Heart" a la derecha.
  * Marketing (fondo azul) → logo claro; transaccional (fondo blanco) → logo azul.
+ * Tablas + estilos en línea para Gmail / Apple Mail / Outlook.
  * @param {"marketing" | "transactional"} variant
  */
 export function brandHeaderHtml(variant = "transactional") {
   const isMarketing = variant === "marketing";
   const logoUrl = isMarketing ? EMAIL_LOGO_LIGHT_URL : EMAIL_LOGO_URL;
   const wordmark = isMarketing
-    ? `<p style="margin:10px 0 0;font-size:20px;font-weight:600;color:#ffffff;letter-spacing:-0.02em;line-height:1.2;">
-        Home<span style="font-style:italic;">&amp;</span>Heart
-      </p>`
-    : `<p style="margin:10px 0 0;font-size:20px;font-weight:600;letter-spacing:-0.02em;line-height:1.2;">
-        <span style="color:#111111;">Home</span><span style="color:${BRAND_PRIMARY};font-style:italic;">&amp;</span><span style="color:#111111;">Heart</span>
-      </p>`;
+    ? `<span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;color:#ffffff;letter-spacing:-0.02em;line-height:1.2;white-space:nowrap;">Home<span style="font-style:italic;">&amp;</span>Heart</span>`
+    : `<span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;letter-spacing:-0.02em;line-height:1.2;white-space:nowrap;"><span style="color:#111111;">Home</span><span style="color:${BRAND_PRIMARY};font-style:italic;">&amp;</span><span style="color:#111111;">Heart</span></span>`;
 
   return `<a href="${BASE_URL}" style="text-decoration:none;color:inherit;display:inline-block;">
-      <img
-        src="${logoUrl}"
-        alt="Home&amp;Heart"
-        height="${EMAIL_LOGO_HEIGHT}"
-        style="height:${EMAIL_LOGO_HEIGHT}px;width:auto;max-width:80px;display:block;margin:0 auto;border:0;outline:none;"
-      />
-      ${wordmark}
+      <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto;border-collapse:collapse;">
+        <tr>
+          <td style="vertical-align:middle;padding:0 12px 0 0;">
+            <img
+              src="${logoUrl}"
+              alt="Home&amp;Heart"
+              width="${EMAIL_LOGO_SIZE}"
+              height="${EMAIL_LOGO_SIZE}"
+              style="width:${EMAIL_LOGO_SIZE}px;height:${EMAIL_LOGO_SIZE}px;display:block;border:0;outline:none;"
+            />
+          </td>
+          <td style="vertical-align:middle;padding:0;">
+            ${wordmark}
+          </td>
+        </tr>
+      </table>
     </a>`;
 }
 
