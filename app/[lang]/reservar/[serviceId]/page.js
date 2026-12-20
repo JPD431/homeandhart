@@ -14,6 +14,7 @@ import { useParams, useRouter, useSearchParams, usePathname } from "next/navigat
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CalendarioRangoFechas from "@/app/components/CalendarioRangoFechas";
 import { BRAND, SERIF } from "@/app/components/brand";
+import { hapticSuccess } from "@/app/lib/native-features";
 import { buildLoginUrl } from "@/app/lib/auth-redirect";
 import { stripLocale } from "@/app/lib/locale";
 import {
@@ -4301,6 +4302,7 @@ export default function ReservarPage() {
         currency: "EUR",
       });
 
+      void hapticSuccess();
       paymentFinalizedRef.current = true;
       activePaymentIntentIdRef.current = null;
       clearBundleStateFromSession();
@@ -4422,6 +4424,7 @@ export default function ReservarPage() {
         currency: "EUR",
       });
 
+      void hapticSuccess();
       paymentFinalizedRef.current = true;
       activePaymentIntentIdRef.current = null;
       clearBundleStateFromSession();

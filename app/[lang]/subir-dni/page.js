@@ -4,6 +4,7 @@ import Link from "@/app/components/LocaleLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BRAND, SERIF } from "@/app/components/brand";
+import NativePhotoPickButton from "@/app/components/NativePhotoPickButton";
 import { useLang } from "@/app/lib/LangContext";
 import { useTranslation } from "@/app/lib/i18n";
 import { buildLoginUrl } from "@/app/lib/auth-redirect";
@@ -290,6 +291,12 @@ function SubirDniForm() {
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             className="mt-2 w-full rounded-xl border px-3 py-2.5 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#e8f0fb] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#1d4f91]"
             style={{ borderColor: BRAND.border }}
+          />
+          <NativePhotoPickButton
+            label={td.usarCamaraGaleria}
+            onFile={(picked) => setFile(picked)}
+            className="mt-2 text-xs font-semibold"
+            style={{ color: BRAND.primary }}
           />
           {file && (
             <p className="mt-1 text-xs text-[#666]">{td.archivo} {file.name}</p>

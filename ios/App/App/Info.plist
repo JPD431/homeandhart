@@ -48,5 +48,9 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Home&amp;Heart usa la cámara para que puedas subir fotos a tu perfil y verificar tu identidad.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Home&amp;Heart accede a tu galería para que puedas subir fotos a tu perfil y verificar tu identidad.</string>
 </dict>
 </plist>
