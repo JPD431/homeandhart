@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { WHATSAPP_ATENCION_DIGITS } from "@/app/lib/contacto";
@@ -14,15 +14,38 @@ vi.mock("@/app/lib/use-clean-pathname", () => ({
 
 vi.mock("@/app/lib/cookie-notice", () => ({
   COOKIE_CONSENT_CHANGED_EVENT: "cookie-consent-changed",
-  hasValidConsentDecision: () => true,
-  readCookieConsent: () => ({ analytics: true, advertising: true }),
+  hasValidConsentDecision: vi.fn(() => true),
+  readCookieConsent: vi.fn(() => ({ analytics: true, advertising: true })),
 }));
 
+import {
+  hasValidConsentDecision,
+  readCookieConsent,
+} from "@/app/lib/cookie-notice";
 import WhatsAppButton, {
   buildWhatsAppHref,
+  isCookieBannerLikelyVisible,
 } from "@/app/components/WhatsAppButton";
 
 describe("WhatsAppButton", () => {
+  beforeEach(() => {
+    vi.mocked(hasValidConsentDecision).mockReturnValue(true);
+    vi.mocked(readCookieConsent).mockReturnValue({
+      analytics: true,
+      advertising: true,
+    });
+    vi.stubGlobal("window", {
+      ...globalThis,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      localStorage: {
+        getItem: () => null,
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    });
+  });
+
   it("buildWhatsAppHref incluye número y texto codificado", () => {
     const msg = translations.es.whatsappFab.mensaje;
     const href = buildWhatsAppHref(WHATSAPP_ATENCION_DIGITS, msg);
@@ -31,7 +54,8 @@ describe("WhatsAppButton", () => {
     expect(href.startsWith("https://wa.me/34663670742?")).toBe(true);
   });
 
-  it("renderiza enlace wa.me con target _blank y rel noopener noreferrer", () => {
+  it("renderiza enlace wa.me tras decisión de consentimiento", () => {
+    expect(isCookieBannerLikelyVisible()).toBe(false);
     const html = renderToStaticMarkup(createElement(WhatsAppButton));
     expect(html).toContain("34663670742");
     expect(html).toContain(
@@ -40,6 +64,15 @@ describe("WhatsAppButton", () => {
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain(translations.es.whatsappFab.ariaLabel);
+    expect(html).toContain("1.25rem");
+    expect(html).not.toContain("11.5rem");
+  });
+
+  it("no se renderiza mientras el banner de cookies esté visible", () => {
+    vi.mocked(hasValidConsentDecision).mockReturnValue(false);
+    expect(isCookieBannerLikelyVisible()).toBe(true);
+    const html = renderToStaticMarkup(createElement(WhatsAppButton));
+    expect(html).toBe("");
   });
 
   it("no se renderiza con número vacío", () => {

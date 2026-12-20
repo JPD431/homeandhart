@@ -29,6 +29,16 @@ function isAdminPath(pathname) {
   return path === "/admin" || path.startsWith("/admin/");
 }
 
+/** ¿Hay banner de cookies (sin decisión válida)? */
+export function isCookieBannerLikelyVisible() {
+  if (typeof window === "undefined") return false;
+  try {
+    return !hasValidConsentDecision(readCookieConsent());
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Botón flotante de WhatsApp (solo enlace; sin scripts de terceros).
  * @param {{ phoneDigits?: string }} [props]
@@ -39,15 +49,13 @@ export default function WhatsAppButton({
   const { lang } = useLang();
   const t = useTranslation(lang);
   const pathname = useCleanPathname();
-  const [cookieBannerUp, setCookieBannerUp] = useState(false);
+  const [cookieBannerUp, setCookieBannerUp] = useState(
+    isCookieBannerLikelyVisible,
+  );
 
   useEffect(() => {
     function sync() {
-      try {
-        setCookieBannerUp(!hasValidConsentDecision(readCookieConsent()));
-      } catch {
-        setCookieBannerUp(true);
-      }
+      setCookieBannerUp(isCookieBannerLikelyVisible());
     }
     sync();
     window.addEventListener(COOKIE_CONSENT_CHANGED_EVENT, sync);
@@ -61,6 +69,8 @@ export default function WhatsAppButton({
   const digits = String(phoneDigits || "").replace(/\D/g, "");
   if (!digits) return null;
   if (isAdminPath(pathname)) return null;
+  // Mientras el banner de cookies esté visible, no mostrar el botón.
+  if (cookieBannerUp) return null;
 
   const message =
     t?.whatsappFab?.mensaje ||
@@ -74,12 +84,6 @@ export default function WhatsAppButton({
       : "Escríbenos por WhatsApp");
   const href = buildWhatsAppHref(digits, message);
 
-  // Sube mientras el banner de cookies ocupa la franja inferior (z-50 encima).
-  // InstallPWA (z 9999) cubre el botón si está visible; no lo tapamos.
-  const bottom = cookieBannerUp
-    ? "max(11.5rem, calc(11.5rem + env(safe-area-inset-bottom, 0px)))"
-    : "max(1.25rem, calc(1.25rem + env(safe-area-inset-bottom, 0px)))";
-
   return (
     <a
       href={href}
@@ -89,7 +93,8 @@ export default function WhatsAppButton({
       className="fixed flex h-14 w-14 items-center justify-center rounded-full shadow-md transition-opacity hover:opacity-90"
       style={{
         right: "max(1rem, env(safe-area-inset-right, 0px))",
-        bottom,
+        bottom:
+          "max(1.25rem, calc(1.25rem + env(safe-area-inset-bottom, 0px)))",
         backgroundColor: "#25D366",
         zIndex: Z_INDEX,
       }}
