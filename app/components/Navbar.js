@@ -646,6 +646,7 @@ export default function Navbar() {
                 border: "none",
                 fontSize: 20,
                 cursor: "pointer",
+                color: "#1d4f91",
               }}
             >
               ☰
@@ -1005,8 +1006,9 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={closeMobileMenu}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center text-xl text-[#666]"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center text-xl"
                   aria-label={t.navbar.ariaCerrar}
+                  style={{ color: "#1d4f91", background: "none", border: "none" }}
                 >
                   ×
                 </button>
